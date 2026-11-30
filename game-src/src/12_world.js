@@ -622,7 +622,8 @@ function updateProjs(dt) {
       b.x += b.vx * dt; b.y += b.vy * dt;
       for (const m of mobs) {
         if (m.dead || m.appear > 0 || b.hits.has(m)) continue;
-        const top = m.d.ai === 'float' ? m.y - m.h / 2 : m.y - m.h, bot = m.d.ai === 'float' ? m.y + m.h / 2 : m.y;
+        // short ground monsters get a taller hit box, so shots at chest height don't sail over them
+        const top = m.d.ai === 'float' ? m.y - m.h / 2 : m.y - Math.max(m.h, 18), bot = m.d.ai === 'float' ? m.y + m.h / 2 : m.y;
         if (Math.abs(b.x - m.x) < m.w / 2 + 3 && b.y > top - 3 && b.y < bot + 3) {
           b.hits.add(m);
           if (b.explode) { fxArea(b.x, b.y, b.explode.r, b.explode.mult, b.explode.max, null, b.explode.col); sfx.stomp(); b.life = 0; break; }

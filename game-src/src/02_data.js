@@ -103,7 +103,10 @@ const idef = id => ITEMS[id] || EQUIP[id];
 // ---------------------------------------------------------------- monsters
 // hp and damage come from level, so every area keeps the same feel: about three basic hits to kill
 const weaponAtLevel = L => L < 5 ? 15 : L < 10 ? 24 : L < 15 ? 30 : L < 20 ? 40 : L < 25 ? 52 : L < 30 ? 64 : 78;
-function basicHitAt(L) { const main = 12 + 4 * (L - 1), sec = 5 + (L - 1); return 0.9 * weaponAtLevel(L) * (4 * main + sec) / 100 * 1.2; }
+// Damage from stats: a base that grows with level, plus 3 x main stat and 1 x secondary.
+// The level base means moving points out of your main stat costs less damage than it used to.
+const statPower = (L, main, sec) => (8 * L + 3 * main + sec) / 100;
+function basicHitAt(L) { const main = 12 + 4 * (L - 1), sec = 5 + (L - 1); return 0.9 * weaponAtLevel(L) * statPower(L, main, sec); }
 const mobHP = L => Math.round(3 * basicHitAt(L));
 const mobDMG = L => Math.round(4 + 1.6 * L);
 const mobXP = L => Math.round(3 + 1.6 * Math.pow(L, 1.35));

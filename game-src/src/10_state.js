@@ -69,7 +69,7 @@ function stats() {
   st.mhp = Math.round((baseHP(S.lvl, S.cls) + st.hp) * (1 + st.hpPct / 100));
   st.mmp = Math.round((baseMP(S.lvl, S.cls) + st.mp) * (1 + st.mpPct / 100));
   st.main = mainStat() + st.mainBonus; st.sec = secStat();
-  st.maxHit = Math.max(1, st.att * (4 * st.main + st.sec) / 100 * 1.2 * (1 + st.dmgPct / 100));
+  st.maxHit = Math.max(1, st.att * statPower(S.lvl, st.main, st.sec) * (1 + st.dmgPct / 100));
   return st;
 }
 function addMods(st, m) { for (const k in m) st[k] = (st[k] || 0) + m[k]; }
