@@ -114,9 +114,9 @@ const SPR = {};
 // ---------------------------------------------------------------- people
 const HEAD = [
   '....kkkkkk......', '...khhhhhhkk....', '..khhhhhhhhhk...', '..khhhhssshhk...',
-  '..khhssssssk....', '..khsssskssk....', '..khssssssssk...', '...ksssSSssk....',
+  '..khhssssssk....', '..khssssssk.....', '..khsssssssk....', '...ksssssssk....',
   '....ksssssk.....', '.....kkkkk......',
-  '....kbbbbbk.....', '...kbbbbbbbk....', '...kbbwbbbsk....', '...kbbbbbbsk....',
+  '....kbbbbbk.....', '...kbbbbbbbk....', '...kbbbbbbsk....', '...kbbbbbbsk....',
   '...kBBBBBBk.....', '...kyyyyyyk.....', '...kppppppk.....'
 ];
 const LEGS = {
@@ -143,17 +143,24 @@ const LOOKS = {
   ranger: { pal: { h: '#2f6b3a', b: '#257179', B: '#1d4f4a', y: '#8f563b', p: '#5d4a3a' }, robe: false, hood: true },
   shade: { pal: { h: '#3a3f55', b: '#333c57', B: '#1a1c2c', y: '#e43b44', p: '#2a2f42' }, robe: false, mask: true }
 };
+const setCh = (r, i, ch) => r.slice(0, i) + ch + r.slice(i + 1);
+// two-pixel eyes, dark over colour, and a touch of blush, for everyone who uses HEAD
+function faceRows() { const h = HEAD.slice(); h[5] = setCh(h[5], 8, 'z'); h[6] = setCh(h[6], 8, 'q'); h[7] = setCh(h[7], 7, 'r'); return h; }
 function personRows(look, legKey) {
-  let head = HEAD.slice();
-  if (look.helmet) head = head.map((r, i) => i === 5 ? '..khsssskssk....'.replace(/h/g, 'a') : r);
+  let head = faceRows();
+  if (look.helmet) head[5] = setCh(head[5], 3, 'a');
   if (look.hat) head = ['......kk........', '.....kmmk.......', '....kmmmmk......', '..kkmmmmmmkk....'].concat(head.slice(3));
-  if (look.mask) head = head.map((r, i) => (i === 7 || i === 8) ? r.replace(/[sS]/g, 'h') : r);
-  if (look.beard) head = head.map((r, i) => (i >= 6 && i <= 9) ? r.replace(/[sS]/g, 'w').replace('k', 'k') : r);
+  if (look.mask) head = head.map((r, i) => (i === 7 || i === 8) ? r.replace(/[sSr]/g, 'h') : r);
+  if (look.beard) head = head.map((r, i) => (i >= 7 && i <= 9) ? r.replace(/[sSr]/g, 'w') : r);
   const legs = (look.robe ? ROBE : LEGS)[legKey];
   return head.concat(legs);
 }
+// people share a warm near-black ink outline, slightly softened colours and blush
+const PERSON_PAL = { k: '#1c1016', z: '#24121a', q: '#8f563b', r: '#ff9aa8' };
+function softCol(hex, f = 0.1) { const n = parseInt(hex.slice(1), 16); const r = n >> 16, g = (n >> 8) & 255, b = n & 255; return '#' + [Math.min(255, Math.round(r + (255 - r) * f * 1.1)), Math.round(g + (255 - g) * f), Math.round(b + (255 - b) * f * 0.7)].map(v => v.toString(16).padStart(2, '0')).join(''); }
+function personPal(over) { const p = Object.assign({}, PAL, over || {}); for (const k of 'hjHbBypPnNamM') if (p[k] && p[k][0] === '#') p[k] = softCol(p[k]); return Object.assign(p, PERSON_PAL, over && over.q ? { q: over.q } : {}); }
 function makePerson(look) {
-  const p = pal(look.pal), out = {};
+  const p = personPal(look.pal), out = {};
   for (const k of ['idle', 'walk', 'jump']) { const s = sprite(personRows(look, k), p); out[k] = [s, flip(s)]; }
   return out;
 }
@@ -2620,10 +2627,9 @@ const LOOK_OPTS = {
   skin: [['Fair', '#f2c39b', '#d08f6b'], ['Warm', '#e0a878', '#b87850'], ['Tan', '#b0784a', '#8a5530'], ['Deep', '#7a4a2a', '#5a321c'], ['Pale', '#ffe0c8', '#e0b090']],
   hair: ['Tousled', 'Long', 'Spiky', 'Shaved'],
   hairCol: [['Chestnut', '#8a4b2a'], ['Black', '#1a1c2c'], ['Gold', '#ffcd75'], ['Red', '#e43b44'], ['Ash', '#94b0c2'], ['White', '#f4f4f4'], ['Violet', '#5f3c8a'], ['Moss', '#38b764']],
-  eyes: [['Dark', '#1a1c2c'], ['Blue', '#41a6f6'], ['Green', '#38b764'], ['Amber', '#ef7d57'], ['Grey', '#94b0c2']]
+  eyes: [['Brown', '#8f563b'], ['Blue', '#41a6f6'], ['Green', '#38b764'], ['Amber', '#ef7d57'], ['Grey', '#94b0c2'], ['Violet', '#b26ef0']]
 };
 function shade(hex, f) { const n = parseInt(hex.slice(1), 16); const c = [n >> 16, (n >> 8) & 255, n & 255].map(v => Math.max(0, Math.min(255, Math.round(v * f)))); return '#' + c.map(v => v.toString(16).padStart(2, '0')).join(''); }
-const setCh = (r, i, ch) => r.slice(0, i) + ch + r.slice(i + 1);
 function lookSpec(s) {
   s = s || S;
   const L = s.look || {}, base = LOOKS[s.cls] || LOOKS.castaway, worn = s.worn || {};
@@ -2646,15 +2652,14 @@ function lookSpec(s) {
   return { pal: p, robe: base.robe, gear, hair: L.hair || 0, key: [s.cls, L.skin, L.hair, L.hairCol, L.eyes, top, bot, shoe, glove, hat, gear].join('|') };
 }
 function lookRows(spec, legKey) {
-  let head = HEAD.slice();
-  head[5] = setCh(head[5], 8, 'q');
+  let head = faceRows();
   if (!spec.gear) {
     if (spec.hair === 1) for (let i = 6; i <= 12; i++) { head[i] = setCh(setCh(head[i], 3, 'h'), 2, 'k'); }
     if (spec.hair === 2) { head[0] = '...k.kk.kk......'; head[1] = '..khkhhkhhkk....'; }
     if (spec.hair === 3) for (let i = 1; i <= 4; i++) head[i] = head[i].replace(/h/g, 'S');
-  } else if (spec.gear === 'helmet') head = head.map((r, i) => i === 5 ? setCh('..khsssskssk....'.replace(/h/g, 'a'), 8, 'q') : r);
+  } else if (spec.gear === 'helmet') head[5] = setCh(head[5], 3, 'a');
   else if (spec.gear === 'hat') head = ['......kk........', '.....kmmk.......', '....kmmmmk......', '..kkmmmmmmkk....'].concat(head.slice(3));
-  else if (spec.gear === 'mask') head = head.map((r, i) => (i === 7 || i === 8) ? r.replace(/[sS]/g, 'h') : r);
+  else if (spec.gear === 'mask') head = head.map((r, i) => (i === 7 || i === 8) ? r.replace(/[sSr]/g, 'h') : r);
   else if (spec.gear === 'cap') { head[0] = '....kkkkkk......'; head[1] = '...kmmmmmmkk....'; head[2] = '..kmmmmmmmmmkk..'; }
   // gloves: the hand pixels
   head[12] = head[12].replace(/s(?=k)/, 'x'); head[13] = head[13].replace(/s(?=k)/, 'x');
@@ -2664,14 +2669,14 @@ const LOOK_TX = {};
 function playerTex(s) {
   const spec = lookSpec(s);
   if (!LOOK_TX[spec.key]) {
-    const p = pal(spec.pal), out = {};
+    const p = personPal(spec.pal), out = {};
     for (const k of ['idle', 'walk', 'jump']) { const c = sprite(lookRows(spec, k), p); out[k] = [TEX(c), TEX(flip(c))]; }
     LOOK_TX[spec.key] = out;
   }
   return LOOK_TX[spec.key];
 }
 function lookPreviewURL(s) {
-  const spec = lookSpec(s), c = sprite(lookRows(spec, 'idle'), pal(spec.pal));
+  const spec = lookSpec(s), c = sprite(lookRows(spec, 'idle'), personPal(spec.pal));
   const b = mkCanvas(c.width * 5, c.height * 5), x = b.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(c, 0, 0, b.width, b.height);
   return b.toDataURL();
 }

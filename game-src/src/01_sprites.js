@@ -6,9 +6,9 @@ const SPR = {};
 // ---------------------------------------------------------------- people
 const HEAD = [
   '....kkkkkk......', '...khhhhhhkk....', '..khhhhhhhhhk...', '..khhhhssshhk...',
-  '..khhssssssk....', '..khsssskssk....', '..khssssssssk...', '...ksssSSssk....',
+  '..khhssssssk....', '..khssssssk.....', '..khsssssssk....', '...ksssssssk....',
   '....ksssssk.....', '.....kkkkk......',
-  '....kbbbbbk.....', '...kbbbbbbbk....', '...kbbwbbbsk....', '...kbbbbbbsk....',
+  '....kbbbbbk.....', '...kbbbbbbbk....', '...kbbbbbbsk....', '...kbbbbbbsk....',
   '...kBBBBBBk.....', '...kyyyyyyk.....', '...kppppppk.....'
 ];
 const LEGS = {
@@ -35,17 +35,24 @@ const LOOKS = {
   ranger: { pal: { h: '#2f6b3a', b: '#257179', B: '#1d4f4a', y: '#8f563b', p: '#5d4a3a' }, robe: false, hood: true },
   shade: { pal: { h: '#3a3f55', b: '#333c57', B: '#1a1c2c', y: '#e43b44', p: '#2a2f42' }, robe: false, mask: true }
 };
+const setCh = (r, i, ch) => r.slice(0, i) + ch + r.slice(i + 1);
+// two-pixel eyes, dark over colour, and a touch of blush, for everyone who uses HEAD
+function faceRows() { const h = HEAD.slice(); h[5] = setCh(h[5], 8, 'z'); h[6] = setCh(h[6], 8, 'q'); h[7] = setCh(h[7], 7, 'r'); return h; }
 function personRows(look, legKey) {
-  let head = HEAD.slice();
-  if (look.helmet) head = head.map((r, i) => i === 5 ? '..khsssskssk....'.replace(/h/g, 'a') : r);
+  let head = faceRows();
+  if (look.helmet) head[5] = setCh(head[5], 3, 'a');
   if (look.hat) head = ['......kk........', '.....kmmk.......', '....kmmmmk......', '..kkmmmmmmkk....'].concat(head.slice(3));
-  if (look.mask) head = head.map((r, i) => (i === 7 || i === 8) ? r.replace(/[sS]/g, 'h') : r);
-  if (look.beard) head = head.map((r, i) => (i >= 6 && i <= 9) ? r.replace(/[sS]/g, 'w').replace('k', 'k') : r);
+  if (look.mask) head = head.map((r, i) => (i === 7 || i === 8) ? r.replace(/[sSr]/g, 'h') : r);
+  if (look.beard) head = head.map((r, i) => (i >= 7 && i <= 9) ? r.replace(/[sSr]/g, 'w') : r);
   const legs = (look.robe ? ROBE : LEGS)[legKey];
   return head.concat(legs);
 }
+// people share a warm near-black ink outline, slightly softened colours and blush
+const PERSON_PAL = { k: '#1c1016', z: '#24121a', q: '#8f563b', r: '#ff9aa8' };
+function softCol(hex, f = 0.1) { const n = parseInt(hex.slice(1), 16); const r = n >> 16, g = (n >> 8) & 255, b = n & 255; return '#' + [Math.min(255, Math.round(r + (255 - r) * f * 1.1)), Math.round(g + (255 - g) * f), Math.round(b + (255 - b) * f * 0.7)].map(v => v.toString(16).padStart(2, '0')).join(''); }
+function personPal(over) { const p = Object.assign({}, PAL, over || {}); for (const k of 'hjHbBypPnNamM') if (p[k] && p[k][0] === '#') p[k] = softCol(p[k]); return Object.assign(p, PERSON_PAL, over && over.q ? { q: over.q } : {}); }
 function makePerson(look) {
-  const p = pal(look.pal), out = {};
+  const p = personPal(look.pal), out = {};
   for (const k of ['idle', 'walk', 'jump']) { const s = sprite(personRows(look, k), p); out[k] = [s, flip(s)]; }
   return out;
 }
