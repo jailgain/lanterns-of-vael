@@ -59,6 +59,7 @@ function drawHUD() {
   for (const n of npcsHere) { ctx.fillStyle = npcMarker(n.id) ? '#ffcd75' : '#a7f070'; ctx.fillRect(mx + Math.round(n.x * mm.sx), my + Math.round(n.y * mm.sy) - 3, 1, 2); }
   ctx.fillStyle = '#fff6c9'; ctx.fillRect(mx + Math.round(P.x * mm.sx) - 1, my + Math.round(P.y * mm.sy) - 3, 2, 2);
   text(ctx, M.name, mx + 48, my + mm.height + 3, '#f4f4f4', 1, 'center');
+  if (S.opts && S.opts.overlay) drawSessionOverlay();
   // quest tracker
   const q = trackedQuest();
   let qy = my + mm.height + 13;
@@ -170,4 +171,20 @@ function drawStart() {
   lines.forEach((l, i) => text(ctx, l, VW / 2, 92 + i * 12, '#f4f4f4', 1, 'center'));
   text(ctx, S.lvl > 1 || S.map !== 'd1' ? 'WELCOME BACK: LEVEL ' + S.lvl + ' ' + cls().name.toUpperCase() + ', ' + MAPS[S.map].name.toUpperCase() : 'A NEW CLIMB BEGINS', VW / 2, 154, '#a7f070', 1, 'center');
   if (Math.floor(performance.now() / 500) % 2 === 0) text(ctx, isTouch ? 'TAP TO START' : 'PRESS ANY KEY TO START', VW / 2, 176, '#ffcd75', 1, 'center');
+}
+
+// optional overlay: this session's play time, EXP per minute over the last five minutes, time to the next level
+function fmtDur(sec) { sec = Math.max(0, Math.round(sec)); const h = Math.floor(sec / 3600), m = Math.floor(sec / 60) % 60, s = sec % 60; return h ? h + 'h ' + String(m).padStart(2, '0') + 'm' : m + 'm ' + String(s).padStart(2, '0') + 's'; }
+function sessionRate() {
+  const win = Math.min(300, SESSION.t), from = SESSION.t - 300;
+  while (SESSION.xp.length && SESSION.xp[0][0] < from) SESSION.xp.shift();
+  const sum = SESSION.xp.reduce((a, e) => a + e[1], 0);
+  return win > 20 ? sum / win * 60 : 0;
+}
+function drawSessionOverlay() {
+  const rate = sessionRate(), left = need(S.lvl) - S.xp;
+  const lines = [['SESSION', fmtDur(SESSION.t)], ['EXP/MIN', rate ? fmt(Math.round(rate)) : '-'], ['TO LEVEL', rate ? fmtDur(left / rate * 60) : '-']];
+  const x = 4, y = 74, w = 92, hgt = lines.length * 9 + 5;
+  box(x, y, w, hgt, 'rgba(26,28,44,0.7)', '#566c86');
+  lines.forEach(([a, b], i) => { text(ctx, a, x + 4, y + 4 + i * 9, '#94b0c2', 1, 'left', null); text(ctx, b, x + w - 4, y + 4 + i * 9, '#f4f4f4', 1, 'right', null); });
 }

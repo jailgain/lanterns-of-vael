@@ -220,6 +220,7 @@ function npcMarker(npcId) {
 // ---------------------------------------------------------------- levels
 function gainXP(n) {
   if (!n) return;
+  SESSION.xp.push([SESSION.t, n]);
   S.xp += n;
   while (S.xp >= need(S.lvl)) {
     S.xp -= need(S.lvl); S.lvl++;

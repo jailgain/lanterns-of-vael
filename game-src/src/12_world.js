@@ -677,7 +677,7 @@ function updateFx(dt) {
 }
 let saveT = 0;
 function update(dt) {
-  T += dt; S.playTime += dt;
+  T += dt; S.playTime += dt; SESSION.t += dt;
   updatePlayer(dt); updateMobs(dt); for (const m of mobs) if (m.seg && m.seg.slope && !m.boss) m.y = sy(m.seg, m.x); updateProjs(dt); updateItems(dt); updateFx(dt); f2Update(dt);
   const vw = Math.min(VW, M.w), vh = Math.min(VH, M.h);
   const tx = clamp(P.x - VW / 2 + P.face * 24, 0, Math.max(0, M.w - VW)) - (VW > M.w ? (VW - M.w) / 2 : 0);

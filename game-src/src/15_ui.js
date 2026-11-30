@@ -327,17 +327,19 @@ PANELS.menu = () => {
   const alert = (n) => n ? ' •' : '';
   let body = h('div', 'class="menu"', [
     btn('Bag', 'p|inventory'), btn('Skills' + alert(trainableCount()), 'p|skills'), btn('Shortcuts', 'p|keys'), btn('Stats' + alert(S.apFree), 'p|stats'), btn('Quests', 'p|quests'),
-    btn('Bestiary', 'p|bestiary'), btn('Appearance', 'p|look'), btn('Controls', 'p|help'), btn(muted ? 'Sound: off' : 'Sound: on', 'mute'), btn('Save code', 'p|saves')
+    btn('Bestiary', 'p|bestiary'), btn('Appearance', 'p|look'), btn('Controls', 'p|help'), btn(muted ? 'Sound: off' : 'Sound: on', 'mute'), btn(S.opts && S.opts.overlay ? 'Session overlay: on' : 'Session overlay: off', 'overlay'), btn('Save code', 'p|saves')
   ].join(''));
+  body += h('p', 'class="money"', esc('Total time played: ' + fmtDur(S.playTime) + ' · this session: ' + fmtDur(SESSION.t)));
   body += h('p', 'class="note"', esc('Progress saves automatically in this browser or app. Use a save code to back it up or move it to another device.'));
   return { title: 'Menu', body };
 };
 ACTIONS.p = (name, pick) => openPanel(name, pick ? { pick } : undefined);
 ACTIONS.mute = () => { muted = !muted; rerender(); };
+ACTIONS.overlay = () => { S.opts = S.opts || {}; S.opts.overlay = !S.opts.overlay; save(); rerender(); };
 PANELS.help = () => ({ title: 'Controls', body: h('div', 'class="list"', (isTouch ? [
-  ['Move', 'Left pad'], ['Climb, talk, doors', 'Push the pad up'], ['Drop through a platform', 'Pad down + Jump'], ['Attack', 'ATK (hold to keep attacking)'], ['Skills', 'The three round buttons above ATK'], ['Items', 'Tap the hotbar at the bottom'], ['Menu', 'MENU, top left']
+  ['Move', 'Left pad'], ['Climb, talk, doors', 'Push the pad up'], ['Drop through a platform', 'Pad down + Jump'], ['Attack', 'ATK (hold to keep attacking)'], ['Skills and items', 'Five round buttons, three on the right and two above the pad; set them in Menu, Shortcuts'], ['Items', 'Tap the hotbar at the bottom'], ['Menu', 'MENU, top left']
 ] : [
-  ['Move', 'Arrow keys'], ['Climb, talk, doors', 'Up'], ['Jump / drop through', 'Space (Down + Space to drop)'], ['Attack', 'Z or Ctrl (hold to repeat)'], ['Skill shortcuts', 'A, S, D'], ['Item hotbar', '1, 2, 3'], ['Bag / Skills / Stats', 'I / K / C'], ['Quests / Bestiary', 'Q / B'], ['Menu', 'Esc']
+  ['Move', 'Arrow keys'], ['Climb, talk, doors', 'Up'], ['Jump / drop through', 'Space (Down + Space to drop)'], ['Attack', 'Z or Ctrl (hold to repeat)'], ['Shortcuts', 'A, S, D, F, G and 1, 2, 3 (set them in Menu, Shortcuts)'], ['Bag / Skills / Stats', 'I / K / C'], ['Quests / Bestiary', 'Q / B'], ['Menu', 'Esc']
 ]).map(([a, b]) => h('div', 'class="it"', h('div', 'class="nm"', h('b', '', a) + h('small', '', b)))).join('')) });
 PANELS.saves = () => ({ title: 'Save code', body: h('p', 'class="note"', 'Copy this code somewhere safe. Paste a code below to load it on any device.') + `<textarea id="savecode" readonly>${esc(exportSave())}</textarea>` + h('div', 'class="row"', btn('Copy', 'copysave', 'go')) + '<textarea id="loadcode" placeholder="Paste a save code here"></textarea>' + h('div', 'class="row"', btn('Load this code', 'loadsave') + btn('Start over', 'askreset', 'danger')) });
 ACTIONS.copysave = () => { const t = document.getElementById('savecode'); t.select(); try { navigator.clipboard.writeText(t.value).then(() => toast('COPIED', '#a7f070')).catch(() => { document.execCommand('copy'); toast('COPIED', '#a7f070'); }); } catch (e) { document.execCommand('copy'); } };
