@@ -45,6 +45,7 @@ function stats() {
   const st = { att: 0, def: 0, hp: 0, mp: 0, speed: 0, jump: 0, crit: 5, critDmg: 1.5, dodge: 0, dmgPct: 0, acc: 0, hpPct: 0, mpPct: 0, mpRegen: 0.4 + 0.04 * S.lvl, hpRegen: 0.5 + 0.1 * S.lvl, ward: 0, mainBonus: 0 };
   for (const slot in S.worn) {
     const it = S.worn[slot]; if (!it) continue; const d = EQUIP[it.id];
+    if (d.relic && relicType(it.id) && MON[relicType(it.id)]) { const g = relicGear(it); st.att += g.att; st.def += g.def; st.hp += g.hp; st.mainBonus += g.extra; continue; }
     st.att += it.att; st.def += it.def; st.hp += d.hp || 0; st.mp += d.mp || 0; st.speed += d.speed || 0; st.jump += d.jump || 0; st.crit += d.crit || 0; st.mainBonus += it.extra || 0;
     if (it.bonus) for (const k in it.bonus) st[k] = (st[k] || 0) + it.bonus[k];
   }

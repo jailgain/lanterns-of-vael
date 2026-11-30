@@ -152,6 +152,7 @@ PANELS.shop = o => {
 };
 function equipLine(it, d) {
   const bits = [];
+  if (d.relic && relicType(it.id) && MON[relicType(it.id)]) { const g = relicGear(it); return ['Legendary relic', 'Lv ' + d.lvl, 'Att ' + g.att, 'Def ' + g.def, 'HP +' + g.hp, 'Main stat +' + g.extra, (S.lvl < g.ceiling ? 'Grows to level ' + g.ceiling : 'Peaked at level ' + g.ceiling), 'Slots ' + it.slots + (it.up ? ' (+' + it.up + ')' : '')].join(' · '); }
   if (d.lvl) bits.push('Lv ' + d.lvl);
   if (d.cls) bits.push(CLASSES[d.cls].name); else if (d.slot === 'weapon') bits.push('Any class');
   else bits.push(SLOT_NAMES[d.slot]);

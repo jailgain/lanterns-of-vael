@@ -62,8 +62,20 @@ for (const id in EQUIP) {
   const fx = RELIC_FX[relicFam(t)], nm = MON[t].name;
   Object.defineProperty(EQUIP[id], 'desc', { configurable: true, enumerable: true, get() {
     const b = S ? bondLevel(t) : 1, next = BOND_AT[b];
-    return 'Legendary. A tiny ' + nm + ' rides on your head. ' + fx.name + ': ' + fx.text(b) + ' Bond ' + b + '/5' + (next !== undefined ? ' (' + bondKills(t) + '/' + next + ' ' + nm + 's defeated while worn).' : ', the deepest bond.');
+    const ceil = relicCeiling(t), growing = S && S.lvl < ceil;
+    return 'Legendary. A tiny ' + nm + ' rides on your head. ' + fx.name + ': ' + fx.text(b) + ' Its stats ' + (growing ? 'grow with your level until level ' + ceil : 'stopped growing at level ' + ceil) + (b < 5 ? '; a deeper bond raises that' : '') + '. Bond ' + b + '/5' + (next !== undefined ? ' (' + bondKills(t) + '/' + next + ' ' + nm + 's defeated while worn).' : ', the deepest bond.');
   } });
+}
+// Relic stats grow with your level, but only up to a ceiling: the monster's level plus 10 at bond 1,
+// rising by 5 per bond level to plus 30 at bond 5. Past the ceiling they stop growing while your gear keeps
+// improving, so every relic eventually falls off as a stat source; its trick stays.
+const relicReach = t => 5 + 5 * bondLevel(t);
+const relicCeiling = t => MON[t].lvl + relicReach(t);
+function relicGear(it) {
+  const d = EQUIP[it.id], t = relicType(it.id), L = Math.min(S.lvl, relicCeiling(t));
+  // anything inscriptions added on top of the base stays on top
+  return { att: 1 + Math.floor(L / 6) + ((it.att || 0) - (d.att || 0)), def: 2 + Math.floor(L / 3) + ((it.def || 0) - (d.def || 0)), hp: 5 * L,
+    extra: 2 + Math.floor(L / 4) + ((it.extra || 0) - (d.mainStat || 0)), level: L, ceiling: relicCeiling(t) };
 }
 function relicOnKill(m) {
   const t = wornRelic(); if (!t || m.type !== t) return;

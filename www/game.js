@@ -1512,8 +1512,20 @@ for (const id in EQUIP) {
   const fx = RELIC_FX[relicFam(t)], nm = MON[t].name;
   Object.defineProperty(EQUIP[id], 'desc', { configurable: true, enumerable: true, get() {
     const b = S ? bondLevel(t) : 1, next = BOND_AT[b];
-    return 'Legendary. A tiny ' + nm + ' rides on your head. ' + fx.name + ': ' + fx.text(b) + ' Bond ' + b + '/5' + (next !== undefined ? ' (' + bondKills(t) + '/' + next + ' ' + nm + 's defeated while worn).' : ', the deepest bond.');
+    const ceil = relicCeiling(t), growing = S && S.lvl < ceil;
+    return 'Legendary. A tiny ' + nm + ' rides on your head. ' + fx.name + ': ' + fx.text(b) + ' Its stats ' + (growing ? 'grow with your level until level ' + ceil : 'stopped growing at level ' + ceil) + (b < 5 ? '; a deeper bond raises that' : '') + '. Bond ' + b + '/5' + (next !== undefined ? ' (' + bondKills(t) + '/' + next + ' ' + nm + 's defeated while worn).' : ', the deepest bond.');
   } });
+}
+// Relic stats grow with your level, but only up to a ceiling: the monster's level plus 10 at bond 1,
+// rising by 5 per bond level to plus 30 at bond 5. Past the ceiling they stop growing while your gear keeps
+// improving, so every relic eventually falls off as a stat source; its trick stays.
+const relicReach = t => 5 + 5 * bondLevel(t);
+const relicCeiling = t => MON[t].lvl + relicReach(t);
+function relicGear(it) {
+  const d = EQUIP[it.id], t = relicType(it.id), L = Math.min(S.lvl, relicCeiling(t));
+  // anything inscriptions added on top of the base stays on top
+  return { att: 1 + Math.floor(L / 6) + ((it.att || 0) - (d.att || 0)), def: 2 + Math.floor(L / 3) + ((it.def || 0) - (d.def || 0)), hp: 5 * L,
+    extra: 2 + Math.floor(L / 4) + ((it.extra || 0) - (d.mainStat || 0)), level: L, ceiling: relicCeiling(t) };
 }
 function relicOnKill(m) {
   const t = wornRelic(); if (!t || m.type !== t) return;
@@ -1692,6 +1704,7 @@ function stats() {
   const st = { att: 0, def: 0, hp: 0, mp: 0, speed: 0, jump: 0, crit: 5, critDmg: 1.5, dodge: 0, dmgPct: 0, acc: 0, hpPct: 0, mpPct: 0, mpRegen: 0.4 + 0.04 * S.lvl, hpRegen: 0.5 + 0.1 * S.lvl, ward: 0, mainBonus: 0 };
   for (const slot in S.worn) {
     const it = S.worn[slot]; if (!it) continue; const d = EQUIP[it.id];
+    if (d.relic && relicType(it.id) && MON[relicType(it.id)]) { const g = relicGear(it); st.att += g.att; st.def += g.def; st.hp += g.hp; st.mainBonus += g.extra; continue; }
     st.att += it.att; st.def += it.def; st.hp += d.hp || 0; st.mp += d.mp || 0; st.speed += d.speed || 0; st.jump += d.jump || 0; st.crit += d.crit || 0; st.mainBonus += it.extra || 0;
     if (it.bonus) for (const k in it.bonus) st[k] = (st[k] || 0) + it.bonus[k];
   }
@@ -3853,6 +3866,7 @@ PANELS.shop = o => {
 };
 function equipLine(it, d) {
   const bits = [];
+  if (d.relic && relicType(it.id) && MON[relicType(it.id)]) { const g = relicGear(it); return ['Legendary relic', 'Lv ' + d.lvl, 'Att ' + g.att, 'Def ' + g.def, 'HP +' + g.hp, 'Main stat +' + g.extra, (S.lvl < g.ceiling ? 'Grows to level ' + g.ceiling : 'Peaked at level ' + g.ceiling), 'Slots ' + it.slots + (it.up ? ' (+' + it.up + ')' : '')].join(' · '); }
   if (d.lvl) bits.push('Lv ' + d.lvl);
   if (d.cls) bits.push(CLASSES[d.cls].name); else if (d.slot === 'weapon') bits.push('Any class');
   else bits.push(SLOT_NAMES[d.slot]);
