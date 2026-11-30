@@ -1,0 +1,8 @@
+{
+  "appId": "com.lanternsofvael.game",
+  "appName": "Lanterns of Vael",
+  "webDir": "www",
+  "android": {
+    "backgroundColor": "#120e1f"
+  }
+}
