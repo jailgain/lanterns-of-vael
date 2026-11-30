@@ -27,7 +27,7 @@ jobs:
           distribution: temurin
           java-version: 21
 
-      - name: Signing key (from secrets, or a fresh one if none is set)
+      - name: Signing key (repo secret, else the committed playtest key)
         env:
           KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
@@ -35,6 +35,9 @@ jobs:
           if [ -n "$KEYSTORE_B64" ]; then
             echo "$KEYSTORE_B64" | base64 -d > android/app/vael.keystore
             echo "KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
+          elif [ -f signing/vael-playtest.keystore ]; then
+            cp signing/vael-playtest.keystore android/app/vael.keystore
+            echo "KEYSTORE_PASSWORD=$(cat signing/password.txt)" >> "$GITHUB_ENV"
           else
             echo "::warning::No KEYSTORE_B64 secret; using a one-off key (updates will need an uninstall first)."
             PW=$(openssl rand -hex 16)
