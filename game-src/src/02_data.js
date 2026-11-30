@@ -11,9 +11,9 @@ const ITEMS = {
   mana_draught: { name: 'Mana Draught', type: 'use', icon: 'potion', col: '#5f3c8a', mp: 150, price: 110, desc: 'Restores 150 MP.' },
   lantern_tonic: { name: 'Lantern Tonic', type: 'use', icon: 'potion', col: '#ffcd75', healPct: 0.5, mpPct: 0.5, price: 300, desc: 'Restores half your HP and MP.' },
   return_wick: { name: 'Return Wick', type: 'use', icon: 'oil', col: '#ffcd75', recall: true, price: 60, desc: 'Burn it to return to the last town you rested in.' },
-  scroll_steady: { name: 'Steady Inscription', type: 'use', icon: 'scroll', col: '#38b764', scroll: { chance: 1, bonus: 1 }, price: 150, desc: 'Always works: +1 to a weapon\'s attack or armour\'s defence. Uses one upgrade slot.' },
-  scroll_bold: { name: 'Bold Inscription', type: 'use', icon: 'scroll', col: '#41a6f6', scroll: { chance: 0.6, bonus: 2, extra: 1 }, price: 500, desc: '60% chance: +2, and +1 to the main stat. Uses one upgrade slot either way.' },
-  scroll_reckless: { name: 'Reckless Inscription', type: 'use', icon: 'scroll', col: '#e43b44', scroll: { chance: 0.1, bonus: 5, extra: 3 }, price: 1500, desc: '10% chance: +5, and +3 to the main stat. Uses one upgrade slot either way. Never destroys the item.' },
+  scroll_steady: { name: 'Steady Inscription', type: 'use', icon: 'scroll', col: '#38b764', scroll: { chance: 1, bonus: 1, hp: 15 }, price: 150, desc: 'Always works. Weapon or gloves: +1 attack. Other gear: +15 max HP. Uses one upgrade slot.' },
+  scroll_bold: { name: 'Bold Inscription', type: 'use', icon: 'scroll', col: '#41a6f6', scroll: { chance: 0.6, bonus: 2, hp: 35, extra: 1 }, price: 500, desc: '60% chance. Weapon or gloves: +2 attack. Other gear: +35 max HP. Either way +1 main stat. Uses one upgrade slot even if it fails.' },
+  scroll_reckless: { name: 'Reckless Inscription', type: 'use', icon: 'scroll', col: '#e43b44', scroll: { chance: 0.1, bonus: 5, hp: 90, extra: 3 }, price: 1500, desc: '10% chance. Weapon or gloves: +5 attack. Other gear: +90 max HP. Either way +3 main stat. Uses one upgrade slot even if it fails; never destroys the item.' },
   clean_slate: { name: 'Clean Slate', type: 'use', icon: 'scroll', col: '#f4f4f4', slate: true, price: 2000, desc: 'Restores one used upgrade slot.' },
   // materials (monster drops)
   slime_gel: { name: 'Slime Gel', type: 'etc', icon: 'gel', col: '#41a6f6', price: 4 },

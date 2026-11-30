@@ -459,6 +459,8 @@ function killMob(m) {
     if (roll(LOOT.equipment)) dropRandomEquip(m);
     if (roll(LOOT.steady)) dropItem('scroll_steady', m.x, by);
     if (roll(LOOT.bold)) dropItem('scroll_bold', m.x, by);
+    if (roll(LOOT.reckless)) dropItem('scroll_reckless', m.x, by);
+    if (roll(LOOT.slate)) dropItem('clean_slate', m.x, by);
     if (EQUIP['relic_' + m.type] && Math.random() < RARITY[LOOT.relic] * (window.RELIC_TEST || 1)) relicDrop(m, by);
   }
   // boss materials: one or two every time, no limit

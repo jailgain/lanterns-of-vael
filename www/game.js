@@ -387,9 +387,9 @@ const ITEMS = {
   mana_draught: { name: 'Mana Draught', type: 'use', icon: 'potion', col: '#5f3c8a', mp: 150, price: 110, desc: 'Restores 150 MP.' },
   lantern_tonic: { name: 'Lantern Tonic', type: 'use', icon: 'potion', col: '#ffcd75', healPct: 0.5, mpPct: 0.5, price: 300, desc: 'Restores half your HP and MP.' },
   return_wick: { name: 'Return Wick', type: 'use', icon: 'oil', col: '#ffcd75', recall: true, price: 60, desc: 'Burn it to return to the last town you rested in.' },
-  scroll_steady: { name: 'Steady Inscription', type: 'use', icon: 'scroll', col: '#38b764', scroll: { chance: 1, bonus: 1 }, price: 150, desc: 'Always works: +1 to a weapon\'s attack or armour\'s defence. Uses one upgrade slot.' },
-  scroll_bold: { name: 'Bold Inscription', type: 'use', icon: 'scroll', col: '#41a6f6', scroll: { chance: 0.6, bonus: 2, extra: 1 }, price: 500, desc: '60% chance: +2, and +1 to the main stat. Uses one upgrade slot either way.' },
-  scroll_reckless: { name: 'Reckless Inscription', type: 'use', icon: 'scroll', col: '#e43b44', scroll: { chance: 0.1, bonus: 5, extra: 3 }, price: 1500, desc: '10% chance: +5, and +3 to the main stat. Uses one upgrade slot either way. Never destroys the item.' },
+  scroll_steady: { name: 'Steady Inscription', type: 'use', icon: 'scroll', col: '#38b764', scroll: { chance: 1, bonus: 1, hp: 15 }, price: 150, desc: 'Always works. Weapon or gloves: +1 attack. Other gear: +15 max HP. Uses one upgrade slot.' },
+  scroll_bold: { name: 'Bold Inscription', type: 'use', icon: 'scroll', col: '#41a6f6', scroll: { chance: 0.6, bonus: 2, hp: 35, extra: 1 }, price: 500, desc: '60% chance. Weapon or gloves: +2 attack. Other gear: +35 max HP. Either way +1 main stat. Uses one upgrade slot even if it fails.' },
+  scroll_reckless: { name: 'Reckless Inscription', type: 'use', icon: 'scroll', col: '#e43b44', scroll: { chance: 0.1, bonus: 5, hp: 90, extra: 3 }, price: 1500, desc: '10% chance. Weapon or gloves: +5 attack. Other gear: +90 max HP. Either way +3 main stat. Uses one upgrade slot even if it fails; never destroys the item.' },
   clean_slate: { name: 'Clean Slate', type: 'use', icon: 'scroll', col: '#f4f4f4', slate: true, price: 2000, desc: 'Restores one used upgrade slot.' },
   // materials (monster drops)
   slime_gel: { name: 'Slime Gel', type: 'etc', icon: 'gel', col: '#41a6f6', price: 4 },
@@ -1455,7 +1455,7 @@ NPCS.pell.craft = 'forge';
 const RARITY = { common: 1 / 10, uncommon: 1 / 100, rare: 1 / 1000, very_rare: 1 / 10000, legendary: 1 / 100000 };
 const RARITY_NAME = { common: 'Common', uncommon: 'Uncommon', rare: 'Rare', very_rare: 'Very rare', legendary: 'Legendary' };
 // what an ordinary monster can drop, and how often (rares and bosses keep their own tables)
-const LOOT = { material: 'common', pristine: 'uncommon', potion: 'uncommon', equipment: 'rare', steady: 'very_rare', bold: 'legendary', relic: 'legendary' };
+const LOOT = { material: 'common', pristine: 'uncommon', potion: 'uncommon', equipment: 'rare', steady: 'very_rare', bold: 'very_rare', reckless: 'very_rare', slate: 'legendary', relic: 'legendary' };
 const QUEST_MAT_CHANCE = 0.5;   // a material an active quest is asking for drops this often instead
 
 // pristine variants: every ordinary monster's material has an uncommon, better version
@@ -1473,9 +1473,9 @@ ITEMS.jaw_ember = { name: 'Lanternjaw Ember', type: 'etc', icon: ITEMS.golem_cor
 ITEMS.lantern_crown = { name: 'Lantern Crown', type: 'etc', icon: ITEMS.light_shard ? ITEMS.light_shard.icon : ITEMS.golem_core.icon, col: '#fff6c9', price: 0, boss: true, desc: 'Given for completing a floor. Needed to take any skill to rank 10.' };
 const BOSS_MAT = { mossback: 'moss_heartwood', gatewarden: 'warden_sigil', lanternjaw: 'jaw_ember' };
 
-// scrolls can no longer be crafted, and buying one with Trial Tokens costs much more
-for (let i = RECIPES.length - 1; i >= 0; i--) if (/^scroll_/.test(RECIPES[i].out)) RECIPES.splice(i, 1);
-for (const t of TOKEN_SHOP) if (t[0] === 'scroll_bold') t[1] = 40;
+// scrolls and Clean Slates can't be crafted; Trial Tokens buy them at a steep price
+for (let i = RECIPES.length - 1; i >= 0; i--) if (/^scroll_|^clean_slate$/.test(RECIPES[i].out)) RECIPES.splice(i, 1);
+for (const t of TOKEN_SHOP) { if (t[0] === 'scroll_bold') t[1] = 40; if (t[0] === 'clean_slate') t[1] = 60; }
 
 // ---------------------------------------------------------------- relics
 // Each relic is a tiny version of a monster that rides on your head and lends you that monster's trick.
@@ -1704,8 +1704,8 @@ function stats() {
   const st = { att: 0, def: 0, hp: 0, mp: 0, speed: 0, jump: 0, crit: 5, critDmg: 1.5, dodge: 0, dmgPct: 0, acc: 0, hpPct: 0, mpPct: 0, mpRegen: 0.4 + 0.04 * S.lvl, hpRegen: 0.5 + 0.1 * S.lvl, ward: 0, mainBonus: 0 };
   for (const slot in S.worn) {
     const it = S.worn[slot]; if (!it) continue; const d = EQUIP[it.id];
-    if (d.relic && relicType(it.id) && MON[relicType(it.id)]) { const g = relicGear(it); st.att += g.att; st.def += g.def; st.hp += g.hp; st.mainBonus += g.extra; continue; }
-    st.att += it.att; st.def += it.def; st.hp += d.hp || 0; st.mp += d.mp || 0; st.speed += d.speed || 0; st.jump += d.jump || 0; st.crit += d.crit || 0; st.mainBonus += it.extra || 0;
+    if (d.relic && relicType(it.id) && MON[relicType(it.id)]) { const g = relicGear(it); st.att += g.att; st.def += g.def; st.hp += g.hp + (it.hpUp || 0); st.mainBonus += g.extra; continue; }
+    st.att += it.att; st.def += it.def; st.hp += (d.hp || 0) + (it.hpUp || 0); st.mp += d.mp || 0; st.speed += d.speed || 0; st.jump += d.jump || 0; st.crit += d.crit || 0; st.mainBonus += it.extra || 0;
     if (it.bonus) for (const k in it.bonus) st[k] = (st[k] || 0) + it.bonus[k];
   }
   const lv = skLv;
@@ -1787,7 +1787,7 @@ function applyScroll(scrollId, uid) {
   it.slots--; it.used++;
   if (Math.random() < d.scroll.chance) {
     const isW = EQUIP[it.id].slot === 'weapon' || EQUIP[it.id].slot === 'gloves';
-    if (isW) it.att += d.scroll.bonus; else it.def += d.scroll.bonus;
+    if (isW) it.att += d.scroll.bonus; else it.hpUp = (it.hpUp || 0) + d.scroll.hp;   // armour inscriptions add max HP
     it.extra = (it.extra || 0) + (d.scroll.extra || 0);
     it.up = (it.up || 0) + 1;
     toast('THE INSCRIPTION TAKES!', '#a7f070', idef(it.id).name + ' +' + it.up); sfx.level();
@@ -2577,6 +2577,8 @@ function killMob(m) {
     if (roll(LOOT.equipment)) dropRandomEquip(m);
     if (roll(LOOT.steady)) dropItem('scroll_steady', m.x, by);
     if (roll(LOOT.bold)) dropItem('scroll_bold', m.x, by);
+    if (roll(LOOT.reckless)) dropItem('scroll_reckless', m.x, by);
+    if (roll(LOOT.slate)) dropItem('clean_slate', m.x, by);
     if (EQUIP['relic_' + m.type] && Math.random() < RARITY[LOOT.relic] * (window.RELIC_TEST || 1)) relicDrop(m, by);
   }
   // boss materials: one or two every time, no limit
@@ -3837,7 +3839,7 @@ function bazaarStock() {
       const id = Math.random() < 0.35 && L >= 9 ? pick(['vanguard', 'arcanist', 'ranger', 'shade']) + '_w' + clamp(tier - 2, 0, 2) : pick(['hat', 'top', 'bottom', 'shoes', 'gloves']) + '_' + tier;
       stock.push({ id, grade, item: mkEquip(id, grade) });
     }
-    stock.push({ id: 'scroll_bold' }); if (Math.random() < 0.5) stock.push({ id: 'lantern_tonic' }); if (Math.random() < 0.2) stock.push({ id: 'clean_slate' });
+    stock.push({ id: 'scroll_steady' }); if (Math.random() < 0.5) stock.push({ id: 'lantern_tonic' });
     S.bazaar = { hour, stock };
   }
   return S.bazaar.stock;
@@ -3866,12 +3868,12 @@ PANELS.shop = o => {
 };
 function equipLine(it, d) {
   const bits = [];
-  if (d.relic && relicType(it.id) && MON[relicType(it.id)]) { const g = relicGear(it); return ['Legendary relic', 'Lv ' + d.lvl, 'Att ' + g.att, 'Def ' + g.def, 'HP +' + g.hp, 'Main stat +' + g.extra, (S.lvl < g.ceiling ? 'Grows to level ' + g.ceiling : 'Peaked at level ' + g.ceiling), 'Slots ' + it.slots + (it.up ? ' (+' + it.up + ')' : '')].join(' · '); }
+  if (d.relic && relicType(it.id) && MON[relicType(it.id)]) { const g = relicGear(it); return ['Legendary relic', 'Lv ' + d.lvl, 'Att ' + g.att, 'Def ' + g.def, 'HP +' + (g.hp + (it.hpUp || 0)), 'Main stat +' + g.extra, (S.lvl < g.ceiling ? 'Grows to level ' + g.ceiling : 'Peaked at level ' + g.ceiling), 'Slots ' + it.slots + (it.up ? ' (+' + it.up + ')' : '')].join(' · '); }
   if (d.lvl) bits.push('Lv ' + d.lvl);
   if (d.cls) bits.push(CLASSES[d.cls].name); else if (d.slot === 'weapon') bits.push('Any class');
   else bits.push(SLOT_NAMES[d.slot]);
   if (it.att) bits.push('Att ' + it.att); if (it.def) bits.push('Def ' + it.def);
-  if (d.hp) bits.push('HP +' + d.hp); if (d.mp) bits.push('MP +' + d.mp); if (d.speed) bits.push('Speed +' + d.speed); if (d.crit) bits.push('Crit +' + d.crit + '%'); if (d.jump) bits.push('Jump +');
+  if (d.hp || it.hpUp) bits.push('HP +' + ((d.hp || 0) + (it.hpUp || 0))); if (d.mp) bits.push('MP +' + d.mp); if (d.speed) bits.push('Speed +' + d.speed); if (d.crit) bits.push('Crit +' + d.crit + '%'); if (d.jump) bits.push('Jump +');
   if (it.extra) bits.push('Main stat +' + it.extra);
   if (d.relic) bits.unshift('Ultra rare relic');
   if (it.bonus) for (const k in it.bonus) bits.push(k[0].toUpperCase() + k.slice(1) + ' +' + it.bonus[k]);

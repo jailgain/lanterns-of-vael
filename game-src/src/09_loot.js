@@ -5,7 +5,7 @@
 const RARITY = { common: 1 / 10, uncommon: 1 / 100, rare: 1 / 1000, very_rare: 1 / 10000, legendary: 1 / 100000 };
 const RARITY_NAME = { common: 'Common', uncommon: 'Uncommon', rare: 'Rare', very_rare: 'Very rare', legendary: 'Legendary' };
 // what an ordinary monster can drop, and how often (rares and bosses keep their own tables)
-const LOOT = { material: 'common', pristine: 'uncommon', potion: 'uncommon', equipment: 'rare', steady: 'very_rare', bold: 'legendary', relic: 'legendary' };
+const LOOT = { material: 'common', pristine: 'uncommon', potion: 'uncommon', equipment: 'rare', steady: 'very_rare', bold: 'very_rare', reckless: 'very_rare', slate: 'legendary', relic: 'legendary' };
 const QUEST_MAT_CHANCE = 0.5;   // a material an active quest is asking for drops this often instead
 
 // pristine variants: every ordinary monster's material has an uncommon, better version
@@ -23,9 +23,9 @@ ITEMS.jaw_ember = { name: 'Lanternjaw Ember', type: 'etc', icon: ITEMS.golem_cor
 ITEMS.lantern_crown = { name: 'Lantern Crown', type: 'etc', icon: ITEMS.light_shard ? ITEMS.light_shard.icon : ITEMS.golem_core.icon, col: '#fff6c9', price: 0, boss: true, desc: 'Given for completing a floor. Needed to take any skill to rank 10.' };
 const BOSS_MAT = { mossback: 'moss_heartwood', gatewarden: 'warden_sigil', lanternjaw: 'jaw_ember' };
 
-// scrolls can no longer be crafted, and buying one with Trial Tokens costs much more
-for (let i = RECIPES.length - 1; i >= 0; i--) if (/^scroll_/.test(RECIPES[i].out)) RECIPES.splice(i, 1);
-for (const t of TOKEN_SHOP) if (t[0] === 'scroll_bold') t[1] = 40;
+// scrolls and Clean Slates can't be crafted; Trial Tokens buy them at a steep price
+for (let i = RECIPES.length - 1; i >= 0; i--) if (/^scroll_|^clean_slate$/.test(RECIPES[i].out)) RECIPES.splice(i, 1);
+for (const t of TOKEN_SHOP) { if (t[0] === 'scroll_bold') t[1] = 40; if (t[0] === 'clean_slate') t[1] = 60; }
 
 // ---------------------------------------------------------------- relics
 // Each relic is a tiny version of a monster that rides on your head and lends you that monster's trick.

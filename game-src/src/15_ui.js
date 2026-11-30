@@ -123,7 +123,7 @@ function bazaarStock() {
       const id = Math.random() < 0.35 && L >= 9 ? pick(['vanguard', 'arcanist', 'ranger', 'shade']) + '_w' + clamp(tier - 2, 0, 2) : pick(['hat', 'top', 'bottom', 'shoes', 'gloves']) + '_' + tier;
       stock.push({ id, grade, item: mkEquip(id, grade) });
     }
-    stock.push({ id: 'scroll_bold' }); if (Math.random() < 0.5) stock.push({ id: 'lantern_tonic' }); if (Math.random() < 0.2) stock.push({ id: 'clean_slate' });
+    stock.push({ id: 'scroll_steady' }); if (Math.random() < 0.5) stock.push({ id: 'lantern_tonic' });
     S.bazaar = { hour, stock };
   }
   return S.bazaar.stock;
@@ -152,12 +152,12 @@ PANELS.shop = o => {
 };
 function equipLine(it, d) {
   const bits = [];
-  if (d.relic && relicType(it.id) && MON[relicType(it.id)]) { const g = relicGear(it); return ['Legendary relic', 'Lv ' + d.lvl, 'Att ' + g.att, 'Def ' + g.def, 'HP +' + g.hp, 'Main stat +' + g.extra, (S.lvl < g.ceiling ? 'Grows to level ' + g.ceiling : 'Peaked at level ' + g.ceiling), 'Slots ' + it.slots + (it.up ? ' (+' + it.up + ')' : '')].join(' · '); }
+  if (d.relic && relicType(it.id) && MON[relicType(it.id)]) { const g = relicGear(it); return ['Legendary relic', 'Lv ' + d.lvl, 'Att ' + g.att, 'Def ' + g.def, 'HP +' + (g.hp + (it.hpUp || 0)), 'Main stat +' + g.extra, (S.lvl < g.ceiling ? 'Grows to level ' + g.ceiling : 'Peaked at level ' + g.ceiling), 'Slots ' + it.slots + (it.up ? ' (+' + it.up + ')' : '')].join(' · '); }
   if (d.lvl) bits.push('Lv ' + d.lvl);
   if (d.cls) bits.push(CLASSES[d.cls].name); else if (d.slot === 'weapon') bits.push('Any class');
   else bits.push(SLOT_NAMES[d.slot]);
   if (it.att) bits.push('Att ' + it.att); if (it.def) bits.push('Def ' + it.def);
-  if (d.hp) bits.push('HP +' + d.hp); if (d.mp) bits.push('MP +' + d.mp); if (d.speed) bits.push('Speed +' + d.speed); if (d.crit) bits.push('Crit +' + d.crit + '%'); if (d.jump) bits.push('Jump +');
+  if (d.hp || it.hpUp) bits.push('HP +' + ((d.hp || 0) + (it.hpUp || 0))); if (d.mp) bits.push('MP +' + d.mp); if (d.speed) bits.push('Speed +' + d.speed); if (d.crit) bits.push('Crit +' + d.crit + '%'); if (d.jump) bits.push('Jump +');
   if (it.extra) bits.push('Main stat +' + it.extra);
   if (d.relic) bits.unshift('Ultra rare relic');
   if (it.bonus) for (const k in it.bonus) bits.push(k[0].toUpperCase() + k.slice(1) + ' +' + it.bonus[k]);
