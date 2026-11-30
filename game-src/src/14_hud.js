@@ -37,10 +37,11 @@ function drawHUD() {
   ctx.fillStyle = '#ffcd75'; ctx.fillRect(0, 0, Math.round(VW * fr), 2);
   // character
   text(ctx, 'LV ' + S.lvl, 6, 7, '#ffcd75', 2);
-  text(ctx, cls().name, 6 + textW('LV ' + S.lvl, 2) + 6, 12, '#f4f4f4');
+  text(ctx, className(), 6 + textW('LV ' + S.lvl, 2) + 6, 12, '#f4f4f4');
   bar(6, 21, 80, 5, S.hp / st.mhp, '#e43b44', 'HP ' + Math.ceil(S.hp) + '/' + st.mhp);
   bar(6, 29, 80, 5, S.mp / st.mmp, '#41a6f6', 'MP ' + Math.floor(S.mp) + '/' + st.mmp);
   text(ctx, 'EXP ' + (fr * 100).toFixed(1) + '%', 6, 38, '#ffcd75');
+  if (S.worn.lantern) { const om = oilMax(); ctx.fillStyle = '#1a1c2c'; ctx.fillRect(50, 37, 38, 6); ctx.fillStyle = S.oil > om * 0.25 ? '#ffcd75' : '#ef7d57'; ctx.fillRect(51, 38, Math.round(36 * S.oil / Math.max(1, om)), 4); text(ctx, 'OIL', 92, 38, S.oil > 0 ? '#ffcd75' : '#ef7d57'); }
   ctx.drawImage(SPR.coin, 6, 46); text(ctx, fmt(S.glim), 14, 46, '#ffcd75');
   // menu button and alerts
   const alerts = (S.spFree > 0 ? 1 : 0) + (S.apFree > 0 ? 1 : 0);
@@ -66,6 +67,14 @@ function drawHUD() {
     if (questComplete(q)) { text(ctx, 'RETURN TO ' + NPCS[q.to].name, mx, qy, '#f4f4f4'); }
     else q.goal.forEach((g, i) => { if (qy < VH - 40) { const t = goalText(q, g, i); text(ctx, t.length > 25 ? t.slice(0, 24) + '.' : t, mx, qy, goalMet(q, g, i) ? '#a7f070' : '#f4f4f4'); qy += 7; } });
     HUD_HITS.push({ x: mx, y: my + mm.height + 10, w: 100, h: 30, fn: () => openPanel('quests') });
+  }
+  // trial status
+  if (trial || jobTrial) {
+    const tt = Math.max(0, Math.ceil((trial || jobTrial).t)), clock = Math.floor(tt / 60) + ':' + String(tt % 60).padStart(2, '0');
+    let line = '';
+    if (trial) line = ['', 'LIGHT SHARDS ' + trial.shards + '/20', 'LIGHT THREE LANTERNS', 'HOLD THE FLAME ' + Math.ceil(trial.flameT) + 'S  -  FLAME ' + Math.ceil(trial.flameHP) + '%', 'THE TRIAL WARDEN' + (trial.headLit ? '' : '  -  HEAD DARK'), 'PASSED'][trial.stage];
+    else line = 'DARK MARBLES ' + countItem('dark_marble') + '/30';
+    text(ctx, clock, VW / 2, 24, tt < 30 ? '#ef7d57' : '#fff6c9', 2, 'center'); text(ctx, line, VW / 2, 38, '#ffcd75', 1, 'center');
   }
   // boss bar
   const boss = mobs.find(m => m.boss && !m.dead);
@@ -129,7 +138,12 @@ function drawWorldText() {
     text(ctx, NPCS[n.id].name, n.x - cx, n.y + 3 - cy, '#fff6c9', 1, 'center');
     if (mk) text(ctx, mk, n.x - cx, n.y - 34 - cy + Math.round(Math.sin(T * 4) * 2), mk === '?' ? '#a7f070' : '#ffcd75', 2, 'center');
   }
-  for (const p of portals) if (p.door) text(ctx, p.label, p.x - cx, p.y - 24 - cy, '#ffcd75', 1, 'center');
+  for (const p of portals) {
+    const shut = GATES[p.key] && GATES[p.key]();
+    const lab = (p.side === 'l' ? '< ' : '') + p.label + (p.side === 'r' ? ' >' : '') + (shut ? ' (SHUT)' : '');
+    const bob = Math.round(Math.sin(T * 2.5 + p.x) * 1.5);
+    text(ctx, lab, p.x - cx, p.y - 52 - cy + bob, shut ? '#94b0c2' : p.door ? '#ffcd75' : '#9fe8ff', 1, 'center');
+  }
   if (P.hint && P.ko <= 0) text(ctx, (isTouch ? 'PUSH UP: ' : 'UP: ') + P.hint.label, P.x - cx, P.y - 40 - cy, '#a7f070', 1, 'center');
   for (const m of mobs) {
     const d = m.d;

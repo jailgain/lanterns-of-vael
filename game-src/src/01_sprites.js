@@ -207,6 +207,15 @@ SPR.rock = sprite(['...kkkk...', '.kkAaaAkk.', 'kAaaaaaaAk', 'kAAaaaAAAk', '.kkk
 SPR.crystal = sprite(['..k..', '.kck.', '.kck.', 'kcwck', 'kccck', '.kkk.']);
 SPR.book = sprite(['kkkkkk', 'kRRRRk', 'kRwwRk', 'kRRRRk', 'kkkkkk']);
 
+// stone archway for doors between maps
+SPR.arch = (() => {
+  const c = mkCanvas(26, 38), x = c.getContext('2d');
+  const r = (a, b, w, h, col) => { x.fillStyle = col; x.fillRect(a, b, w, h); };
+  for (const px of [0, 20]) { r(px, 10, 6, 28, '#1a1c2c'); r(px + 1, 11, 4, 27, '#8c8478'); r(px + 1, 11, 1, 27, '#b8b0a0'); for (let y = 14; y < 38; y += 6) r(px + 1, y, 4, 1, '#5d564e'); }
+  for (let i = 0; i < 13; i++) { const a = Math.PI * i / 12, ax = 13 - Math.cos(a) * 11, ay = 12 - Math.sin(a) * 10; r(Math.round(ax) - 2, Math.round(ay) - 2, 5, 5, '#1a1c2c'); r(Math.round(ax) - 1, Math.round(ay) - 1, 3, 3, '#a09888'); }
+  r(11, 0, 5, 5, '#1a1c2c'); r(12, 1, 3, 3, '#ffcd75');
+  return c;
+})();
 // ---------------------------------------------------------------- item icons (10x10)
 const ICON_CACHE = {};
 function itemIcon(item) {
@@ -216,6 +225,7 @@ function itemIcon(item) {
   const col = item.col || '#a0a7b8', dk = shade(col, 0.6), lt = mix(col, '#ffffff', 0.45);
   const r = (a, b, w, h, cc) => { x.fillStyle = cc; x.fillRect(a, b, w, h); };
   const K = '#1a1c2c';
+  if (item.icon && item.icon.startsWith('mon:')) { const f = monTex[item.icon.slice(4)].frames[0], s = Math.min(10 / f.width, 10 / f.height); x.drawImage(f, Math.round((10 - f.width * s) / 2), Math.round((10 - f.height * s) / 2), Math.round(f.width * s), Math.round(f.height * s)); ICON_CACHE[key] = c; return c; }
   switch (item.icon) {
     case 'sword': for (let i = 0; i < 7; i++) { r(2 + i, 7 - i, 2, 2, K); } for (let i = 0; i < 6; i++) r(3 + i, 7 - i, 1, 1, lt); r(1, 7, 3, 1, '#c79a4a'); r(2, 6, 1, 3, '#c79a4a'); r(0, 9, 2, 1, '#5d3a26'); break;
     case 'stick': for (let i = 0; i < 8; i++) r(1 + i, 8 - i, 2, 2, '#8f563b'); r(8, 1, 1, 1, '#c28569'); break;

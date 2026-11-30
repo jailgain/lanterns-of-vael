@@ -313,6 +313,15 @@ SPR.rock = sprite(['...kkkk...', '.kkAaaAkk.', 'kAaaaaaaAk', 'kAAaaaAAAk', '.kkk
 SPR.crystal = sprite(['..k..', '.kck.', '.kck.', 'kcwck', 'kccck', '.kkk.']);
 SPR.book = sprite(['kkkkkk', 'kRRRRk', 'kRwwRk', 'kRRRRk', 'kkkkkk']);
 
+// stone archway for doors between maps
+SPR.arch = (() => {
+  const c = mkCanvas(26, 38), x = c.getContext('2d');
+  const r = (a, b, w, h, col) => { x.fillStyle = col; x.fillRect(a, b, w, h); };
+  for (const px of [0, 20]) { r(px, 10, 6, 28, '#1a1c2c'); r(px + 1, 11, 4, 27, '#8c8478'); r(px + 1, 11, 1, 27, '#b8b0a0'); for (let y = 14; y < 38; y += 6) r(px + 1, y, 4, 1, '#5d564e'); }
+  for (let i = 0; i < 13; i++) { const a = Math.PI * i / 12, ax = 13 - Math.cos(a) * 11, ay = 12 - Math.sin(a) * 10; r(Math.round(ax) - 2, Math.round(ay) - 2, 5, 5, '#1a1c2c'); r(Math.round(ax) - 1, Math.round(ay) - 1, 3, 3, '#a09888'); }
+  r(11, 0, 5, 5, '#1a1c2c'); r(12, 1, 3, 3, '#ffcd75');
+  return c;
+})();
 // ---------------------------------------------------------------- item icons (10x10)
 const ICON_CACHE = {};
 function itemIcon(item) {
@@ -322,6 +331,7 @@ function itemIcon(item) {
   const col = item.col || '#a0a7b8', dk = shade(col, 0.6), lt = mix(col, '#ffffff', 0.45);
   const r = (a, b, w, h, cc) => { x.fillStyle = cc; x.fillRect(a, b, w, h); };
   const K = '#1a1c2c';
+  if (item.icon && item.icon.startsWith('mon:')) { const f = monTex[item.icon.slice(4)].frames[0], s = Math.min(10 / f.width, 10 / f.height); x.drawImage(f, Math.round((10 - f.width * s) / 2), Math.round((10 - f.height * s) / 2), Math.round(f.width * s), Math.round(f.height * s)); ICON_CACHE[key] = c; return c; }
   switch (item.icon) {
     case 'sword': for (let i = 0; i < 7; i++) { r(2 + i, 7 - i, 2, 2, K); } for (let i = 0; i < 6; i++) r(3 + i, 7 - i, 1, 1, lt); r(1, 7, 3, 1, '#c79a4a'); r(2, 6, 1, 3, '#c79a4a'); r(0, 9, 2, 1, '#5d3a26'); break;
     case 'stick': for (let i = 0; i < 8; i++) r(1 + i, 8 - i, 2, 2, '#8f563b'); r(8, 1, 1, 1, '#c28569'); break;
@@ -447,13 +457,19 @@ eq('whiskers_boots', { name: 'Captain\'s Boots', slot: 'shoes', cls: null, lvl: 
 eq('bertha_ring', { name: 'Bertha\'s Bouncy Boots', slot: 'shoes', cls: null, lvl: 5, def: 4, speed: 5, jump: 6, icon: 'shoes', col: '#ff77a8', price: 0, rare: true });
 eq('matron_gloves', { name: 'Thornweave Gloves', slot: 'gloves', cls: null, lvl: 18, def: 10, att: 6, icon: 'gloves', col: '#257179', price: 0, rare: true });
 eq('warden_hat', { name: 'Warden\'s Visor', slot: 'hat', cls: null, lvl: 20, def: 20, hp: 80, icon: 'hat', col: '#c79a4a', price: 0, rare: true });
-const SLOT_ORDER = ['weapon', 'hat', 'top', 'bottom', 'shoes', 'gloves'];
-const SLOT_NAMES = { weapon: 'Weapon', hat: 'Hat', top: 'Top', bottom: 'Bottom', shoes: 'Shoes', gloves: 'Gloves' };
+const SLOT_ORDER = ['weapon', 'hat', 'top', 'bottom', 'shoes', 'gloves', 'relic'];
+const SLOT_NAMES = { weapon: 'Weapon', hat: 'Hat', top: 'Top', bottom: 'Bottom', shoes: 'Shoes', gloves: 'Gloves', relic: 'Relic' };
+// tuning: dense maps, lean drops
+const SPAWN_MULT = 3;          // three times as many monsters per map
+const DROP_MULT = 1 / 3;       // coins, materials, potions and scrolls drop a third as often
+const XP_MULT = 1 / 3;         // each kill is worth a third as much EXP
+const EQUIP_DROP = 0.004;      // about 1 kill in 250 drops a piece of equipment
+const RELIC_DROP = 1 / 10000;  // each monster's ultra-rare relic
 const idef = id => ITEMS[id] || EQUIP[id];
 
 // ---------------------------------------------------------------- monsters
 // hp and damage come from level, so every area keeps the same feel: about three basic hits to kill
-const weaponAtLevel = L => L < 5 ? 15 : L < 10 ? 24 : L < 15 ? 30 : L < 20 ? 40 : 52;
+const weaponAtLevel = L => L < 5 ? 15 : L < 10 ? 24 : L < 15 ? 30 : L < 20 ? 40 : L < 25 ? 52 : L < 30 ? 64 : 78;
 function basicHitAt(L) { const main = 12 + 4 * (L - 1), sec = 5 + (L - 1); return 0.9 * weaponAtLevel(L) * (4 * main + sec) / 100 * 1.2; }
 const mobHP = L => Math.round(3 * basicHitAt(L));
 const mobDMG = L => Math.round(4 + 1.6 * L);
@@ -508,6 +524,13 @@ mon('rootknight', { name: 'Root Knight', base: 'golem', pal: { a: '#5d3a26', A: 
 mon('mossback', { name: 'Old Mossback', base: 'slime', lvl: 16, boss: 'mossback', hpMult: 46, dmgMult: 1.4, xpMult: 40, def: 6, coins: [30, 30], drops: [['mossback_top', 0.6], ['mossback_cap', 0.6], ['scroll_bold', 1], ['orange_potion', 1], ['orange_potion', 1]] });
 mon('gatewarden', { name: 'The Gatewarden', base: 'golem', lvl: 21, boss: 'gatewarden', hpMult: 56, dmgMult: 1.5, xpMult: 60, def: 9, coins: [40, 40], drops: [['warden_hat', 0.7], ['scroll_reckless', 0.5], ['clean_slate', 0.5], ['white_potion', 1]] });
 MON.mossback.w = 90; MON.mossback.h = 48; MON.gatewarden.w = 34; MON.gatewarden.h = 58;
+
+// ultra-rare relics: a tiny version of the monster that rides on your head. Equipment and cosmetic in one.
+for (const id in MON) {
+  const d = MON[id]; if (d.boss || d.rare) continue;
+  eq('relic_' + id, { name: 'Little ' + d.name, slot: 'relic', cls: null, lvl: Math.max(1, d.lvl - 2), att: 1 + Math.floor(d.lvl / 6), def: 2 + Math.floor(d.lvl / 3), hp: d.lvl * 5, mainStat: 2 + Math.floor(d.lvl / 4), icon: 'mon:' + id, slots: 3, relic: true, rare: true, price: 0,
+    desc: 'Ultra rare. A tiny ' + d.name + ' rides on your head.' });
+}
 
 // =====================================================================
 //  classes and skills
@@ -566,7 +589,7 @@ const SKILLS = {
     mult: lv => 1.0, desc: lv => `Mark the nearest enemy: it takes ${20 + 3 * lv}% more damage for 20 seconds.` }
 };
 function pc(x) { return Math.round(x * 100) + '%'; }
-const skillsOf = cls => ['power_swing'].concat(cls === 'castaway' ? [] : Object.keys(SKILLS).filter(k => SKILLS[k].cls === cls));
+const skillsOf = cls => ['power_swing'].concat(cls === 'castaway' ? [] : Object.keys(SKILLS).filter(k => SKILLS[k].cls === cls || (S && S.spec && SKILLS[k].cls === S.spec)));
 
 // =====================================================================
 //  world: themes, floor 1 maps, links, layout generator
@@ -697,12 +720,15 @@ function layoutMap(id) {
   const segs = [{ x1: 0, x2: M.w, y: floorY, floor: true }];
   const ropes = [];
   if (M.fixed === 'bluff') return layoutBluff(M);
+  if (M.fixed === 'trial') return layoutTrial(M);
   if (M.fixed === 'arena') {
     const y1 = floorY - 96;
     segs.push({ x1: 120, x2: 300, y: y1 }, { x1: M.w - 300, x2: M.w - 120, y: y1 });
     ropes.push({ x: 210, top: y1, bottom: floorY }, { x: M.w - 210, top: y1, bottom: floorY });
   } else if (M.bridge) {
     segs[0].bridge = true;
+  } else if (M.kind !== 'town' && (M.style = M.style || pickStyle(M)) !== 'tiers') {
+    genStyled(M, segs, floorY);
   } else {
     const tiers = M.tiers || 0;
     for (let t = 1; t <= tiers; t++) {
@@ -718,6 +744,8 @@ function layoutMap(id) {
         x = x2 + (narrow ? 60 + srand() * 110 : 90 + srand() * 200);
       }
     }
+  }
+  if (!M.fixed && !M.bridge) {
     // ropes: every raised platform gets one or two ropes down to whatever is beneath it
     for (const s of segs) {
       if (s.floor) continue;
@@ -738,6 +766,43 @@ function layoutMap(id) {
   placeExtras(M);
   M.built = true;
   return M;
+}
+// layout styles, so neighbouring fields don't all look alike
+function pickStyle(M) {
+  if (M.style) return M.style;
+  const r = srand(), tall = M.h >= 900;
+  if (!M.tiers) return 'tiers';
+  if (tall) return r < 0.4 ? 'stack' : r < 0.7 ? 'islands' : 'tiers';
+  return r < 0.3 ? 'tiers' : r < 0.55 ? 'islands' : r < 0.8 ? 'terrace' : 'stack';
+}
+function genStyled(M, segs, floorY) {
+  const top = Math.max(70, floorY - (M.tiers || 2) * TIER);
+  if (M.style === 'islands') {
+    // many short floating platforms at uneven heights
+    const rows = Math.max(2, Math.round((floorY - top) / 64));
+    for (let r = 1; r <= rows; r++) {
+      const y = Math.round(floorY - r * (floorY - top) / rows + (srand() - 0.5) * 16);
+      let x = 30 + srand() * 140;
+      while (x < M.w - 80) { const len = 70 + srand() * 110, x2 = Math.min(x + len, M.w - 20); if (x2 - x > 60) segs.push({ x1: Math.round(x), x2: Math.round(x2), y, wood: !!M.wood && srand() < 0.5 }); x = x2 + 70 + srand() * 150; }
+    }
+  } else if (M.style === 'stack') {
+    // columns of stacked ledges with bridges between some of them
+    const cols = []; for (let x = 120 + srand() * 80; x < M.w - 120; x += 240 + srand() * 140) cols.push(Math.round(x));
+    for (const cx of cols) {
+      const w = 110 + srand() * 70;
+      for (let y = floorY - 80 - Math.round(srand() * 10); y >= top; y -= 78 + Math.round(srand() * 16)) segs.push({ x1: Math.round(cx - w / 2), x2: Math.round(cx + w / 2), y: Math.round(y) });
+    }
+    for (let i = 0; i + 1 < cols.length; i++) if (srand() < 0.6) { const y = Math.round(floorY - (1 + Math.floor(srand() * 3)) * 82); if (y > top) segs.push({ x1: cols[i] + 40, x2: cols[i + 1] - 40, y, wood: true }); }
+  } else if (M.style === 'terrace') {
+    // rising and falling terraces you can walk and jump up, with a ledge or two above
+    let x = 80 + srand() * 100, h = 1;
+    while (x < M.w - 140) {
+      const len = 120 + srand() * 140, y = floorY - h * 42;
+      segs.push({ x1: Math.round(x), x2: Math.round(Math.min(x + len, M.w - 40)), y });
+      x += len - 10; h += srand() < 0.6 ? 1 : -1; h = clamp(h, 1, Math.max(1, Math.floor((floorY - top) / 42)));
+    }
+    for (let i = 0; i < 2; i++) { const x0 = 100 + srand() * (M.w - 400); segs.push({ x1: Math.round(x0), x2: Math.round(x0 + 160 + srand() * 120), y: Math.round(top + srand() * 30) }); }
+  }
 }
 // the look-test map, kept as the island's set piece
 function layoutBluff(M) {
@@ -785,8 +850,8 @@ function placeExtras(M) {
 function portalPos(M, side) {
   layoutMap(M.id);
   const F = M.segs[0];
-  if (side === 'l') return { x: 16, y: F.y };
-  if (side === 'r') return { x: M.w - 16, y: F.y };
+  if (side === 'l') return { x: 64, y: F.y };
+  if (side === 'r') return { x: M.w - 64, y: F.y };
   if (side === 'tl' || side === 'tr') { const t = topSeg(M); return side === 'tl' ? { x: t.x1 + 20, y: t.y } : { x: t.x2 - 20, y: t.y }; }
   if (side.startsWith('d@')) return { x: +side.slice(2), y: F.y, door: true };
   return { x: M.w / 2, y: F.y };
@@ -833,6 +898,7 @@ const NPCS = {
   stair_odile: { name: 'Guildmistress Odile', look: 'odile', role: 'At the foot of the stair', lines: ['You did it. Look up.'] }
 };
 MAPS.p1.npcs = [['fen', 160]];
+NPCS.garran.craft = 'forge'; NPCS.tamsin.craft = 'kitchen'; NPCS.quill.craft = 'scribe';
 
 const QUESTS = {};
 function Q(id, o) { QUESTS[id] = Object.assign({ id, lvl: 1, pre: [], to: o.giver }, o); }
@@ -927,6 +993,317 @@ SQ('s_ashwin', 'root_keeper', 'Ash and Bark', 20, [{ item: 'hush_ash', n: 8 }, {
 const SNUFF_LANTERNS = { h4: 'snuff_h4', c4: 'snuff_c4', l4: 'snuff_l4', s4: 'snuff_s4' };
 
 // =====================================================================
+//  crafting: turn monster materials into gear, potions and inscriptions
+//  Crafting never fails. Crafted equipment is always at least Fine, and
+//  sometimes Rare, so it is the dependable way to gear up now that
+//  equipment drops are scarce.
+// =====================================================================
+const STATIONS = {
+  forge: { name: 'Forge', blurb: 'Weapons and armour. Always Fine quality, sometimes Rare.' },
+  kitchen: { name: 'Kitchen', blurb: 'Potions in batches, cheaper than buying them.' },
+  scribe: { name: 'Scribe\'s desk', blurb: 'Upgrade inscriptions, and the rare Clean Slate.' },
+  lanterns: { name: 'Lantern bench', blurb: 'Hand-lanterns and lantern oil for the dark of floor 2.' }
+};
+const RECIPES = [];
+function R(station, out, n, needs, glim, lvl, extra) { RECIPES.push(Object.assign({ id: station + ':' + out, station, out, n, needs, glim, lvl }, extra || {})); }
+// armour tiers 2-4 (levels 10, 15, 20): each slot asks for materials from different regions, so crafting a full set means travelling
+const ARMOUR_MATS = {
+  2: ['shroom_cap', 'beetle_shell', 'wisp_essence', 'rat_tail', 'seed_husk'],
+  3: ['boar_tusk', 'torn_page', 'bilge_claw', 'pond_gel', 'golem_core'],
+  4: ['moth_wing', 'thorn_barb', 'ember_shell', 'moon_dust', 'barnacle']
+};
+['hat', 'top', 'bottom', 'shoes', 'gloves'].forEach((slot, i) => {
+  for (const t of [2, 3, 4]) {
+    const m = ARMOUR_MATS[t], a = m[i], b = m[(i + 2) % 5];
+    R('forge', slot + '_' + t, 1, [[a, 4 + t], [b, 2 + t]], [0, 0, 120, 320, 700][t], ARMOUR_TIERS[t].lvl);
+  }
+});
+const WEAPON_MATS = {
+  vanguard: [[['beetle_shell', 12], ['golem_core', 3]], [['ember_shell', 10], ['golem_core', 8]]],
+  arcanist: [[['wisp_essence', 12], ['torn_page', 4]], [['moon_dust', 10], ['torn_page', 10]]],
+  ranger: [[['boar_tusk', 10], ['shroom_cap', 8]], [['boar_tusk', 15], ['thorn_barb', 6]]],
+  shade: [[['rat_tail', 12], ['bilge_claw', 6]], [['barnacle', 8], ['brine_tail', 10]]]
+};
+for (const c in WEAPON_MATS) { R('forge', c + '_w1', 1, WEAPON_MATS[c][0], 500, 15); R('forge', c + '_w2', 1, WEAPON_MATS[c][1], 1200, 20); }
+R('kitchen', 'red_potion', 5, [['slime_gel', 3]], 20, 1);
+R('kitchen', 'blue_potion', 5, [['wisp_essence', 2]], 40, 8);
+R('kitchen', 'orange_potion', 5, [['pond_gel', 2], ['shroom_cap', 2]], 60, 10);
+R('kitchen', 'white_potion', 5, [['moth_wing', 2], ['spore_sac', 2]], 150, 18);
+R('kitchen', 'mana_draught', 5, [['moon_dust', 2], ['wisp_essence', 3]], 110, 15);
+R('kitchen', 'return_wick', 3, [['seed_husk', 4], ['slime_gel', 2]], 30, 1);
+R('kitchen', 'lantern_tonic', 1, [['moon_dust', 3], ['hush_ash', 2]], 200, 20);
+R('scribe', 'scroll_steady', 1, [['torn_page', 3], ['root_knot', 1]], 80, 12);
+R('scribe', 'scroll_bold', 1, [['torn_page', 6], ['hush_ash', 3], ['golem_core', 2]], 600, 18);
+R('scribe', 'clean_slate', 1, [['bark_plate', 5], ['moon_dust', 5], ['hush_ash', 5]], 2000, 20);
+
+function canCraft(r) { return S.lvl >= r.lvl && S.glim >= r.glim && r.needs.every(([id, n]) => countItem(id) >= n); }
+function craft(id) {
+  const r = RECIPES.find(x => x.id === id); if (!r || !canCraft(r)) return;
+  for (const [it, n] of r.needs) removeItem(it, n);
+  S.glim -= r.glim;
+  if (EQUIP[r.out]) {
+    const grade = Math.random() < 0.15 ? 'rare' : 'fine';
+    addItem(r.out, 1, false, grade);
+    toast(grade === 'rare' ? 'RARE CRAFT!' : 'CRAFTED', grade === 'rare' ? '#ff77a8' : '#a7f070', idef(r.out).name.toUpperCase());
+  } else { addItem(r.out, r.n, false); toast('CRAFTED', '#a7f070', (r.n > 1 ? r.n + ' X ' : '') + idef(r.out).name.toUpperCase()); }
+  sfx.equip(); save();
+}
+
+// =====================================================================
+//  floor 2, first half: the Gloaming (levels 21-30)
+//  Emberwick, the Lamplighters' Hall and Trial, Gloamwood, Candlewick,
+//  hand-lanterns and darkness, companions, second job
+// =====================================================================
+THEMES.gloam = { sky: [[0, '#05060f'], [0.4, '#0d1430'], [0.75, '#1c2650'], [1, '#2c3868']], stars: true,
+  sun: { x: 0.2, y: 0.2, halo: 0x8090d0, core: 0xe0e8ff, moon: true }, tower: true, dark: true,
+  far: { body: '#151c38', cap: '#1a2242', rim: '#5a6aa8', haze: 'rgba(40,50,100,0.6)', trees: true }, mid: { body: '#0b1026', cap: '#0e1430', rim: '#4a5a98', haze: 'rgba(30,40,80,0.3)', trees: true },
+  cloud: ['20,26,60', '60,70,130'], ambient: 0x14182c, fg: '#03040a', rays: 0, mist: 0x8090c0,
+  soil: { top: '#4a7a6a', grass: '#2c5a50', edge: '#1a3a3a', dirt: '#2e2a3a', deep: '#221e2c', speck: '#14121c', stone: '#3a4a6a' }, decor: 'trees' };
+THEMES.ember = { sky: [[0, '#140c1e'], [0.4, '#3a1c3a'], [0.7, '#8a3a40'], [1, '#d87040']], stars: true,
+  sun: { x: 0.8, y: 0.85, halo: 0xff6030, core: 0xffd0a0 }, tower: true,
+  far: { body: '#3a1e34', cap: '#4a2840', rim: '#ff9060', haze: 'rgba(200,80,60,0.5)' }, mid: { body: '#22101e', cap: '#2c1628', rim: '#ff7a40', haze: 'rgba(160,60,40,0.3)' },
+  cloud: ['60,30,60', '220,110,70'], ambient: 0x8a6a70, fg: '#0c0508', rays: 0xff9060, mist: 0xffc8a0,
+  soil: { top: '#8a7a6a', grass: '#5a4a3e', edge: '#3a2a22', dirt: '#4a3428', deep: '#3a281e', speck: '#22160e', stone: '#6b5a4a' }, decor: 'meadow', wood: true };
+THEMES.canopy = Object.assign({}, THEMES.gloam, { ambient: 0x1a1e34, decor: 'trees', soil: { top: '#8f563b', grass: '#6b4a32', edge: '#3b2a20', dirt: '#5d3a26', deep: '#4a2e1e', speck: '#2a1c14', stone: '#4a4a6a' } });
+
+// ---------------------------------------------------------------- items, lanterns, equipment
+Object.assign(ITEMS, {
+  lantern_oil: { name: 'Lantern Oil', type: 'use', icon: 'oil', col: '#ffcd75', oil: 100, price: 45, desc: 'Refills your hand-lantern completely.' },
+  trial_token: { name: 'Trial Token', type: 'etc', icon: 'core', col: '#ffcd75', desc: 'Earned in the Lamplighters\' Trial. Spend them with Marshal Tove.' },
+  dark_marble: { name: 'Dark Marble', type: 'etc', icon: 'core', col: '#333c57', quest: true },
+  light_shard: { name: 'Light Shard', type: 'etc', icon: 'spark', col: '#fff6c9', quest: true },
+  gloom_gel: { name: 'Gloom Gel', type: 'etc', icon: 'gel', col: '#5f3c8a', price: 34 },
+  night_spore: { name: 'Night Spore', type: 'etc', icon: 'cap', col: '#29366f', price: 36 },
+  night_hide: { name: 'Night Hide', type: 'etc', icon: 'shell', col: '#1a1c2c', price: 40 },
+  gloam_essence: { name: 'Gloam Essence', type: 'etc', icon: 'spark', col: '#b26ef0', price: 42 },
+  hound_fang: { name: 'Hound Fang', type: 'etc', icon: 'tusk', col: '#94b0c2', price: 46 },
+  candle_wax: { name: 'Candle Wax', type: 'etc', icon: 'gel', col: '#fff6c9', price: 44 },
+  bark_heart: { name: 'Bark Heart', type: 'etc', icon: 'core', col: '#38b764', price: 48 },
+  thorn_ink: { name: 'Thorn Ink', type: 'etc', icon: 'oil', col: '#333c57', price: 50 },
+  owl_feather: { name: 'Owl Feather', type: 'etc', icon: 'wing', col: '#c28569', price: 52 },
+  mossy_core: { name: 'Mossy Core', type: 'etc', icon: 'core', col: '#257179', price: 60 }
+});
+// hand-lanterns: their own slot. Radius is how far you can see in the dark; oil is how long it lasts.
+const LANTERNS = [['tin_lantern', 'Tin Lantern', 21, 70, 100, 0], ['brass_lantern', 'Brass Lantern', 24, 90, 140, 3], ['emberglass_lantern', 'Emberglass Lantern', 27, 110, 180, 6], ['starlight_lantern', 'Starlight Lantern', 30, 135, 240, 10]];
+for (const [id, name, lvl, radius, oil, def] of LANTERNS) eq(id, { name, slot: 'lantern', cls: null, lvl, def, radius, oil, icon: 'oil', col: lvl >= 30 ? '#73eff7' : lvl >= 27 ? '#ef7d57' : lvl >= 24 ? '#ffcd75' : '#a0a7b8', slots: 2, price: 0, desc: 'Light radius ' + radius + ', oil ' + oil + '.' });
+SLOT_ORDER.push('lantern'); SLOT_NAMES.lantern = 'Lantern';
+ARMOUR_TIERS.push({ lvl: 25, tag: 'Gloamweave', col: '#5f3c8a' }, { lvl: 30, tag: 'Emberglass', col: '#ef7d57' });
+[5, 6].forEach(ti => {
+  const t = ARMOUR_TIERS[ti];
+  for (const slot in ARMOUR_SLOTS) {
+    const S_ = ARMOUR_SLOTS[slot], base = S_.def[4], step = { hat: 5, top: 6, bottom: 5, shoes: 3, gloves: 3 }[slot];
+    eq(slot + '_' + ti, { name: t.tag + ' ' + S_.names, slot, cls: null, lvl: t.lvl, def: base + step * (ti - 4), att: S_.att ? 4 + (ti - 4) * 2 : 0, speed: S_.speed ? 4 + (ti - 4) : 0, icon: S_.icon, col: t.col, price: ti === 5 ? 2600 : 0 });
+  }
+});
+const F2_WEAPONS = { vanguard: ['Gloamsteel Blade', 'Emberglass Greatsword'], arcanist: ['Nightwood Staff', 'Emberglass Staff'], ranger: ['Gloamyew Bow', 'Emberglass Bow'], shade: ['Gloam Knives', 'Emberglass Knives'] };
+for (const c in F2_WEAPONS) { eq(c + '_w4', { name: F2_WEAPONS[c][0], slot: 'weapon', cls: c, lvl: 25, att: 64, icon: WEAPON_LINES[c].icon, col: '#5f3c8a', price: 4200 }); eq(c + '_w5', { name: F2_WEAPONS[c][1], slot: 'weapon', cls: c, lvl: 30, att: 78, icon: WEAPON_LINES[c].icon, col: '#ef7d57', price: 0 }); }
+// the Lamplighter's Oath set, bought with Trial Tokens
+const OATH = { hat: 'Oath Hood', top: 'Oath Coat', bottom: 'Oath Leggings', shoes: 'Oath Boots', gloves: 'Oath Gloves' };
+for (const slot in OATH) eq('oath_' + slot, { name: OATH[slot], slot, cls: null, lvl: 25, def: ARMOUR_SLOTS[slot].def[4] + 7, att: slot === 'gloves' ? 8 : 0, hp: 40, mp: 20, icon: ARMOUR_SLOTS[slot].icon, col: '#fff6c9', price: 0, rare: true });
+
+// ---------------------------------------------------------------- monsters
+mon('gloomslime', { name: 'Gloom Slime', base: 'slime', pal: { C: '#5f3c8a', G: '#3b2457', w: '#73eff7' }, lvl: 21, speed: 24, drops: [['gloom_gel', 0.5]], glow: 0xb26ef0, family: 'slime' });
+mon('shadecap', { name: 'Shadecap', base: 'cap', pal: { R: '#29366f', w: '#73eff7', Y: '#94b0c2' }, lvl: 22, ai: 'hop', speed: 32, drops: [['night_spore', 0.5]], glow: 0x41a6f6, family: 'cap' });
+mon('nightboar', { name: 'Nightboar', base: 'boar', pal: { N: '#1a1c2c', n: '#333c57', w: '#ffcd75' }, lvl: 23, ai: 'charge', speed: 34, def: 6, drops: [['night_hide', 0.45]], family: 'boar' });
+mon('gloamwisp', { name: 'Gloamwisp', base: 'wisp', pal: { c: '#b26ef0', w: '#f4f4f4' }, lvl: 24, ai: 'float', speed: 28, drops: [['gloam_essence', 0.45]], glow: 0xb26ef0, family: 'wisp' });
+mon('hound', { name: 'Hush Hound', base: 'boar', pal: { N: '#566c86', n: '#94b0c2', w: '#e43b44' }, lvl: 25, ai: 'lurk', speed: 40, def: 6, drops: [['hound_fang', 0.45]], family: 'boar' });
+mon('candlemoth', { name: 'Candlemoth', base: 'moth', pal: { y: '#ef7d57', Y: '#fff6c9' }, lvl: 26, ai: 'float', speed: 32, drops: [['candle_wax', 0.45]], glow: 0xffa040, family: 'moth' });
+mon('barkling', { name: 'Barkling', base: 'sprout', pal: { y: '#3b2a20', n: '#1a1c2c', g: '#257179', l: '#38b764' }, lvl: 27, speed: 34, scale: 1.4, hpMult: 1.3, def: 7, drops: [['bark_heart', 0.45]], family: 'sprout' });
+mon('thornshade', { name: 'Thornshade', base: 'thorn', pal: { g: '#3b2457', G: '#1a1c2c' }, lvl: 28, ai: 'shoot', shot: { speed: 120, col: 0xb26ef0, every: 2.0, range: 180 }, def: 6, drops: [['thorn_ink', 0.45]], family: 'thorn' });
+mon('owl', { name: 'Hollow Owl', base: 'moth', pal: { y: '#8f563b', Y: '#ffcd75', k: '#1a1c2c' }, lvl: 29, ai: 'float', speed: 36, scale: 1.3, drops: [['owl_feather', 0.45]], family: 'moth' });
+mon('gloamgolem', { name: 'Gloam Golem', base: 'golem', pal: { a: '#2c5a50', A: '#1a3a3a', y: '#b26ef0' }, lvl: 30, speed: 18, hpMult: 1.6, dmgMult: 1.3, xpMult: 1.5, def: 10, drops: [['mossy_core', 0.45]], family: 'golem' });
+mon('lanternjaw', { name: 'Old Lanternjaw', base: 'boar', pal: { N: '#1a1c2c', n: '#5d3a26', w: '#ffcd75' }, lvl: 26, ai: 'charge', scale: 2.4, hpMult: 12, xpMult: 6, def: 10, speed: 30, rare: 'gloamwood', coins: [14, 14], drops: [['brass_lantern', 0.4], ['scroll_bold', 0.4], ['lantern_oil', 1]] });
+mon('mothermoth', { name: 'Mother Moth', base: 'moth', pal: { y: '#ff77a8', Y: '#fff6c9' }, lvl: 29, ai: 'float', scale: 2.6, hpMult: 12, xpMult: 6, speed: 24, rare: 'candlewick', coins: [16, 16], drops: [['emberglass_lantern', 0.4], ['scroll_bold', 0.4], ['lantern_tonic', 1]] });
+mon('shardmoth', { name: 'Shard Moth', base: 'moth', pal: { y: '#fff6c9', Y: '#f4f4f4' }, lvl: 25, ai: 'float', speed: 30, drops: [], coins: [0, 0], glow: 0xfff6c9, xpMult: 0.5, family: 'moth' });
+mon('trialwarden', { name: 'The Trial Warden', base: 'golem', pal: { a: '#c79a4a', A: '#8a6a2a', y: '#fff6c9' }, lvl: 27, speed: 20, scale: 1.8, hpMult: 14, dmgMult: 1.3, xpMult: 10, def: 10, coins: [0, 0], drops: [] });
+mon('marblewraith', { name: 'Marble Wraith', base: 'wisp', pal: { c: '#566c86', w: '#1a1c2c' }, lvl: 30, ai: 'float', speed: 26, drops: [], coins: [0, 0], xpMult: 0.3, glow: 0x94b0c2, family: 'wisp' });
+for (const id of ['gloomslime', 'shadecap', 'nightboar', 'gloamwisp', 'hound', 'candlemoth', 'barkling', 'thornshade', 'owl', 'gloamgolem']) {
+  const d = MON[id];
+  eq('relic_' + id, { name: 'Little ' + d.name, slot: 'relic', cls: null, lvl: Math.max(1, d.lvl - 2), att: 1 + Math.floor(d.lvl / 6), def: 2 + Math.floor(d.lvl / 3), hp: d.lvl * 5, mainStat: 2 + Math.floor(d.lvl / 4), icon: 'mon:' + id, slots: 3, relic: true, rare: true, price: 0, desc: 'Ultra rare. A tiny ' + d.name + ' rides on your head.' });
+}
+
+// ---------------------------------------------------------------- maps
+Object.assign(MAPS, {
+  e1: { name: 'Emberwick', area: 'The Gloaming', floor: 2, theme: 'ember', w: 1400, h: 520, kind: 'town', tiers: 1, npcs: [['corrin', 300], ['ida', 520], ['hobb', 760], ['sella', 980], ['odile2', 1180]], travel: 640, town: 'e1' },
+  e2: { name: 'Lamplighters\' Hall', area: 'The Gloaming', floor: 2, theme: 'ember', w: 900, h: 480, kind: 'town', tiers: 1, npcs: [['tove', 450]], town: 'e1' },
+  g1: { name: 'Gloamwood Edge', area: 'Gloamwood', floor: 2, theme: 'gloam', w: 1400, h: 560, tiers: 2, mobs: [['gloomslime', 6], ['shadecap', 2]], town: 'e1' },
+  g2: { name: 'Lantern Ford', area: 'Gloamwood', floor: 2, theme: 'gloam', w: 1500, h: 640, tiers: 3, mobs: [['shadecap', 5], ['nightboar', 3]], town: 'e1' },
+  g3: { name: 'Briarway', area: 'Gloamwood', floor: 2, theme: 'gloam', w: 1500, h: 560, tiers: 2, mobs: [['nightboar', 5], ['gloamwisp', 3]], town: 'e1' },
+  g4: { name: 'Hushfall Glade', area: 'Gloamwood', floor: 2, theme: 'gloam', w: 1400, h: 640, tiers: 3, mobs: [['gloamwisp', 4], ['hound', 4]], town: 'e1' },
+  g5: { name: 'The Black Pines', area: 'Gloamwood', floor: 2, theme: 'gloam', w: 1600, h: 640, tiers: 3, mobs: [['hound', 5], ['candlemoth', 3]], town: 'e1', rare: 'lanternjaw' },
+  g6: { name: 'Old Lamp Road', area: 'Gloamwood', floor: 2, theme: 'gloam', w: 1600, h: 560, tiers: 2, mobs: [['candlemoth', 5], ['barkling', 3]], town: 'e1' },
+  g7: { name: 'The Rope Lift', area: 'Gloamwood', floor: 2, theme: 'canopy', w: 900, h: 1000, tiers: 9, mobs: [['barkling', 5], ['candlemoth', 3]], town: 'e1' },
+  w1: { name: 'Candlewick', area: 'Candlewick', floor: 2, theme: 'ember', w: 1100, h: 520, kind: 'town', tiers: 1, npcs: [['mael', 320], ['aba', 560], ['wick_shop', 800]], travel: 440, town: 'w1' },
+  w2: { name: 'Canopy Walk', area: 'Candlewick', floor: 2, theme: 'canopy', w: 1500, h: 640, tiers: 3, wood: true, mobs: [['thornshade', 4], ['barkling', 4]], town: 'w1' },
+  w3: { name: 'Owl Hollow', area: 'Candlewick', floor: 2, theme: 'canopy', w: 1500, h: 640, tiers: 3, wood: true, mobs: [['owl', 5], ['thornshade', 3]], town: 'w1' },
+  w4: { name: 'The Hanging Lanterns', area: 'Candlewick', floor: 2, theme: 'canopy', w: 1400, h: 720, tiers: 4, wood: true, mobs: [['owl', 4], ['gloamgolem', 4]], town: 'w1', rare: 'mothermoth' },
+  tr: { name: 'The Lamplighters\' Trial', area: 'Lamplighters\' Hall', floor: 2, theme: 'ember', w: 1100, h: 560, kind: 'trial', fixed: 'trial', town: 'e2' },
+  jt: { name: 'Trial of the Second Lantern', area: 'Candlewick', floor: 2, theme: 'gloam', w: 1300, h: 560, tiers: 2, kind: 'jobtrial', mobs: [['marblewraith', 4]], town: 'w1' }
+});
+for (const id in MAPS) MAPS[id].id = id;
+TRAVEL_POINTS.push('e1', 'w1');
+MAPS.stair.npcs = [['stair_odile', 360]];
+LINKS.push(['stair', 'r', 'e1', 'l'], ['e1', 'd@860', 'e2', 'd@120', 'Lamplighters\' Hall'], ['e2', 'd@760', 'tr', 'l', 'The Trial'],
+  ['e1', 'r', 'g1', 'l'], ['g1', 'r', 'g2', 'l'], ['g2', 'r', 'g3', 'l'], ['g3', 'r', 'g4', 'l'], ['g4', 'r', 'g5', 'l'], ['g5', 'r', 'g6', 'l'], ['g6', 'r', 'g7', 'l'],
+  ['g7', 'tr', 'w1', 'l'], ['w1', 'r', 'w2', 'l'], ['w2', 'r', 'w3', 'l'], ['w3', 'r', 'w4', 'l'], ['w1', 'd@980', 'jt', 'l', 'Trial of the Second Lantern']);
+Object.assign(GATES, {
+  'stair>e1': () => S.flags.gatewarden ? null : 'The stair is sealed.',
+  'e2>tr': () => S.lvl < 24 ? 'Marshal Tove: "Level 24 first. The Trial is no place to learn the basics."' : !questActiveOrDone('n4') ? 'Marshal Tove hasn\'t signed you up for the Trial yet.' : null,
+  'tr>e2': null,
+  'w1>jt': () => S.lvl < 30 ? 'Mael: "At level 30, not before."' : S.spec ? 'You have already passed the Trial of the Second Lantern.' : !questActive('n8') ? 'Mael has to send you in.' : null,
+  'e1>g1': () => S.worn.lantern ? null : 'It\'s pitch black past the gate. Corrin won\'t let you through without a hand-lantern.'
+});
+// a few lantern posts that start dark, relit for the first main quest
+const F2_POSTS = { g1: 'post_g1', g2: 'post_g2', g3: 'post_g3' };
+
+// ---------------------------------------------------------------- people and quests
+Object.assign(NPCS, {
+  odile2: { name: 'Odile', look: 'odile', role: 'Guildmistress, a long way from home', lines: ['I keep forgetting to be afraid. That\'s the Hush, I suppose. Or courage. Hard to tell.'] },
+  corrin: { name: 'Lampwarden Corrin', look: 'guard', role: 'Emberwick watch', lines: ['Every lantern on this floor is a candle in a storm. We keep the ones we can.'] },
+  ida: { name: 'Ida', look: 'baker', role: 'Lantern-maker', craft: 'lanterns', shop: ['lantern_oil'], lines: ['Brighter lantern, longer oil, longer life. That\'s the whole trade.'] },
+  hobb: { name: 'Hobb', look: 'smith', role: 'Smith', craft: 'forge', shop: ['vanguard_w4', 'arcanist_w4', 'ranger_w4', 'shade_w4', 'hat_5', 'top_5', 'bottom_5', 'shoes_5', 'gloves_5', 'scroll_steady'], lines: ['Gloamsteel takes an edge and keeps it. Like the people here.'] },
+  sella: { name: 'Sella', look: 'merchant', role: 'Emberwick stores', shop: ['orange_potion', 'white_potion', 'mana_draught', 'lantern_oil', 'return_wick'], lines: ['Oil, potions, wicks. Everything that keeps you alive out there.'] },
+  tove: { name: 'Marshal Tove', look: 'guard', role: 'Lamplighters\' Hall', companions: true, tokens: true, lines: ['Nobody fights the dark alone in my Hall. Pick your companions.'] },
+  mael: { name: 'Mael', look: 'sage', role: 'Teacher of the second lantern', lines: ['Your first master taught you how. I teach you which way.'] },
+  aba: { name: 'Wick-mother Aba', look: 'hermit', role: 'Candlewick elder', lines: ['We live in the canopy because the dark lives on the ground.'] },
+  wick_shop: { name: 'Candlewick Stores', look: 'farmer', role: 'Canopy supplies', shop: ['white_potion', 'mana_draught', 'lantern_oil', 'return_wick', 'hat_5', 'top_5', 'bottom_5', 'shoes_5', 'gloves_5'], lines: ['Everything up here came up on a rope.'] }
+});
+Q('n1', { main: true, giver: 'stair_odile', to: 'corrin', name: 'The Gloaming', lvl: 21, pre: ['m12'],
+  text: 'Above the stair is Emberwick, the last bright town on the second floor. Find Lampwarden Corrin. Whoever snuffed our lanterns came through here.',
+  done: 'Odile sent you? Then you\'ll want this. Nobody walks the Gloaming without a lantern of their own.',
+  goal: [{ talk: 'corrin' }], reward: { xpf: 0.3, items: [['tin_lantern', 1], ['lantern_oil', 5]] } });
+Q('n2', { main: true, giver: 'corrin', name: 'Carry the Light', lvl: 21, pre: ['n1'],
+  text: 'Equip your lantern and step past the gate. Three posts along the edge of Gloamwood went dark: one each in Gloamwood Edge, Lantern Ford and Briarway. Relight them. Touch any lit post to refill your oil.',
+  done: 'Three posts burning. That road stays open another week.',
+  goal: [{ flag: 'post_g1', label: 'Relight: Gloamwood Edge' }, { flag: 'post_g2', label: 'Relight: Lantern Ford' }, { flag: 'post_g3', label: 'Relight: Briarway' }], reward: { xpf: 0.5, glim: 900, items: [['lantern_oil', 5]] } });
+Q('n3', { main: true, giver: 'corrin', to: 'tove', name: 'The Lamplighters\' Hall', lvl: 22, pre: ['n2'],
+  text: 'You fight alone. That\'s brave, and on this floor it\'s foolish. Marshal Tove in the Lamplighters\' Hall will lend you companions.',
+  done: 'Corrin sent you. Good. Take your pick: two companions, any classes but your own. Or go alone, if you must, and hit harder for it.',
+  goal: [{ talk: 'tove' }], reward: { xpf: 0.2, glim: 300 } });
+Q('n4', { main: true, giver: 'tove', name: 'The Lamplighters\' Trial', lvl: 24, pre: ['n3'],
+  text: 'Every lamplighter passes the Trial: gather the light, read the lanterns, hold the flame, and face the Warden. The door is at the back of the Hall. Fifteen minutes. Don\'t dawdle.',
+  done: 'You passed. Here are your tokens. The Guild\'s records are yours to read now. Corrin will want to hear what\'s in them.',
+  goal: [{ flag: 'trialDone', label: 'Pass the Lamplighters\' Trial' }], reward: { xpf: 0.5, glim: 1200 } });
+Q('n5', { main: true, giver: 'tove', to: 'corrin', name: 'What the Records Say', lvl: 25, pre: ['n4'],
+  text: 'The oldest record in the Hall is a single line: "The lanterns are not for seeing by. They are for keeping in." Take that to Corrin.',
+  done: '"Keeping in." Keeping what in? Candlewick\'s teachers are older than the Guild. Mael might know.',
+  goal: [{ talk: 'corrin' }], reward: { xpf: 0.25, glim: 400 } });
+Q('n6', { main: true, giver: 'corrin', to: 'mael', name: 'The Road to Candlewick', lvl: 26, pre: ['n5'],
+  text: 'Candlewick hangs in the canopy at the far end of Gloamwood, past the Old Lamp Road and up the Rope Lift. Find Mael.',
+  done: 'Keeping in. Yes. Your Guild forgot. We didn\'t. Sit, and I\'ll tell you what the first climbers were afraid of.',
+  goal: [{ talk: 'mael' }], reward: { xpf: 0.3, glim: 600 } });
+Q('n7', { main: true, giver: 'mael', name: 'Lantern Thieves', lvl: 27, pre: ['n6'],
+  text: 'The hounds aren\'t animals. They are the Hush, shaped like hunger. Someone taught them to carry off lanterns. Thin them out: 15 Hush Hounds.',
+  done: 'Fewer lanterns stolen. And you\'re getting strong. Strong enough, soon, for the second lantern.',
+  goal: [{ kill: 'hound', n: 15 }], reward: { xpf: 0.4, glim: 900, items: [['scroll_bold', 1]] } });
+Q('n8', { main: true, giver: 'mael', name: 'The Second Lantern', lvl: 30, pre: ['n7'],
+  text: 'At level 30 a lamplighter chooses which way to burn. Go through the door behind me. Gather 30 dark marbles from the wraiths before four minutes pass. Then come back and choose.',
+  done: 'Thirty marbles, and you\'re still standing. Choose your way.',
+  goal: [{ item: 'dark_marble', n: 30 }], reward: { xpf: 0.3, glim: 1000 }, spec: true });
+SQ('n_ida', 'ida', 'Oil and Wick', 21, [{ item: 'gloom_gel', n: 10 }], 'Gloom gel burns slow and bright. Ten of them, and I\'ll pay you in oil.', 'This will keep a few lanterns burning.', { xpf: 0.3, glim: 300, items: [['lantern_oil', 8]] });
+SQ('n_ida2', 'ida', 'A Brighter Flame', 24, [{ item: 'candle_wax', n: 6 }, { item: 'night_hide', n: 4 }], 'Bring me candlemoth wax and nightboar hide, and I\'ll show you how a brass lantern is made. After that you can make them yourself at my bench.', 'There. Brass, and twice the light. The recipe is yours.', { xpf: 0.3, items: [['brass_lantern', 1]] }, ['n_ida']);
+SQ('n_hobb', 'hobb', 'Night Hide', 23, [{ item: 'night_hide', n: 8 }], 'Nightboar hide makes the best gloamweave. Eight, please.', 'Good hides. No holes.', { xpf: 0.3, glim: 500, items: [['scroll_steady', 2]] });
+SQ('n_sella', 'sella', 'Moths at the Window', 26, [{ kill: 'candlemoth', n: 15 }], 'Candlemoths come for the lights and eat the wicks. Fifteen fewer, please.', 'I can see out of my own window again.', { xpf: 0.3, glim: 600, items: [['white_potion', 6]] });
+SQ('n_corrin', 'corrin', 'Hounds at Night', 25, [{ kill: 'hound', n: 12 }], 'The hounds take a sentry a week. Twelve of them, before they take another.', 'The sentries thank you. So do I.', { xpf: 0.3, glim: 700, items: [['white_potion', 4]] });
+SQ('n_tove', 'tove', 'Trial Regular', 25, [{ flag: 'trial3', label: 'Pass the Trial three times' }], 'Anyone can pass once. Pass it three times and I\'ll believe you weren\'t lucky.', 'Not luck, then. Take these.', { xpf: 0.4, items: [['clean_slate', 1], ['trial_token', 10]] }, ['n4']);
+SQ('n_aba', 'aba', 'Owl Feathers', 28, [{ item: 'owl_feather', n: 10 }], 'The owls nest in our lanterns. Their feathers make fine fletching. Ten.', 'Soft as smoke. Thank you.', { xpf: 0.3, glim: 800, items: [['scroll_steady', 3]] });
+SQ('n_aba2', 'aba', 'Bark Hearts', 28, [{ item: 'bark_heart', n: 8 }], 'The barklings are what\'s left of trees the Hush got to. Their hearts still burn. Eight.', 'We\'ll plant them in the canopy. Something might grow.', { xpf: 0.3, glim: 800, items: [['lantern_tonic', 2]] });
+SQ('n_mother', 'aba', 'The Mother of Moths', 29, [{ kill: 'mothermoth', n: 1 }], 'A great pink moth haunts the Hanging Lanterns. She dims a lantern every time she lands. Drive her off.', 'The lanterns are steadier already.', { xpf: 0.4, items: [['scroll_bold', 1], ['clean_slate', 1]] });
+SQ('n_jaw', 'corrin', 'Old Lanternjaw', 26, [{ kill: 'lanternjaw', n: 1 }], 'A huge boar carries a lantern in its jaws through the Black Pines. That lantern belonged to my brother.', 'Brother\'s lantern. Thank you. Keep the bounty.', { xpf: 0.4, glim: 1500 });
+
+// ---------------------------------------------------------------- crafting: floor 2
+R('lanterns', 'lantern_oil', 3, [['gloom_gel', 2]], 40, 21);
+R('lanterns', 'brass_lantern', 1, [['candle_wax', 6], ['night_hide', 4]], 800, 24, { after: 'n_ida2' });
+R('lanterns', 'emberglass_lantern', 1, [['candle_wax', 10], ['gloam_essence', 8], ['bark_heart', 4]], 2000, 27, { after: 'n_ida2' });
+R('lanterns', 'starlight_lantern', 1, [['owl_feather', 10], ['mossy_core', 6], ['gloam_essence', 10]], 4000, 30, { after: 'n_ida2' });
+const F2_ARMOUR_MATS = { 5: ['gloom_gel', 'night_spore', 'night_hide', 'gloam_essence', 'hound_fang'], 6: ['candle_wax', 'bark_heart', 'thorn_ink', 'owl_feather', 'mossy_core'] };
+['hat', 'top', 'bottom', 'shoes', 'gloves'].forEach((slot, i) => { for (const t of [5, 6]) { const m = F2_ARMOUR_MATS[t]; R('forge', slot + '_' + t, 1, [[m[i], 6 + t], [m[(i + 2) % 5], 3 + t]], t === 5 ? 1200 : 2400, ARMOUR_TIERS[t].lvl); } });
+const F2_WMATS = { vanguard: ['night_hide', 'mossy_core'], arcanist: ['gloam_essence', 'owl_feather'], ranger: ['hound_fang', 'owl_feather'], shade: ['night_spore', 'thorn_ink'] };
+for (const c in F2_WMATS) { R('forge', c + '_w4', 1, [[F2_WMATS[c][0], 14], ['gloom_gel', 8]], 2200, 25); R('forge', c + '_w5', 1, [[F2_WMATS[c][1], 12], ['bark_heart', 8], ['mossy_core', 4]], 4800, 30); }
+R('kitchen', 'white_potion', 5, [['gloom_gel', 3], ['night_spore', 2]], 120, 21);
+// Trial Token prices at Marshal Tove's counter
+const TOKEN_SHOP = [['oath_hat', 12], ['oath_top', 16], ['oath_bottom', 14], ['oath_shoes', 10], ['oath_gloves', 12], ['scroll_bold', 6], ['clean_slate', 20], ['lantern_tonic', 3]];
+
+// =====================================================================
+//  second job: two specialisations per class, chosen at level 30
+//  Each has four skills at 30 and a fifth at 32. Effects use the helpers
+//  in the floor 2 systems file (fxMelee, fxShot, fxArea, stunMob, healPct).
+// =====================================================================
+const SPECS = {
+  bastion: { cls: 'vanguard', name: 'Bastion', blurb: 'Shield and stone. Stuns, taunts and outlasts everything.' },
+  reaver: { cls: 'vanguard', name: 'Reaver', blurb: 'A two-handed weapon and wide, sweeping blows.' },
+  pyromancer: { cls: 'arcanist', name: 'Pyromancer', blurb: 'Fire that spreads: explosions, burning ground, meteors.' },
+  cleric: { cls: 'arcanist', name: 'Lumen Cleric', blurb: 'Holy light that hurts the dark and heals you.' },
+  warden: { cls: 'ranger', name: 'Warden', blurb: 'The longbow: piercing shots that cross the whole screen.' },
+  trapper: { cls: 'ranger', name: 'Trapper', blurb: 'Crossbow, traps and nets. Controls where monsters can go.' },
+  duelist: { cls: 'shade', name: 'Duelist', blurb: 'Twin daggers up close: fast combos, teleports, assassinations.', basic: 'melee', reach: 30 },
+  starthrower: { cls: 'shade', name: 'Starthrower', blurb: 'Thrown stars at long range, ricochets and showers of steel.' }
+};
+function SK(id, o) { SKILLS[id] = Object.assign({ max: 10, unlock: 30 }, o); }
+const pct = x => Math.round(x * 100) + '%';
+// ---- Bastion
+SK('shield_bash', { cls: 'bastion', name: 'Shield Bash', kind: 'attack', mp: lv => 10 + lv, cd: 0.5, desc: lv => `Bash up to 2 enemies for ${pct(2.2 + 0.12 * lv)} and stun them for ${(1 + lv * 0.1).toFixed(1)}s.`,
+  fx: lv => fxMelee(36, 2.2 + 0.12 * lv, 2, '#c9ccd6', false, m => stunMob(m, 1 + lv * 0.1)) });
+SK('taunt_roar', { cls: 'bastion', name: 'Taunting Roar', kind: 'buff', mp: () => 18, cd: 1, dur: () => 60, desc: lv => `Defence +${10 + 2 * lv}% for 60s, and nearby monsters turn on you.`, buff: lv => ({ defPct: 10 + 2 * lv }) });
+SK('guardian', { cls: 'bastion', name: 'Guardian', kind: 'passive', desc: lv => `Defence +${3 * lv}%, maximum HP +${2 * lv}%.`, passive: lv => ({ defPct: 3 * lv, hpPct: 2 * lv }) });
+SK('rampart', { cls: 'bastion', name: 'Rampart', kind: 'buff', mp: () => 22, cd: 1, dur: () => 45, desc: lv => `Reflect ${15 + 2 * lv}% of damage taken back at the attacker for 45s.`, buff: lv => ({ reflect: 15 + 2 * lv }) });
+SK('bulwark_slam', { cls: 'bastion', name: 'Bulwark Slam', kind: 'attack', unlock: 32, mp: lv => 24 + lv, cd: 2.5, desc: lv => `Slam the ground: up to 6 enemies on both sides take ${pct(2.4 + 0.15 * lv)} and are stunned for 2s.`,
+  fx: lv => { fxMelee(70, 2.4 + 0.15 * lv, 6, '#ffcd75', true, m => stunMob(m, 2)); shake = 5; sfx.stomp(); } });
+// ---- Reaver
+SK('reaving_sweep', { cls: 'reaver', name: 'Reaving Sweep', kind: 'attack', mp: lv => 10 + lv, cd: 0.3, desc: lv => `A huge sweep that hits up to 6 enemies in front for ${pct(1.8 + 0.1 * lv)}.`, fx: lv => fxMelee(58, 1.8 + 0.1 * lv, 6, '#e43b44') });
+SK('bloodlust', { cls: 'reaver', name: 'Bloodlust', kind: 'buff', mp: () => 16, cd: 1, dur: () => 60, desc: lv => `Damage +${15 + lv}% but defence -10% for 60s.`, buff: lv => ({ dmgPct: 15 + lv, defPct: -10 }) });
+SK('two_hand', { cls: 'reaver', name: 'Two-Hand Mastery', kind: 'passive', desc: lv => `Damage +${3 * lv}%, critical chance +${lv}%.`, passive: lv => ({ dmgPct: 3 * lv, crit: lv }) });
+SK('leap_strike', { cls: 'reaver', name: 'Leap Strike', kind: 'move', mp: () => 14, cd: lv => 3 - lv * 0.1, dist: lv => 80 + 3 * lv, desc: lv => `Leap ${80 + 3 * lv}px forward and crash down, hitting up to 5 enemies for ${pct(2 + 0.12 * lv)}.`,
+  fx: lv => { P.vx = P.face * (80 + 3 * lv) / 0.45; P.vy = -300; P.onGround = false; P.ground = null; P.vaultT = 0.45; P.landFx = () => { fxArea(P.x, P.y - 10, 50, 2 + 0.12 * lv, 5, null, '#e43b44'); shake = 4; sfx.stomp(); }; sfx.jump(); } });
+SK('whirlwind', { cls: 'reaver', name: 'Whirlwind', kind: 'attack', unlock: 32, mp: lv => 26 + lv, cd: 2, desc: lv => `Spin three times, each spin hitting up to 6 enemies around you for ${pct(1 + 0.08 * lv)}.`,
+  fx: lv => { for (let i = 0; i < 3; i++) after(i * 0.16, () => fxMelee(60, 1 + 0.08 * lv, 6, '#e43b44', true)); } });
+// ---- Pyromancer
+SK('fireball', { cls: 'pyromancer', name: 'Fireball', kind: 'attack', mp: lv => 12 + lv, cd: 0.3, desc: lv => `A homing fireball that explodes on the first enemy, hitting up to 4 for ${pct(2.2 + 0.14 * lv)}.`,
+  fx: lv => { fxShot('ember', 0, { explode: { r: 40, mult: 2.2 + 0.14 * lv, max: 4, col: '#ef7d57' } }); sfx.magic(); } });
+SK('flame_wall', { cls: 'pyromancer', name: 'Flame Wall', kind: 'attack', mp: lv => 20 + lv, cd: 3, desc: lv => `Set the ground ahead alight for 4s. Enemies standing in it take ${pct(0.5 + 0.04 * lv)} every half second.`,
+  fx: lv => { addZone(P.x + P.face * 20, P.x + P.face * 110, P.y, 4, 0.5 + 0.04 * lv, 6, '#ef7d57'); sfx.magic(); } });
+SK('kindling', { cls: 'pyromancer', name: 'Kindling', kind: 'passive', desc: lv => `Damage +${3 * lv}%.`, passive: lv => ({ dmgPct: 3 * lv }) });
+SK('heat_haze', { cls: 'pyromancer', name: 'Heat Haze', kind: 'buff', mp: () => 16, cd: 1, dur: () => 60, desc: lv => `Critical chance +${10 + lv}% for 60s.`, buff: lv => ({ crit: 10 + lv }) });
+SK('meteor', { cls: 'pyromancer', name: 'Meteor', kind: 'attack', unlock: 32, mp: lv => 34 + lv, cd: 4, desc: lv => `A meteor lands ahead after a moment, hitting up to 8 enemies for ${pct(3.5 + 0.2 * lv)}.`,
+  fx: lv => { const x = P.x + P.face * 80, y = P.y; for (let i = 0; i < 20; i++) parts.push({ x: x - 40 + Math.random() * 20, y: y - 160 + i * 6, vx: 40, vy: 200, t: 0, life: 0.5, col: '#ffcd75', g: 0 }); after(0.6, () => { fxArea(x, y - 10, 60, 3.5 + 0.2 * lv, 8, null, '#ef7d57'); shake = 7; sfx.stomp(); }); sfx.magic(); } });
+// ---- Lumen Cleric
+SK('holy_light', { cls: 'cleric', name: 'Holy Light', kind: 'attack', mp: lv => 12 + lv, cd: 0.4, desc: lv => `A burst of light around you hits up to 5 enemies for ${pct(1.8 + 0.1 * lv)} and heals you ${2 + Math.floor(lv / 3)}% HP.`,
+  fx: lv => { fxArea(P.x, P.y - 12, 60, 1.8 + 0.1 * lv, 5, null, '#fff6c9'); healPct((2 + Math.floor(lv / 3)) / 100); sfx.magic(); } });
+SK('heal', { cls: 'cleric', name: 'Heal', kind: 'buff', mp: lv => 20 + lv, cd: lv => 4 - lv * 0.1, dur: () => 0.1, desc: lv => `Heal ${25 + 2 * lv}% of your HP.`, fx: lv => { healPct((25 + 2 * lv) / 100); sfx.pot(); } });
+SK('blessing', { cls: 'cleric', name: 'Blessing', kind: 'buff', mp: () => 20, cd: 1, dur: () => 120, desc: lv => `Weapon attack +${4 + lv} and defence +${6 + 2 * lv} for 120s.`, buff: lv => ({ att: 4 + lv, def: 6 + 2 * lv }) });
+SK('lumen_mastery', { cls: 'cleric', name: 'Lumen Mastery', kind: 'passive', desc: lv => `Damage +${2 * lv}%, MP recovery +${10 * lv}%.`, passive: lv => ({ dmgPct: 2 * lv, mpRegen: 0.1 * lv }) });
+SK('sanctuary', { cls: 'cleric', name: 'Sanctuary', kind: 'attack', unlock: 32, mp: lv => 34 + lv, cd: 4, desc: lv => `Holy ground: up to 6 enemies within 80px take ${pct(2.2 + 0.15 * lv)}, and you heal 15%.`,
+  fx: lv => { fxArea(P.x, P.y - 12, 80, 2.2 + 0.15 * lv, 6, null, '#fff6c9'); healPct(0.15); sfx.lantern(); } });
+// ---- Warden
+SK('piercing_arrow', { cls: 'warden', name: 'Piercing Arrow', kind: 'attack', mp: lv => 10 + lv, cd: 0.3, desc: lv => `An arrow that passes through every enemy in a line for ${pct(2 + 0.12 * lv)}.`, fx: lv => { fxShot('arrow', 2 + 0.12 * lv, { pierce: true, range: 280 }); sfx.shoot(); } });
+SK('strafe', { cls: 'warden', name: 'Strafe', kind: 'attack', mp: lv => 12 + lv, cd: 0.3, desc: lv => `Four rapid arrows, each for ${pct(0.8 + 0.05 * lv)}.`, fx: lv => { for (let i = 0; i < 4; i++) after(i * 0.07, () => fxShot('arrow', 0.8 + 0.05 * lv, { dy: (i % 2) * 2 - 1 })); sfx.shoot(); } });
+SK('eagle_eye', { cls: 'warden', name: 'Eagle Eye', kind: 'passive', desc: lv => `Critical chance +${lv}%, damage +${2 * lv}%.`, passive: lv => ({ crit: lv, dmgPct: 2 * lv }) });
+SK('focus', { cls: 'warden', name: 'Focus', kind: 'buff', mp: () => 16, cd: 1, dur: () => 90, desc: lv => `Damage +${10 + lv}% for 90s.`, buff: lv => ({ dmgPct: 10 + lv }) });
+SK('arrow_storm', { cls: 'warden', name: 'Storm of Arrows', kind: 'attack', unlock: 32, mp: lv => 30 + lv, cd: 2.5, desc: lv => `Eight arrows in a wide fan, each for ${pct(0.9 + 0.06 * lv)}.`, fx: lv => { for (let i = 0; i < 8; i++) fxShot('arrow', 0.9 + 0.06 * lv, { vy: (i - 3.5) * 22 }); sfx.shoot(); } });
+// ---- Trapper
+SK('bear_trap', { cls: 'trapper', name: 'Bear Trap', kind: 'attack', mp: lv => 10 + lv, cd: 0.8, desc: lv => `Set a trap ahead (up to 3 at once). It snaps on the first enemy for ${pct(2.5 + 0.15 * lv)} and stuns it for 2s.`,
+  fx: lv => addTrap(P.x + P.face * 26, P.y, 'bear', lv) });
+SK('heavy_bolt', { cls: 'trapper', name: 'Heavy Bolt', kind: 'attack', mp: lv => 10 + lv, cd: 0.3, desc: lv => `A crossbow bolt for ${pct(2.4 + 0.14 * lv)} that knocks the target back.`, fx: lv => { fxShot('arrow', 2.4 + 0.14 * lv, { knock: 160 }); sfx.shoot(); } });
+SK('snare_net', { cls: 'trapper', name: 'Snare Net', kind: 'attack', mp: () => 18, cd: 2, desc: lv => `Throw a net: up to 4 enemies ahead are held in place for ${2 + lv * 0.2}s and take ${pct(1 + 0.05 * lv)}.`,
+  fx: lv => fxArea(P.x + P.face * 70, P.y - 10, 45, 1 + 0.05 * lv, 4, m => stunMob(m, 2 + lv * 0.2), '#c28569') });
+SK('instinct', { cls: 'trapper', name: 'Trapper\'s Instinct', kind: 'passive', desc: lv => `Stunned or netted enemies take ${5 * lv}% more damage from you.`, passive: lv => ({ vsStun: 5 * lv }) });
+SK('blast_trap', { cls: 'trapper', name: 'Blast Trap', kind: 'attack', unlock: 32, mp: lv => 28 + lv, cd: 2, desc: lv => `A trap that explodes on contact, hitting up to 6 enemies for ${pct(3 + 0.18 * lv)}.`, fx: lv => addTrap(P.x + P.face * 26, P.y, 'blast', lv) });
+// ---- Duelist
+SK('twin_fang', { cls: 'duelist', name: 'Twin Fang', kind: 'attack', mp: lv => 8 + lv, cd: 0.1, desc: lv => `Two quick dagger strikes on up to 2 enemies, each for ${pct(1.3 + 0.08 * lv)}.`, fx: lv => { fxMelee(32, 1.3 + 0.08 * lv, 2, '#c9ccd6'); after(0.1, () => fxMelee(32, 1.3 + 0.08 * lv, 2, '#c9ccd6')); } });
+SK('flurry', { cls: 'duelist', name: 'Flurry', kind: 'attack', mp: lv => 12 + lv, cd: 0.4, desc: lv => `Four strikes on one enemy, each for ${pct(0.9 + 0.06 * lv)}.`, fx: lv => { for (let i = 0; i < 4; i++) after(i * 0.07, () => fxMelee(30, 0.9 + 0.06 * lv, 1, '#c9ccd6')); } });
+SK('shadow_step', { cls: 'duelist', name: 'Shadow Step', kind: 'move', mp: () => 10, cd: lv => 2.5 - lv * 0.1, dist: () => 0, desc: lv => `Vanish and reappear behind the nearest enemy within ${120 + 5 * lv}px.`,
+  fx: lv => { const m = nearestMob(P.x, P.y - 12, 120 + 5 * lv); if (!m) { num(P.x, P.y - 34, 'NO TARGET', 'miss'); return; } burst(P.x, P.y - 12, 14, '#566c86', 40, 0.5, 0); P.x = clamp(m.x - (m.x > P.x ? -1 : 1) * (m.w / 2 + 8), 8, M.w - 8); P.face = m.x > P.x ? 1 : -1; P.invuln = Math.max(P.invuln, 0.4); sfx.blink(); burst(P.x, P.y - 12, 14, '#566c86', 40, 0.5, 0); } });
+SK('dagger_mastery', { cls: 'duelist', name: 'Dagger Mastery', kind: 'passive', desc: lv => `Damage +${3 * lv}%, critical damage +${5 * lv}%.`, passive: lv => ({ dmgPct: 3 * lv, critDmg: 0.05 * lv }) });
+SK('assassinate', { cls: 'duelist', name: 'Assassinate', kind: 'attack', unlock: 32, mp: lv => 30 + lv, cd: 4, desc: lv => `One enormous strike for ${pct(5 + 0.3 * lv)} on a single enemy.`, fx: lv => fxMelee(34, 5 + 0.3 * lv, 1, '#e43b44') });
+// ---- Starthrower
+SK('star_volley', { cls: 'starthrower', name: 'Star Volley', kind: 'attack', mp: lv => 8 + lv, cd: 0.1, desc: lv => `Throw three stars in a line, each for ${pct(1.1 + 0.07 * lv)}, out to 240px.`, fx: lv => { for (let i = 0; i < 3; i++) after(i * 0.06, () => fxShot('star', 1.1 + 0.07 * lv, { range: 240 })); sfx.shoot(); } });
+SK('ricochet', { cls: 'starthrower', name: 'Ricochet Star', kind: 'attack', mp: lv => 12 + lv, cd: 0.4, desc: lv => `A star that bounces between up to ${4 + Math.floor(lv / 4)} enemies for ${pct(1.3 + 0.08 * lv)} each.`, fx: lv => { fxShot('star', 1.3 + 0.08 * lv, { chain: 3 + Math.floor(lv / 4), home: true }); sfx.shoot(); } });
+SK('shadow_partner', { cls: 'starthrower', name: 'Shadow Partner', kind: 'buff', mp: () => 24, cd: 1, dur: () => 60, desc: lv => `A shadow copies your throws for ${30 + 3 * lv}% damage for 60s.`, buff: lv => ({ partner: 0.3 + 0.03 * lv }) });
+SK('star_mastery', { cls: 'starthrower', name: 'Star Mastery', kind: 'passive', desc: lv => `Damage +${3 * lv}%, critical chance +${lv}%.`, passive: lv => ({ dmgPct: 3 * lv, crit: lv }) });
+SK('starfall', { cls: 'starthrower', name: 'Starfall', kind: 'attack', unlock: 32, mp: lv => 30 + lv, cd: 2.5, desc: lv => `Stars rain on the area ahead twice, hitting up to 6 enemies for ${pct(1.2 + 0.08 * lv)} each time.`,
+  fx: lv => { const x = P.x + P.face * 70, y = P.y; for (let k = 0; k < 2; k++) after(0.2 + k * 0.25, () => { for (let i = 0; i < 10; i++) parts.push({ x: x + (Math.random() - 0.5) * 90, y: y - 110, vx: 0, vy: 420, t: 0, life: 0.25, col: '#c9ccd6', g: 0, streak: true }); fxArea(x, y - 10, 50, 1.2 + 0.08 * lv, 6, null, '#c9ccd6'); }); sfx.shoot(); } });
+
+// =====================================================================
 //  persistent state: character, stats, inventory, quests, saving
 // =====================================================================
 const need = L => Math.round(16 * Math.pow(L, 2.37));
@@ -944,17 +1321,20 @@ function newGame() {
     worn: { weapon: mkEquip('driftwood_stick') },
     slotsSkill: [null, null, null], slotsItem: ['red_potion', 'blue_potion', null],
     quests: {}, flags: {}, kills: {}, travel: {},
-    map: 'd1', town: 'd3', playTime: 0, bazaar: null, deaths: 0
+    map: 'd1', town: 'd3', playTime: 0, bazaar: null, deaths: 0, oil: 0, companions: [], spec: null
   };
 }
 function mkEquip(id, grade) {
   const d = EQUIP[id];
-  const it = { uid: Date.now().toString(36) + (uidN++), id, att: d.att || 0, def: d.def || 0, slots: d.slots, used: 0, extra: 0, grade: grade || (d.rare ? 'rare' : 'plain') };
+  const it = { uid: Date.now().toString(36) + (uidN++), id, att: d.att || 0, def: d.def || 0, slots: d.slots, used: 0, extra: d.mainStat || 0, grade: d.relic ? 'relic' : grade || (d.rare ? 'rare' : 'plain') };
   if (grade === 'fine') { it.att = d.att ? Math.max(1, d.att + irnd(-2, 3)) : 0; it.def = d.def ? Math.max(0, d.def + irnd(-1, 2)) : 0; }
   if (grade === 'rare' && !d.rare) { it.att += d.att ? 3 : 0; it.def += d.def ? 2 : 0; it.bonus = pick([{ crit: 3 }, { hp: 40 }, { mp: 30 }, { speed: 4 }, { att: 3 }]); }
   return it;
 }
 const cls = () => CLASSES[S.cls];
+const basicKind = () => (S.spec && SPECS[S.spec].basic) || cls().basic;
+const basicReach = () => (S.spec && SPECS[S.spec].reach) || cls().reach;
+const className = () => S.spec ? SPECS[S.spec].name : cls().name;
 const mainStat = () => S.ap[cls().main], secStat = () => S.ap[cls().sec];
 const skLv = id => S.sp[id] || 0;
 function autoStats(c, L) { const C = CLASSES[c]; const a = { str: 4, dex: 4, int: 4, luk: 4 }; a[C.main] = 12 + 4 * (L - 1); a[C.sec] = 5 + (L - 1); return a; }
@@ -979,13 +1359,19 @@ function stats() {
     if (P.buffs.steady_aim) st.crit += 10 + 2 * P.buffs.steady_aim.lv;
     if (P.buffs.smoke_step) st.dodge += 10 + 2 * P.buffs.smoke_step.lv;
     if (P.buffs.mana_ward) st.ward = 0.3 + 0.03 * P.buffs.mana_ward.lv;
+    for (const k in P.buffs) if (SKILLS[k] && SKILLS[k].buff) addMods(st, SKILLS[k].buff(P.buffs[k].lv));
   }
+  for (const k in S.sp) if (SKILLS[k] && SKILLS[k].passive && S.sp[k]) addMods(st, SKILLS[k].passive(S.sp[k]));
+  if (S.flags && S.flags.hallJoined && !(S.companions || []).length) st.dmgPct += 15;
+  st.def = Math.round(st.def * (1 + (st.defPct || 0) / 100));
+  st.hp += 5 * Object.keys(S.kills || {}).filter(k => S.kills[k] >= 100 && MON[k] && !MON[k].boss && !MON[k].rare).length;
   st.mhp = Math.round((baseHP(S.lvl, S.cls) + st.hp) * (1 + st.hpPct / 100));
   st.mmp = Math.round((baseMP(S.lvl, S.cls) + st.mp) * (1 + st.mpPct / 100));
   st.main = mainStat() + st.mainBonus; st.sec = secStat();
   st.maxHit = Math.max(1, st.att * (4 * st.main + st.sec) / 100 * 1.2 * (1 + st.dmgPct / 100));
   return st;
 }
+function addMods(st, m) { for (const k in m) st[k] = (st[k] || 0) + m[k]; }
 let ST = null;           // cached stats; call recalc() after any change
 function recalc() { ST = stats(); if (S.hp > ST.mhp) S.hp = ST.mhp; if (S.mp > ST.mmp) S.mp = ST.mmp; }
 
@@ -1017,6 +1403,7 @@ function useItem(id) {
   if (d.scroll || d.slate) { openPanel('inventory', { scroll: id }); return false; }
   if (P.potCd > 0) return false;
   if (d.recall) { removeItem(id); loadMap(S.town, 'town'); return true; }
+  if (d.oil) { if (!S.worn.lantern) { toast('NO LANTERN EQUIPPED', '#ff77a8'); return false; } if (S.oil >= oilMax() - 1) return false; S.oil = oilMax(); removeItem(id); sfx.pot(); num(P.x, P.y - 30, 'OIL FULL', 'heal'); return true; }
   const st = ST; let used = false;
   if (d.heal && S.hp < st.mhp) { S.hp = Math.min(st.mhp, S.hp + d.heal); num(P.x, P.y - 30, '+' + d.heal, 'heal'); used = true; }
   if (d.mp && S.mp < st.mmp) { S.mp = Math.min(st.mmp, S.mp + d.mp); num(P.x + 8, P.y - 22, '+' + d.mp, 'mana'); used = true; }
@@ -1089,6 +1476,7 @@ function turnIn(id) {
   if (r.glim) { S.glim += r.glim; log('+' + r.glim + ' glim', '#ffcd75'); }
   if (r.items) for (const [it, n] of r.items) addItem(it, n);
   if (r.classWeapon !== undefined && S.cls !== 'castaway') addItem(S.cls + '_w' + r.classWeapon, 1);
+  if (q.spec) setTimeout(() => openPanel('spec'), 600);
   toast('QUEST COMPLETE', '#a7f070', q.name + (xp ? '  +' + fmt(xp) + ' EXP' : ''));
   sfx.questDone();
   if (S.track === id) S.track = null;
@@ -1113,6 +1501,10 @@ function questTalk(npcId) {
     QUESTS[id].goal.forEach((g, i) => { if (g.talk === npcId && !st.prog[i]) { st.prog[i] = 1; hit = true; } });
   }
   return hit;
+}
+function questWants(itemId) {
+  for (const id in S.quests) { if (S.quests[id].state !== 'active') continue; for (const g of QUESTS[id].goal) if (g.item === itemId && countItem(itemId) < g.n) return true; }
+  return false;
 }
 let questDirty = true;
 function questItemsChanged() { questDirty = true; }
@@ -1148,6 +1540,7 @@ function gainXP(n) {
   save();
 }
 function advanceClass(c) {
+  P.buffs = {};
   S.cls = c; S.ap = autoStats(c, S.lvl); S.autoAP = true; S.apFree = 0;
   S.sp = { power_swing: S.sp.power_swing || 0 }; S.spFree = 3 + 3 * (S.lvl - 10);
   S.slotsSkill = [null, null, S.sp.power_swing ? 'power_swing' : null];
@@ -1160,7 +1553,7 @@ function advanceClass(c) {
 function resetBuild() {
   S.ap = autoStats(S.cls, S.lvl); S.autoAP = true; S.apFree = 0;
   const ps = S.sp.power_swing; S.sp = ps ? { power_swing: ps } : {};
-  S.spFree = S.cls === 'castaway' ? 0 : 3 + 3 * (S.lvl - 10);
+  S.spFree = S.cls === 'castaway' ? 0 : 3 + 3 * (S.lvl - 10) + (S.spec ? 3 : 0);
   S.slotsSkill = S.slotsSkill.map(k => k === 'power_swing' ? k : null);
   recalc(); save(); toast('STATS AND SKILLS RESET', '#a7f070');
 }
@@ -1353,7 +1746,7 @@ function loadMap(id, how) {
   npcsHere = (M.npcs || []).map(([nid, x]) => ({ id: nid, x, y: M.segs[0].y }));
   // where the player appears
   let px = 80, py = M.segs[0].y;
-  if (how && how.side) { const pp = portalPos(M, how.side); px = pp.x + (how.side === 'l' ? 34 : how.side === 'r' ? -34 : 0); py = pp.y; }
+  if (how && how.side) { const pp = portalPos(M, how.side); px = pp.x + (how.side === 'l' ? 30 : how.side === 'r' ? -30 : 22); py = pp.y; }
   else if (how === 'town') { px = M.travel || M.w / 2; }
   else if (how && how.x !== undefined) { px = how.x; py = how.y; }
   P.x = px; P.y = py; P.vx = P.vy = 0; P.state = 'normal'; P.rope = null; P.dash = null; P.vaultT = 0;
@@ -1362,7 +1755,7 @@ function loadMap(id, how) {
   const ground = M.segs.filter(sg => !sg.bridge && sg.x2 - sg.x1 >= 70);
   const total = ground.reduce((a, sg) => a + sg.x2 - sg.x1, 0);
   for (const [type, count] of (M.mobs || [])) {
-    for (let i = 0; i < count; i++) {
+    for (let i = 0; i < count * SPAWN_MULT; i++) {
       const d = MON[type];
       if (d.ai === 'float') { spawners.push({ type, x: rnd(60, M.w - 60), fy: rnd(60, M.segs[0].y - 30), timer: 0 }); continue; }
       let r = Math.random() * total, sg = ground[0];
@@ -1381,6 +1774,7 @@ function loadMap(id, how) {
     M.dyn.puzzle = tops.map(sg => ({ x: Math.round((sg.x1 + sg.x2) / 2), y: sg.y, lit: !!S.flags.lampHeart }));
   }
   if (SNUFF_LANTERNS[id] && questActive('m9') && !S.flags[SNUFF_LANTERNS[id]]) { const t = topSeg(M); M.dyn.snuff = { x: Math.round((t.x1 + t.x2) / 2), y: t.y, flag: SNUFF_LANTERNS[id] }; }
+  f2OnLoad();
   if (M.travel) { if (!S.travel[id]) { S.travel[id] = true; after(1.2, () => toast('LANTERN LIT', '#ffcd75', 'FAST TRAVEL POINT: ' + M.name.toUpperCase())); } S.town = id; }
   else S.town = M.town || S.town;
   if (id === 'k1' && fromMap === 'd7' && !S.flags.bridgeBurnt) { S.flags.bridgeBurnt = true; after(1.5, () => { toast('THE BRIDGE BURNS', '#ef7d57', 'THERE IS NO WAY BACK TO DRIFTWOOD ISLE FOR NOW'); sfx.ko(); }); }
@@ -1427,7 +1821,7 @@ function spawnBoss(type) {
   after(0.6, () => { toast(d.name.toUpperCase(), '#e43b44', 'LEVEL ' + d.lvl); sfx.boss(); });
   return m;
 }
-function hurtPlayerFrom(m, dmgMult = 1) { hurt(mobDMG(m.lvl) * m.d.dmgMult * dmgMult, m.x); }
+function hurtPlayerFrom(m, dmgMult = 1) { hurt(mobDMG(m.lvl) * m.d.dmgMult * dmgMult, m.x, m); }
 function updateMobs(dt) {
   for (const m of mobs) {
     if (m.dead > 0) { m.dead -= dt; if (m.dead <= 0) m.remove = true; continue; }
@@ -1435,6 +1829,7 @@ function updateMobs(dt) {
     if (m.mark) { m.mark.t -= dt; if (m.mark.t <= 0) m.mark = null; }
     if (m.appear > 0) { m.appear -= dt; continue; }
     if (m.boss) { bossUpdate(m, dt); continue; }
+    if (m.stun > 0) { m.stun -= dt; continue; }
     const d = m.d, alive = P.ko <= 0;
     const sameTier = m.seg && Math.abs(P.y - m.y) < 28 && P.x > m.seg.x1 - 10 && P.x < m.seg.x2 + 10 && alive;
     if (m.kb > 0) { m.kb -= dt; m.x = m.seg ? clamp(m.x + m.kbv * dt, m.minX, m.maxX) : m.x + m.kbv * dt; }
@@ -1448,13 +1843,13 @@ function updateMobs(dt) {
       m.shotT -= dt;
       const inRange = Math.abs(P.x - m.x) < d.shot.range && Math.abs(P.y - m.y) < 70 && alive;
       if (inRange && m.shotT <= 0) { m.shotT = d.shot.every * rnd(0.85, 1.15); mobShoot(m); }
-    } else if (d.ai === 'charge' && m.state === 'tell') { if (m.t <= 0) { m.state = 'charge'; m.t = 0.9; } }
-    else if (d.ai === 'charge' && m.state === 'charge') {
+    } else if ((d.ai === 'charge' || d.ai === 'lurk') && m.state === 'tell') { if (m.t <= 0) { m.state = 'charge'; m.t = 0.9; } }
+    else if ((d.ai === 'charge' || d.ai === 'lurk') && m.state === 'charge') {
       m.x += m.dir * d.speed * 3.4 * dt;
       if (m.x <= m.minX || m.x >= m.maxX || m.t <= 0) { m.x = clamp(m.x, m.minX, m.maxX); m.state = 'wander'; m.cool = 2.4; m.t = 1; m.moving = false; }
     } else {
       let spd = d.speed;
-      if (d.ai === 'charge' && m.cool <= 0 && Math.abs(P.y - m.y) < 16 && sameTier && Math.abs(P.x - m.x) < 110) { m.state = 'tell'; m.t = 0.55; m.dir = P.x > m.x ? 1 : -1; m.moving = false; }
+      if ((d.ai === 'charge' || d.ai === 'lurk') && m.cool <= 0 && Math.abs(P.y - m.y) < 16 && sameTier && Math.abs(P.x - m.x) < (d.ai === 'lurk' ? 70 : 110)) { m.state = 'tell'; m.t = 0.55; m.dir = P.x > m.x ? 1 : -1; m.moving = false; }
       else if (m.aggro > 0 && sameTier) { m.dir = P.x > m.x ? 1 : -1; m.moving = Math.abs(P.x - m.x) > 4; spd *= 1.4; }
       else if (m.t <= 0) {
         if (Math.random() < 0.6) { m.moving = true; m.dir = Math.random() < 0.5 ? -1 : 1; m.t = rnd(1.5, 3.5); }
@@ -1585,14 +1980,15 @@ function spawnCrystal(boss, ox) {
 }
 
 // ---------------------------------------------------------------- player
-function land(s) { P.onGround = true; P.ground = s; P.vy = 0; P.doubleUsed = false; P.vaultT = 0; }
+function land(s) { P.onGround = true; P.ground = s; P.vy = 0; P.doubleUsed = false; P.vaultT = 0; if (P.landFx) { const f = P.landFx; P.landFx = null; f(); } }
 function grab(r) { P.state = 'climb'; P.rope = r; P.x = r.x; P.vx = 0; P.vy = 0; P.onGround = false; P.ground = null; P.atkT = 0; }
-function hurt(dmg, fromX) {
+function hurt(dmg, fromX, src) {
   const st = ST;
   if (st.dodge && Math.random() * 100 < st.dodge) { num(P.x, P.y - 30, 'DODGE', 'miss'); P.invuln = 0.6; return; }
   let d = Math.max(1, Math.round(dmg * rnd(0.9, 1.1) - st.def * 0.25));
   if (st.ward && S.mp > 0) { const w = Math.min(S.mp, Math.round(d * st.ward)); S.mp -= w; d -= w; }
   S.hp -= d; num(P.x, P.y - 30, d, 'hurt');
+  if (st.reflect && src && !src.dead && !src.immune) { const r = Math.max(1, Math.round(d * st.reflect / 100)); src.hp -= r; src.flash = 0.1; num(src.x, src.y - src.h - 6, r, 'hit'); if (src.hp <= 0) killMob(src); }
   P.invuln = 1.2; P.stun = 0.18; P.sinceHit = 0;
   P.vx = (P.x < fromX ? -1 : 1) * 65; P.vy = -120; P.dash = null;
   P.onGround = false; P.ground = null; P.state = 'normal'; P.atkT = 0;
@@ -1606,9 +2002,9 @@ function hurt(dmg, fromX) {
 function respawn() { recalc(); S.hp = ST.mhp; S.mp = ST.mmp; P.ko = 0; P.invuln = 2; loadMap(S.town, 'town'); }
 
 function startAtk(kind) {
-  P.atkKind = kind; P.atkDur = kind === 'basic' ? (cls().basic === 'melee' ? 0.4 : 0.45) : 0.5;
+  P.atkKind = kind; P.atkDur = kind === 'basic' ? (basicKind() === 'melee' ? 0.4 : 0.45) : 0.5;
   P.atkT = P.atkDur; P.atkHit = false;
-  if (cls().basic === 'melee' || kind === 'power_swing' || kind === 'cleave' || kind === 'ground_slam') sfx.swing();
+  if (basicKind() === 'melee' || kind === 'power_swing' || kind === 'cleave' || kind === 'ground_slam') sfx.swing();
 }
 function castSkill(id) {
   if (!id) return;
@@ -1622,6 +2018,8 @@ function castSkill(id) {
   const cd = typeof sk.cd === 'function' ? sk.cd(lv) : (sk.cd || 0);
   P.cd[id] = cd;
   if (sk.kind === 'attack') { startAtk(id); return; }
+  if (sk.kind === 'buff' && sk.fx && !sk.buff) { sk.fx(lv); return; }
+  if (sk.kind === 'move' && sk.fx) { sk.fx(lv); return; }
   if (sk.kind === 'buff') { P.buffs[id] = { t: sk.dur(lv), lv }; recalc(); sfx.buff(); burst(P.x, P.y - 12, 18, '#73eff7', 40, 0.8, -30); toast(sk.name.toUpperCase(), '#73eff7'); return; }
   // movement skills
   const dist = sk.dist(lv);
@@ -1634,23 +2032,26 @@ function nearestMob(x, y, range, exclude) {
   for (const m of mobs) { if (m.dead || m.appear > 0 || (exclude && exclude.has(m))) continue; const d = Math.hypot(m.x - x, (m.d.ai === 'float' ? m.y : m.y - m.h / 2) - y); if (d < bd) { bd = d; best = m; } }
   return best;
 }
-function shoot(kind, mult, opts = {}) {
+function shoot(kind, mult, opts = {}, copy) {
   const y = P.y - 13 + (opts.dy || 0);
-  const speeds = { arrow: 330, knife: 300, bolt: 220, ember: 200, chain: 260 };
-  const ranges = { arrow: 210, knife: 160, bolt: 110, ember: 180, chain: 160 };
+  const speeds = { arrow: 330, knife: 300, bolt: 220, ember: 200, chain: 260, star: 320 };
+  const ranges = { arrow: 210, knife: 160, bolt: 110, ember: 180, chain: 160, star: 190 };
   const sp = speeds[kind];
-  projs.push({ owner: 'p', kind, x: P.x + P.face * 8, y, vx: P.face * sp, vy: opts.vy || 0, life: ranges[kind] / sp, mult, home: kind === 'bolt' || kind === 'ember' || kind === 'chain', hits: new Set(), chain: opts.chain || 0 });
+  projs.push({ owner: 'p', kind, x: P.x + P.face * 8, y: y + (copy ? -6 : 0), vx: P.face * sp, vy: opts.vy || 0, life: (opts.range || ranges[kind]) / sp, mult, home: opts.home !== undefined ? opts.home : (kind === 'bolt' || kind === 'ember' || kind === 'chain'), hits: new Set(), chain: opts.chain || 0, pierce: !!opts.pierce, explode: opts.explode, knock: opts.knock, ghost: !!copy });
+  if (!copy && ST.partner && (kind === 'star' || kind === 'knife')) after(0.08, () => shoot(kind, mult * ST.partner, opts, true));
 }
 function attackHit() {
   const k = P.atkKind, c = cls();
   if (k === 'basic') {
-    if (c.basic === 'melee') meleeHit(c.reach, 1.2, 1);
-    else if (c.basic === 'arrow') { shoot('arrow', 1.2); sfx.shoot(); }
-    else if (c.basic === 'knife') { shoot('knife', 1.2); sfx.shoot(); }
-    else if (c.basic === 'bolt') { shoot('bolt', 1.2); sfx.magic(); }
+    const b = basicKind();
+    if (b === 'melee') meleeHit(basicReach(), 1.2, 1);
+    else if (b === 'arrow') { shoot('arrow', 1.2); sfx.shoot(); }
+    else if (b === 'knife') { shoot(S.spec === 'starthrower' ? 'star' : 'knife', 1.2); sfx.shoot(); }
+    else if (b === 'bolt') { shoot('bolt', 1.2); sfx.magic(); }
     return;
   }
   const sk = SKILLS[k], lv = skLv(k);
+  if (sk.fx) { sk.fx(lv); return; }
   if (k === 'power_swing' || k === 'cleave') meleeHit(sk.reach, sk.mult(lv), sk.targets(lv), k === 'power_swing' ? '#73eff7' : '#e43b44');
   else if (k === 'ground_slam') { meleeHit(sk.reach, sk.mult(lv), sk.targets(lv), '#ffcd75', true); shake = 4; sfx.stomp(); burst(P.x, P.y, 26, '#c28569', 120, 0.5, 300); }
   else if (k === 'ember_bolt') { shoot('ember', sk.mult(lv)); sfx.magic(); }
@@ -1668,24 +2069,25 @@ function attackHit() {
     else num(P.x, P.y - 34, 'NO TARGET', 'miss');
   }
 }
-function meleeHit(reach, mult, maxT, col, around) {
+function meleeHit(reach, mult, maxT, col, around, onHit) {
   const x1 = around ? P.x - reach : P.face > 0 ? P.x - 4 : P.x - reach, x2 = around ? P.x + reach : P.face > 0 ? P.x + reach : P.x + 4;
   const y1 = P.y - 32, y2 = P.y + 6;
   let tg = mobs.filter(m => !m.dead && m.appear <= 0 && m.x + m.w / 2 > x1 && m.x - m.w / 2 < x2 && (m.d.ai === 'float' ? m.y + m.h / 2 > y1 && m.y - m.h / 2 < y2 : m.y > y1 && m.y - m.h < y2));
   tg.sort((a, b) => Math.abs(a.x - P.x) - Math.abs(b.x - P.x));
-  for (const m of tg.slice(0, maxT)) hitMob(m, mult);
+  for (const m of tg.slice(0, maxT)) { if (hitMob(m, mult) && onHit) onHit(m); }
   if (col) for (let i = 0; i < 12; i++) parts.push({ x: P.x + (around ? rnd(-reach, reach) : P.face * rnd(8, reach)), y: P.y - rnd(4, 24), vx: P.face * rnd(20, 70), vy: rnd(-40, 10), t: 0, life: 0.4, col, g: 0 });
 }
 function hitMob(m, mult, isDash) {
   if (m.dead) return;
-  if (m.immune) { num(m.x, m.y - m.h - 6, 'IMMUNE', 'miss'); return; }
+  if (m.immune) { num(m.x, m.y - m.h - 6, 'IMMUNE', 'miss'); return false; }
   const st = ST;
   const miss = clamp((m.lvl - S.lvl) * 0.08 - st.acc / 100, 0, 0.6);
-  if (Math.random() < miss) { num(m.x, (m.d.ai === 'float' ? m.y - m.h / 2 : m.y - m.h) - 6, 'MISS', 'miss'); sfx.miss(); return; }
+  if (Math.random() < miss) { num(m.x, (m.d.ai === 'float' ? m.y - m.h / 2 : m.y - m.h) - 6, 'MISS', 'miss'); sfx.miss(); return false; }
   let d = st.maxHit * mult * rnd(0.8, 1);
   const crit = Math.random() * 100 < st.crit;
   if (crit) d *= st.critDmg;
   if (m.mark) d *= 1 + m.mark.pct;
+  if (m.stun > 0 && st.vsStun) d *= 1 + st.vsStun / 100;
   if (m.boss === 'gatewarden' && m.phase === 3) d *= 1.25;
   d = Math.max(1, Math.round(d - (m.d.def || 0)));
   m.hp -= d; m.flash = 0.1; m.aggro = 6;
@@ -1696,14 +2098,17 @@ function hitMob(m, mult, isDash) {
   crit ? sfx.crit() : sfx.hit();
   burst(m.x, m.d.ai === 'float' ? m.y : m.y - m.h / 2, 5, crit ? '#ffcd75' : '#f4f4f4', 60, 0.3, 300);
   if (m.hp <= 0) killMob(m);
+  return true;
 }
 function killMob(m) {
   m.hp = 0; m.dead = m.boss ? 1.5 : 0.5; sfx.kill();
   const d = m.d;
   if (d.crystal) { burst(m.x, m.y - 8, 24, '#94b0c2', 90, 0.7, 200); return; }
+  f2OnKill(m);
   const diff = S.lvl - m.lvl;
-  let xp = mobXP(m.lvl) * (d.xpMult || 1) * (m.add ? 0.3 : 1);
+  let xp = mobXP(m.lvl) * (d.xpMult || 1) * (m.add ? 0.3 : 1) * (d.boss || d.rare ? 1 : XP_MULT);
   if (diff > 10) xp *= 0.1; else if (diff > 5) xp *= 0.5;
+  if (comps.length) xp *= 0.85;
   xp = Math.max(1, Math.round(xp));
   num(P.x, P.y - 40, '+' + xp + ' EXP', 'xp');
   S.kills[m.type] = (S.kills[m.type] || 0) + 1;
@@ -1711,17 +2116,20 @@ function killMob(m) {
   questKill(m.type);
   gainXP(xp);
   if (m.add) return;
+  const special = d.boss || d.rare, dm = special ? 1 : DROP_MULT;
   const [c0, c1] = d.coins;
   const coins = irnd(c0, c1);
-  for (let i = 0; i < coins; i++) dropItem('glim', m.x, m.y - 6, irnd(m.lvl * 2, m.lvl * 4));
+  for (let i = 0; i < coins; i++) if (Math.random() < dm) dropItem('glim', m.x, m.y - 6, irnd(m.lvl * 2, m.lvl * 4));
   const by = d.ai === 'float' ? m.y + 8 : m.y - 6;
-  for (const [it, ch] of d.drops) if (Math.random() < ch) dropItem(it, m.x, by);
-  if (!d.boss && !d.rare) {
-    if (Math.random() < 0.06) dropItem(m.lvl >= 15 ? 'orange_potion' : 'red_potion', m.x, by);
-    if (Math.random() < 0.03) dropItem(Math.random() < 0.5 ? 'blue_potion' : 'red_potion', m.x, by);
-    if (Math.random() < 0.012) dropItem('scroll_steady', m.x, by);
-    if (Math.random() < 0.002) dropItem('scroll_bold', m.x, by);
-    if (Math.random() < 0.03) dropRandomEquip(m);
+  // a material a quest is asking for drops at its full rate, so collection quests stay quick
+  for (const [it, ch] of d.drops) if (Math.random() < ch * (special || questWants(it) ? 1 : dm)) dropItem(it, m.x, by);
+  if (!special) {
+    if (Math.random() < 0.06 * dm) dropItem(m.lvl >= 15 ? 'orange_potion' : 'red_potion', m.x, by);
+    if (Math.random() < 0.03 * dm) dropItem(Math.random() < 0.5 ? 'blue_potion' : 'red_potion', m.x, by);
+    if (Math.random() < 0.012 * dm) dropItem('scroll_steady', m.x, by);
+    if (Math.random() < 0.002 * dm) dropItem('scroll_bold', m.x, by);
+    if (Math.random() < EQUIP_DROP) dropRandomEquip(m);
+    if (EQUIP['relic_' + m.type] && Math.random() < RELIC_DROP * (window.RELIC_TEST || 1)) relicDrop(m, by);
   }
   if (d.boss) {
     if (m.boss === 'mossback') { S.flags.mossback = true; if (questActive('m8') && !countItem('q_mossback_shard')) addItem('q_mossback_shard', 1); M.segs = M.segs.filter(s => !s.temp); for (const a of mobs) if (a.add) a.dead = 0.3; }
@@ -1731,6 +2139,12 @@ function killMob(m) {
   }
   if (d.rare) log(d.name + ' bursts into a shower of glim!', '#ff77a8');
   save();
+}
+function relicDrop(m, by) {
+  dropItem('relic_' + m.type, m.x, by, 0, 'relic');
+  toast('ULTRA RARE!', '#ff77a8', 'LITTLE ' + m.d.name.toUpperCase() + ' DROPPED');
+  sfx.lantern(); shake = 4;
+  for (let i = 0; i < 70; i++) parts.push({ x: m.x + rnd(-4, 4), y: by, vx: rnd(-30, 30), vy: rnd(-260, -80), t: 0, life: rnd(0.8, 1.6), col: i % 3 ? '#ff77a8' : '#fff6c9', g: 60 });
 }
 function dropRandomEquip(m) {
   const tier = clamp(Math.floor(m.lvl / 5), 0, 4);
@@ -1888,7 +2302,10 @@ function updateProjs(dt) {
         if (m.dead || m.appear > 0 || b.hits.has(m)) continue;
         const top = m.d.ai === 'float' ? m.y - m.h / 2 : m.y - m.h, bot = m.d.ai === 'float' ? m.y + m.h / 2 : m.y;
         if (Math.abs(b.x - m.x) < m.w / 2 + 3 && b.y > top - 3 && b.y < bot + 3) {
-          b.hits.add(m); hitMob(m, b.mult);
+          b.hits.add(m);
+          if (b.explode) { fxArea(b.x, b.y, b.explode.r, b.explode.mult, b.explode.max, null, b.explode.col); sfx.stomp(); b.life = 0; break; }
+          if (hitMob(m, b.mult) && b.knock && !m.boss) { m.kb = 0.25; m.kbv = Math.sign(b.vx) * b.knock; }
+          if (b.pierce) continue;
           if (b.chain > 0) { const n = nearestMob(m.x, m.y - m.h / 2, 110, b.hits); if (n) { b.chain--; const ty = n.d.ai === 'float' ? n.y : n.y - n.h / 2; const a = Math.atan2(ty - b.y, n.x - b.x); b.vx = Math.cos(a) * 260; b.vy = Math.sin(a) * 260; b.life = 0.8; break; } }
           b.life = 0; break;
         }
@@ -1939,7 +2356,7 @@ function updateFx(dt) {
 let saveT = 0;
 function update(dt) {
   T += dt; S.playTime += dt;
-  updatePlayer(dt); updateMobs(dt); updateProjs(dt); updateItems(dt); updateFx(dt);
+  updatePlayer(dt); updateMobs(dt); updateProjs(dt); updateItems(dt); updateFx(dt); f2Update(dt);
   const vw = Math.min(VW, M.w), vh = Math.min(VH, M.h);
   const tx = clamp(P.x - VW / 2 + P.face * 24, 0, Math.max(0, M.w - VW)) - (VW > M.w ? (VW - M.w) / 2 : 0);
   const ty = clamp(P.y - VH * 0.62, 0, Math.max(0, M.h - VH)) - (VH > M.h ? (VH - M.h) / 2 : 0);
@@ -2177,7 +2594,7 @@ function texturesInit() {
   for (const c in LOOKS) { const s = SPR['pc_' + c]; TX['pc_' + c] = { idle: s.idle.map(x => TEX(x)), walk: s.walk.map(x => TEX(x)), jump: s.jump.map(x => TEX(x)) }; }
   for (const k in NPC_LOOKS) TX['npc_' + k] = SPR['npc_' + k].map(x => TEX(x));
   for (const k in monTex) TX['m_' + k] = { frames: monTex[k].frames.map(x => TEX(x)), white: TEX(monTex[k].white) };
-  for (const k of ['lanternOff', 'lanternOn', 'chest', 'coin', 'lamp', 'shroom', 'shroomPink', 'sign', 'crystal']) TX[k] = TEX(SPR[k]);
+  for (const k of ['lanternOff', 'lanternOn', 'chest', 'coin', 'lamp', 'shroom', 'shroomPink', 'sign', 'crystal', 'arch']) TX[k] = TEX(SPR[k]);
   TX.moss = TEX(drawMossback(false, false)); TX.mossMouth = TEX(drawMossback(false, true)); TX.mossShell = TEX(drawMossback(true));
   TX.mossW = TEX(silhouette(drawMossback(false, false))); TX.mossShellW = TEX(silhouette(drawMossback(true)));
   TX.warden = [0, 1, 2, 3].map(p => TEX(drawGatewarden(p))); TX.wardenW = TEX(silhouette(drawGatewarden(0)));
@@ -2264,7 +2681,9 @@ function sceneSetMap() {
   L.items = new PIXI.Container(); L.world.addChild(L.items);
   L.mobs = new PIXI.Container(); L.world.addChild(L.mobs);
   L.fxBack = new PIXI.Graphics(); L.world.addChild(L.fxBack);
+  L.comps = new PIXI.Container(); L.world.addChild(L.comps); pools.comp = [];
   L.player = new PIXI.Sprite(TX.pc_castaway.idle[0]); L.player.anchor.set(0.5, 1); L.world.addChild(L.player);
+  L.relic = new PIXI.Sprite(TX.coin); L.relic.anchor.set(0.5, 1); L.relic.visible = false; L.world.addChild(L.relic);
   L.fx = new PIXI.Graphics(); L.world.addChild(L.fx);
   L.boss = new PIXI.Sprite(TX.moss); L.boss.anchor.set(0.5, 1); L.boss.visible = false; L.mobs.addChild(L.boss);
   L.bossSword = new PIXI.Graphics(); L.mobs.addChild(L.bossSword);
@@ -2338,18 +2757,25 @@ function renderScene() {
   if (M.travel) lantern(M.travel, M.segs[0].y, true, 1.5);
   if (M.dyn.snuff) lantern(M.dyn.snuff.x, M.dyn.snuff.y, !!S.flags[M.dyn.snuff.flag]);
   if (M.dyn.puzzle) for (const l of M.dyn.puzzle) lantern(l.x, l.y, l.lit || S.flags.lampHeart);
+  if (M.dyn.post) lantern(M.dyn.post.x, M.dyn.post.y, !!S.flags[F2_POSTS[M.id]]);
+  if (trial) {
+    for (const l of trial.lanterns) lantern(l.x, l.y, l.lit || trial.stage > 2, 1.5);
+    if (trial.stage <= 3) { lantern(M.w / 2, M.segs[0].y, true, 3); light(M.w / 2, M.segs[0].y - 45, 160 * Math.max(0.3, trial.flameHP / 100), 0xffc070, 1); }
+    if (trial.warden && !trial.warden.dead) { const w = trial.warden; glow(w.x, w.y - w.h + 4, trial.headLit ? 18 : 6, trial.headLit ? 0xfff6c9 : 0x566c86, trial.headLit ? 0.9 : 0.4); }
+  }
   const boss = mobs.find(m => m.boss && !m.remove);
   if (boss && boss.pillars) for (const p of boss.pillars) lantern(p.x, p.y, p.lit);
   // portals: a column of soft light, or a signposted door
   for (const p of portals) {
     const gate = GATES[p.key] && GATES[p.key]();
     const col = gate ? 0x94b0c2 : p.door ? 0xffd27a : 0x9fe8ff;
-    if (p.door) { prop(TX.sign, p.x, p.y, 1); glow(p.x, p.y - 12, 16, col, 0.5); }
-    else {
-      const pulse = 0.75 + 0.25 * Math.sin(T * 3 + p.x);
-      glow(p.x, p.y - 14, 22, col, 0.55 * pulse); light(p.x, p.y - 14, 50, col, 0.7);
-      for (let k = 0; k < 3; k++) { const a = T * 2 + k * 2.1; L.glowFx.rect(Math.round(p.x + Math.cos(a) * 6), Math.round(p.y - 14 + Math.sin(a) * 12), 2, 2).fill({ color: col, alpha: 0.8 }); }
-    }
+    // a stone arch with a swirl of light inside, a beam above it and a pool of light below
+    const pulse = 0.75 + 0.25 * Math.sin(T * 3 + p.x);
+    prop(TX.arch, p.x, p.y, 1);
+    glow(p.x, p.y - 16, 14, col, 0.7 * pulse); glow(p.x, p.y - 16, 30, col, 0.35 * pulse); light(p.x, p.y - 16, 70, col, 0.9);
+    glow(p.x, p.y - 1, 18, col, 0.35);
+    for (let k = 0; k < 6; k++) { const a = T * 2.4 + k * 1.05; L.glowFx.rect(Math.round(p.x + Math.cos(a) * 6), Math.round(p.y - 16 + Math.sin(a) * 10), 2, 2).fill({ color: col, alpha: 0.9 }); }
+    if (!gate) for (let k = 0; k < 4; k++) { const ph = (T * 0.6 + k / 4) % 1; L.glowFx.rect(Math.round(p.x - 6 + k * 4), Math.round(p.y - 8 - ph * 60), 1, 3).fill({ color: col, alpha: (1 - ph) * 0.7 }); }
   }
   hidePool(pools.prop, n);
   // NPCs
@@ -2396,7 +2822,10 @@ function renderScene() {
     const lift = m.hop > 0 ? Math.sin((0.5 - m.hop) / 0.5 * Math.PI) * 14 : 0;
     if (d.ai === 'float') { s.anchor.set(0.5, 0.5); s.position.set(Math.round(m.x), Math.round(m.y + Math.sin(T * 4 + m.anim) * 2)); }
     else { s.anchor.set(0.5, 1); s.position.set(Math.round(m.x + (m.state === 'tell' ? Math.sin(T * 60) * 1.2 : 0)), Math.round(m.y - lift)); }
-    s.alpha = m.dead > 0 ? m.dead / 0.5 : m.appear > 0 ? 1 - m.appear / 0.4 : 1;
+    const vis = mobVisibility(m);
+    s.alpha = (m.dead > 0 ? m.dead / 0.5 : m.appear > 0 ? 1 - m.appear / 0.4 : 1) * Math.max(0.04, vis);
+    s.tint = m.stun > 0 ? 0xb8c0ff : 0xffffff;
+    if (vis < 0.5 && !m.dead) { const ey = (d.ai === 'float' ? m.y : m.y - m.h * 0.65); glow(m.x - 2, ey, 3, d.ai === 'lurk' ? 0xe43b44 : 0xfff2a0, 0.9); glow(m.x + 2, ey, 3, d.ai === 'lurk' ? 0xe43b44 : 0xfff2a0, 0.9); }
     if (!m.dead && d.glow) { const gy = d.ai === 'float' ? m.y : m.y - m.h / 2; light(m.x, gy, 30 * sc, d.glow, 0.5); glow(m.x, gy, 10 * sc, d.glow, 0.25); }
     if (m.mark && !m.dead) glow(m.x, (d.ai === 'float' ? m.y : m.y - m.h / 2), 16, 0xe43b44, 0.4);
   }
@@ -2405,7 +2834,8 @@ function renderScene() {
   // projectiles
   for (const b of projs) {
     if (b.owner === 'p') {
-      const col = { arrow: 0xc28569, knife: 0xc9ccd6, bolt: 0x73eff7, ember: 0xffa040, chain: 0x9fd8ff }[b.kind];
+      const col = { arrow: 0xc28569, knife: 0xc9ccd6, bolt: 0x73eff7, ember: 0xffa040, chain: 0x9fd8ff, star: 0xe8ecf8 }[b.kind];
+      if (b.kind === 'star') { const sp = T * 20; for (let i = 0; i < 4; i++) L.fx.rect(Math.round(b.x + Math.cos(sp + i * 1.57) * 2), Math.round(b.y + Math.sin(sp + i * 1.57) * 2), 1, 1).fill(col); L.fx.rect(Math.round(b.x), Math.round(b.y), 1, 1).fill(0xffffff); if (b.ghost) glow(b.x, b.y, 6, 0x566c86, 0.6); continue; }
       const a = Math.atan2(b.vy, b.vx), len = b.kind === 'arrow' ? 8 : b.kind === 'knife' ? 5 : 3;
       for (let i = 0; i < len; i++) L.fx.rect(Math.round(b.x - Math.cos(a) * i), Math.round(b.y - Math.sin(a) * i), b.kind === 'arrow' || b.kind === 'knife' ? 1 : 2, b.kind === 'arrow' || b.kind === 'knife' ? 1 : 2).fill(col);
       if (b.kind === 'bolt' || b.kind === 'ember' || b.kind === 'chain') { glow(b.x, b.y, 10, col, 0.8); light(b.x, b.y, 30, col, 0.7); }
@@ -2423,7 +2853,21 @@ function renderScene() {
     L.glowFx.rect(Math.round(fx), Math.round(fy), 1, 1).fill({ color: 0xf2ffb0, alpha: 0.5 + pulse * 0.5 });
     glow(fx, fy, 6, 0xd8ff7a, 0.55 * pulse); light(fx, fy, 18, 0xc8ff6a, 0.45 * pulse);
   }
-  light(P.x, P.y - 12, 75, 0xffe0b0, 0.5);
+  if (isDark()) { const r = lightRadius(); light(P.x, P.y - 14, r * 1.25, 0xffd8a0, 1); light(P.x, P.y - 14, r * 0.6, 0xfff0d0, 0.7); if (S.worn.lantern) { glow(P.x + P.face * 7, P.y - 10, S.oil > 0 ? 10 : 4, 0xffc060, S.oil > 0 ? 0.9 : 0.4); } }
+  else light(P.x, P.y - 12, 75, 0xffe0b0, 0.5);
+  // traps and burning ground
+  for (const tp of traps) { L.fx.rect(Math.round(tp.x - 5), Math.round(tp.y - 2), 10, 2).fill(tp.kind === 'blast' ? 0xef7d57 : 0xa0a7b8); glow(tp.x, tp.y - 2, 6, tp.kind === 'blast' ? 0xef7d57 : 0xc9ccd6, 0.5); }
+  for (const z of zones) { glow((z.x1 + z.x2) / 2, z.y - 6, (z.x2 - z.x1) / 2, 0xef7d57, 0.35 * Math.min(1, z.t)); light((z.x1 + z.x2) / 2, z.y - 10, (z.x2 - z.x1) * 0.7, 0xff9040, 0.8 * Math.min(1, z.t)); }
+  // companions
+  let cn = 0;
+  for (const c of comps) {
+    if (M.kind === 'town' || M.kind === 'jobtrial') break;
+    const look = TX['pc_' + c.cls], s = poolSprite(pools.comp, L.comps, cn++, look.idle[0]);
+    const fr = c.moving ? (Math.floor(c.anim * 9) % 2 ? 'walk' : 'idle') : 'idle';
+    s.texture = look[fr][c.face > 0 ? 0 : 1]; s.anchor.set(0.5, 1); s.position.set(Math.round(c.x), Math.round(c.y)); s.alpha = 0.92;
+    light(c.x, c.y - 12, isDark() ? 50 : 30, 0xffe0b0, 0.5);
+  }
+  hidePool(pools.comp, cn);
   for (const lp of M.lamps) { const fl = 0.93 + 0.07 * Math.sin(T * 9 + lp.ph) * Math.sin(T * 3.3 + lp.ph); light(lp.x, lp.y - 18, 100, 0xffb35c, 0.95 * fl); glow(lp.x, lp.y - 18, 32, 0xffa040, 0.8 * fl); glow(lp.x, lp.y - 18, 7, 0xfff2c8, 0.9); }
   for (const m of M.shrooms) { const pl = 0.8 + 0.2 * Math.sin(T * 1.5 + m.ph); const c = m.pink ? 0xff77a8 : 0x55e6ff; light(m.x, m.y - 3, 30, c, 0.7 * pl); glow(m.x, m.y - 3, 9, c, 0.5 * pl); }
   if (P.atkT > 0 && SKILLS[P.atkKind] && (P.atkKind === 'power_swing' || P.atkKind === 'chain_spark')) { light(P.x + P.face * 20, P.y - 12, 70, 0x73eff7, 0.8); glow(P.x + P.face * 20, P.y - 12, 26, 0x73eff7, 0.35); }
@@ -2503,6 +2947,17 @@ function drawPlayerPixi() {
   else if (Math.abs(p.vx) > 5) { const fr = Math.floor(p.anim * 9) % 4; key = fr % 2 === 0 ? 'walk' : 'idle'; bob = fr % 2 === 0 ? 0 : -1; }
   s.texture = look[key][f];
   s.position.set(Math.round(p.x), Math.round(p.y + bob));
+  // a relic rides on the character's head
+  const rel = S.worn.relic, rs = L.relic;
+  rs.visible = !!rel && s.visible;
+  if (rel) {
+    const mid = rel.id.slice(6), tx = TX['m_' + mid], f0 = monTex[mid].frames[0];
+    const k = Math.min(0.6, 12 / f0.width, 11 / f0.height), hop = Math.abs(Math.sin(T * 3)) * 1.5;
+    rs.texture = tx.frames[Math.floor(T * 3) % tx.frames.length];
+    rs.scale.set(k * (p.face > 0 ? -1 : 1) * (['boar', 'rat', 'beetle'].includes(MON[mid].base) ? -1 : 1), k);
+    rs.position.set(Math.round(p.x - p.face * 1), Math.round(p.y + bob - 23 - hop));
+    glow(p.x, p.y - 28, 10, 0xff77a8, 0.25 + 0.1 * Math.sin(T * 4));
+  }
   if (!s.visible || p.state === 'climb') return;
   const hx = p.x + 3 * p.face, hy = p.y - 11 + bob, [cA, cB] = WEAPON_COL[S.cls], basic = cls().basic;
   const line = (ang, len, colA, colB, target, w = 2) => { for (let i = 0; i <= len; i++) target.rect(Math.round(hx + Math.cos(ang) * i * p.face), Math.round(hy + Math.sin(ang) * i), w, w).fill(i > len - 3 ? colB : colA); };
@@ -2569,10 +3024,11 @@ function drawHUD() {
   ctx.fillStyle = '#ffcd75'; ctx.fillRect(0, 0, Math.round(VW * fr), 2);
   // character
   text(ctx, 'LV ' + S.lvl, 6, 7, '#ffcd75', 2);
-  text(ctx, cls().name, 6 + textW('LV ' + S.lvl, 2) + 6, 12, '#f4f4f4');
+  text(ctx, className(), 6 + textW('LV ' + S.lvl, 2) + 6, 12, '#f4f4f4');
   bar(6, 21, 80, 5, S.hp / st.mhp, '#e43b44', 'HP ' + Math.ceil(S.hp) + '/' + st.mhp);
   bar(6, 29, 80, 5, S.mp / st.mmp, '#41a6f6', 'MP ' + Math.floor(S.mp) + '/' + st.mmp);
   text(ctx, 'EXP ' + (fr * 100).toFixed(1) + '%', 6, 38, '#ffcd75');
+  if (S.worn.lantern) { const om = oilMax(); ctx.fillStyle = '#1a1c2c'; ctx.fillRect(50, 37, 38, 6); ctx.fillStyle = S.oil > om * 0.25 ? '#ffcd75' : '#ef7d57'; ctx.fillRect(51, 38, Math.round(36 * S.oil / Math.max(1, om)), 4); text(ctx, 'OIL', 92, 38, S.oil > 0 ? '#ffcd75' : '#ef7d57'); }
   ctx.drawImage(SPR.coin, 6, 46); text(ctx, fmt(S.glim), 14, 46, '#ffcd75');
   // menu button and alerts
   const alerts = (S.spFree > 0 ? 1 : 0) + (S.apFree > 0 ? 1 : 0);
@@ -2598,6 +3054,14 @@ function drawHUD() {
     if (questComplete(q)) { text(ctx, 'RETURN TO ' + NPCS[q.to].name, mx, qy, '#f4f4f4'); }
     else q.goal.forEach((g, i) => { if (qy < VH - 40) { const t = goalText(q, g, i); text(ctx, t.length > 25 ? t.slice(0, 24) + '.' : t, mx, qy, goalMet(q, g, i) ? '#a7f070' : '#f4f4f4'); qy += 7; } });
     HUD_HITS.push({ x: mx, y: my + mm.height + 10, w: 100, h: 30, fn: () => openPanel('quests') });
+  }
+  // trial status
+  if (trial || jobTrial) {
+    const tt = Math.max(0, Math.ceil((trial || jobTrial).t)), clock = Math.floor(tt / 60) + ':' + String(tt % 60).padStart(2, '0');
+    let line = '';
+    if (trial) line = ['', 'LIGHT SHARDS ' + trial.shards + '/20', 'LIGHT THREE LANTERNS', 'HOLD THE FLAME ' + Math.ceil(trial.flameT) + 'S  -  FLAME ' + Math.ceil(trial.flameHP) + '%', 'THE TRIAL WARDEN' + (trial.headLit ? '' : '  -  HEAD DARK'), 'PASSED'][trial.stage];
+    else line = 'DARK MARBLES ' + countItem('dark_marble') + '/30';
+    text(ctx, clock, VW / 2, 24, tt < 30 ? '#ef7d57' : '#fff6c9', 2, 'center'); text(ctx, line, VW / 2, 38, '#ffcd75', 1, 'center');
   }
   // boss bar
   const boss = mobs.find(m => m.boss && !m.dead);
@@ -2661,7 +3125,12 @@ function drawWorldText() {
     text(ctx, NPCS[n.id].name, n.x - cx, n.y + 3 - cy, '#fff6c9', 1, 'center');
     if (mk) text(ctx, mk, n.x - cx, n.y - 34 - cy + Math.round(Math.sin(T * 4) * 2), mk === '?' ? '#a7f070' : '#ffcd75', 2, 'center');
   }
-  for (const p of portals) if (p.door) text(ctx, p.label, p.x - cx, p.y - 24 - cy, '#ffcd75', 1, 'center');
+  for (const p of portals) {
+    const shut = GATES[p.key] && GATES[p.key]();
+    const lab = (p.side === 'l' ? '< ' : '') + p.label + (p.side === 'r' ? ' >' : '') + (shut ? ' (SHUT)' : '');
+    const bob = Math.round(Math.sin(T * 2.5 + p.x) * 1.5);
+    text(ctx, lab, p.x - cx, p.y - 52 - cy + bob, shut ? '#94b0c2' : p.door ? '#ffcd75' : '#9fe8ff', 1, 'center');
+  }
   if (P.hint && P.ko <= 0) text(ctx, (isTouch ? 'PUSH UP: ' : 'UP: ') + P.hint.label, P.x - cx, P.y - 40 - cy, '#a7f070', 1, 'center');
   for (const m of mobs) {
     const d = m.d;
@@ -2765,6 +3234,10 @@ PANELS.dialog = o => {
     if (S.cls === n.master && S.lvl < 30) opts.push(btn('Reset my stats and skills (free until level 30)', 'reset'));
   }
   if (n.shop) opts.push(btn('Shop', 'shop|' + o.npc));
+  if (n.craft) opts.push(btn('Craft at the ' + STATIONS[n.craft].name.toLowerCase(), 'crafting|' + n.craft, 'warm'));
+  if (n.companions && questActiveOrDone('n3')) opts.push(btn('Companions', 'p|companions', 'warm'));
+  if (n.tokens && S.flags.trialDone) opts.push(btn('Trial Token counter (' + countItem('trial_token') + ')', 'p|tokens'));
+  if (o.npc === 'mael' && questDone('n8') && !S.spec && S.cls !== 'castaway') opts.push(btn('Choose my second lantern', 'p|spec', 'go'));
   if (n.bazaar) opts.push(btn('Browse the Bazaar', 'shop|' + o.npc));
   if (o.npc === 'odile' && S.flags.bridgeBurnt && !S.flags.bridgeMended) opts.push(btn('The bridge to Driftwood burnt…', 'mend'));
   opts.push(btn('Goodbye', 'close'));
@@ -2853,6 +3326,7 @@ function equipLine(it, d) {
   if (it.att) bits.push('Att ' + it.att); if (it.def) bits.push('Def ' + it.def);
   if (d.hp) bits.push('HP +' + d.hp); if (d.mp) bits.push('MP +' + d.mp); if (d.speed) bits.push('Speed +' + d.speed); if (d.crit) bits.push('Crit +' + d.crit + '%'); if (d.jump) bits.push('Jump +');
   if (it.extra) bits.push('Main stat +' + it.extra);
+  if (d.relic) bits.unshift('Ultra rare relic');
   if (it.bonus) for (const k in it.bonus) bits.push(k[0].toUpperCase() + k.slice(1) + ' +' + it.bonus[k]);
   bits.push('Slots ' + it.slots + (it.up ? ' (+' + it.up + ')' : ''));
   return bits.join(' · ');
@@ -2880,7 +3354,7 @@ PANELS.inventory = o => {
   body += tabs([['equip', 'Equipment'], ['use', 'Use'], ['etc', 'Materials']], tab, 'invtab');
   const rows = [];
   if (tab === 'equip') {
-    for (const it of S.inv.equip) { const d = EQUIP[it.id], ok = canWear(it); rows.push(h('div', 'class="it ' + it.grade + '"', iconImg(it.id) + h('div', 'class="nm"', h('b', '', esc((it.grade === 'rare' ? 'Rare ' : it.grade === 'fine' ? 'Fine ' : '') + d.name)) + h('small', '', esc(equipLine(it, d) + compareLine(it)))) + btn('Equip', 'wear|' + it.uid, ok ? 'go' : 'off'))); }
+    for (const it of S.inv.equip) { const d = EQUIP[it.id], ok = canWear(it); rows.push(h('div', 'class="it ' + it.grade + '"', iconImg(it.id) + h('div', 'class="nm"', h('b', '', esc((it.grade === 'relic' ? '✦ ' : it.grade === 'rare' ? 'Rare ' : it.grade === 'fine' ? 'Fine ' : '') + d.name)) + h('small', '', esc(equipLine(it, d) + compareLine(it)))) + btn('Equip', 'wear|' + it.uid, ok ? 'go' : 'off'))); }
   } else if (tab === 'use') {
     for (const id in S.inv.use) { const d = ITEMS[id]; rows.push(h('div', 'class="it"', iconImg(id) + h('div', 'class="nm"', h('b', '', esc(d.name + ' × ' + S.inv.use[id])) + h('small', '', esc(d.desc || ''))) + btn(d.scroll || d.slate ? 'Inscribe' : 'Use', 'use|' + id) + (d.scroll || d.slate || d.recall ? '' : h('span', 'class="hk"', [1, 2, 3].map(k => btn(String(k), 'hot|' + id + '|' + (k - 1), S.slotsItem[k - 1] === id ? 'on' : '')).join(''))))); }
   } else {
@@ -2915,7 +3389,7 @@ PANELS.skills = () => {
     return h('div', 'class="it sk"', h('span', 'class="kind" style="background:' + SKILL_COL[sk.kind] + '"', skillAbbr(id)) + h('div', 'class="nm"', h('b', '', esc(sk.name) + ' <em>' + lv + '/' + sk.max + '</em> ' + h('em', 'class="tag"', sk.kind)) + h('small', '', esc(locked ? 'Unlocks at level ' + sk.unlock + '. ' + sk.desc(1) : sk.desc(Math.max(1, lv)) + (sk.mp ? ' MP ' + sk.mp(Math.max(1, lv)) + '.' : '')))) + (can ? btn('+', 'learn|' + id, 'go') : '') + assign);
   }).join(''));
   body += h('p', 'class="note"', 'Tap 1, 2 or 3 to put a skill on a shortcut. Attack skills repeat while you hold their button.');
-  return { title: 'Skills · ' + cls().name, body };
+  return { title: 'Skills · ' + className(), body };
 };
 ACTIONS.learn = id => { if (S.spFree <= 0) return; S.sp[id] = (S.sp[id] || 0) + 1; S.spFree--; if (S.sp[id] === 1 && SKILLS[id].kind !== 'passive') { const k = S.slotsSkill.indexOf(null); if (k >= 0 && !S.slotsSkill.includes(id)) S.slotsSkill[k] = id; } recalc(); rerender(); };
 ACTIONS.skslot = (id, i) => { S.slotsSkill = S.slotsSkill.map(x => x === id ? null : x); S.slotsSkill[+i] = id; rerender(); };
@@ -3000,7 +3474,50 @@ ACTIONS.copysave = () => { const t = document.getElementById('savecode'); t.sele
 ACTIONS.loadsave = () => { const v = document.getElementById('loadcode').value; if (importSave(v)) location.reload(); else toast('THAT CODE DID NOT WORK', '#ff77a8'); };
 ACTIONS.askreset = () => { UIBODY.innerHTML = h('p', 'class="say"', 'Start a new game? Your current progress in this browser will be deleted. Copy your save code first if you might want it back.') + h('div', 'class="row"', btn('Delete and start over', 'doreset', 'danger') + btn('Keep playing', 'p|menu')); };
 ACTIONS.doreset = () => resetProgress();
-PANELS.ending = () => ({ title: 'Floor 1 complete', body: h('p', 'class="say"', esc('The Gatewarden is quiet and the stair is open. Above you: the Gloaming, a floor half-lost to the dark, and somewhere on it, whoever has been snuffing the lanterns.')) + h('p', 'class="note"', esc('That is the end of floor 1 in this build: ' + Math.floor(S.playTime / 3600) + 'h ' + Math.floor(S.playTime / 60 % 60) + 'm played, level ' + S.lvl + '. Floor 2 comes next. You can keep exploring floor 1, finish side quests and fill the bestiary.')) + h('div', 'class="row"', btn('Keep exploring', 'close', 'go')) });
+PANELS.ending = () => ({ title: 'Floor 1 complete', body: h('p', 'class="say"', esc('The Gatewarden is quiet and the stair is open. Above you: the Gloaming, a floor half-lost to the dark, and somewhere on it, whoever has been snuffing the lanterns.')) + h('p', 'class="note"', esc('Floor 1 done in ' + Math.floor(S.playTime / 3600) + 'h ' + Math.floor(S.playTime / 60 % 60) + 'm, at level ' + S.lvl + '. The stair to the right leads up to Emberwick, the first town of floor 2. Odile will meet you there.')) + h('div', 'class="row"', btn('Keep exploring', 'close', 'go')) });
+
+// ---------------------------------------------------------------- crafting
+ACTIONS.crafting = st => openPanel('craft', { station: st });
+PANELS.craft = o => {
+  const st = STATIONS[o.station];
+  let body = h('p', 'class="note"', esc(st.blurb)) + h('div', 'class="money"', fmt(S.glim) + ' glim');
+  const list = RECIPES.filter(r => r.station === o.station && (!r.after || questDone(r.after)) && (!EQUIP[r.out] || !EQUIP[r.out].cls || EQUIP[r.out].cls === S.cls));
+  list.sort((a, b) => a.lvl - b.lvl);
+  body += h('div', 'class="list"', list.map(r => {
+    const d = idef(r.out), ok = canCraft(r), locked = S.lvl < r.lvl;
+    const needs = r.needs.map(([id, n]) => { const have = countItem(id); return h('span', have >= n ? 'class="ok"' : 'class="lack"', esc(idef(id).name + ' ' + Math.min(have, n) + '/' + n)); }).join(' · ') + (r.glim ? ' · ' + h('span', S.glim >= r.glim ? 'class="ok"' : 'class="lack"', r.glim + 'g') : '');
+    const info = EQUIP[r.out] ? equipLine({ att: d.att || 0, def: d.def || 0, slots: d.slots, grade: 'fine' }, d) : (d.desc || '');
+    return h('div', 'class="it"', iconImg(r.out) + h('div', 'class="nm"', h('b', '', esc((r.n > 1 ? r.n + ' × ' : '') + d.name) + (locked ? ' <em>Lv ' + r.lvl + '</em>' : '')) + h('small', '', esc(info)) + h('small', 'class="needs"', needs)) + btn('Craft', 'docraft|' + r.id, ok ? 'go' : 'off'));
+  }).join(''));
+  return { title: st.name, body };
+};
+ACTIONS.docraft = id => { craft(id); rerender(); };
+
+// ---------------------------------------------------------------- floor 2: companions, tokens, second job
+PANELS.companions = () => {
+  const opts = ['vanguard', 'arcanist', 'ranger', 'shade'].filter(c => c !== S.cls);
+  const cur = S.companions || [];
+  let body = h('p', 'class="note"', esc('Up to two companions fight beside you in the field. They take 15% of the EXP. Fight alone and you deal 15% more damage instead.'));
+  body += h('div', 'class="list"', opts.map(c => h('div', 'class="it"', h('div', 'class="nm"', h('b', '', esc(COMP_NAMES[c] + ', ' + CLASSES[c].name)) + h('small', '', esc(c === 'vanguard' ? 'Fights up close.' : c === 'arcanist' ? 'Casts bolts from a distance.' : c === 'ranger' ? 'Shoots from a distance.' : 'Throws knives from a distance.'))) + btn(cur.includes(c) ? 'Dismiss' : 'Hire', 'comp|' + c, cur.includes(c) ? 'on' : cur.length >= 2 ? 'off' : 'go'))).join(''));
+  body += h('div', 'class="row"', btn('Go alone', 'compnone'));
+  return { title: 'Companions', body };
+};
+ACTIONS.comp = c => { S.flags.hallJoined = true; S.companions = S.companions || []; if (S.companions.includes(c)) S.companions = S.companions.filter(x => x !== c); else if (S.companions.length < 2) S.companions.push(c); syncCompanions(); recalc(); rerender(); };
+ACTIONS.compnone = () => { S.flags.hallJoined = true; S.companions = []; syncCompanions(); recalc(); rerender(); };
+PANELS.tokens = () => {
+  let body = h('div', 'class="money"', countItem('trial_token') + ' Trial Tokens');
+  body += h('div', 'class="list"', TOKEN_SHOP.map(([id, cost]) => { const d = idef(id); return h('div', 'class="it ' + (d.rare ? 'rare' : '') + '"', iconImg(id) + h('div', 'class="nm"', h('b', '', esc(d.name)) + h('small', '', esc(EQUIP[id] ? equipLine({ att: d.att || 0, def: d.def || 0, slots: d.slots, grade: 'rare' }, d) : d.desc || ''))) + btn(cost + ' tokens', 'tbuy|' + id + '|' + cost, countItem('trial_token') >= cost ? 'go' : 'off')); }).join(''));
+  return { title: 'Trial Token counter', body };
+};
+ACTIONS.tbuy = (id, cost) => { cost = +cost; if (countItem('trial_token') < cost) return; removeItem('trial_token', cost); addItem(id, 1, false, EQUIP[id] ? 'rare' : undefined); sfx.coin(); rerender(); };
+PANELS.spec = () => {
+  if (S.spec) return { title: 'Second lantern', body: h('p', 'class="say"', esc('You are a ' + SPECS[S.spec].name + '.')) };
+  const opts = Object.keys(SPECS).filter(k => SPECS[k].cls === S.cls);
+  let body = h('p', 'class="say"', esc('Mael: "Which way will you burn?" This choice is permanent.'));
+  body += h('div', 'class="list"', opts.map(k => h('div', 'class="it"', h('div', 'class="nm"', h('b', '', esc(SPECS[k].name)) + h('small', '', esc(SPECS[k].blurb)) + h('small', '', esc('Skills: ' + Object.keys(SKILLS).filter(id => SKILLS[id].cls === k).map(id => SKILLS[id].name).join(', ')))) + btn('Choose', 'dospec|' + k, 'go'))).join(''));
+  return { title: 'The second lantern', body };
+};
+ACTIONS.dospec = k => { advanceSpec(k); openPanel('skills'); };
 
 // =====================================================================
 //  start-up and main loop
@@ -3042,3 +3559,202 @@ async function boot() {
   requestAnimationFrame(frame);
 }
 boot().catch(e => { const d = document.getElementById('err'); d.style.display = 'block'; d.textContent = 'Could not start: ' + (e && e.message || e); console.error(e); });
+
+// =====================================================================
+//  floor 2 systems: darkness and lantern oil, companions, traps and
+//  burning ground, the Lamplighters' Trial, the Trial of the Second Lantern
+// =====================================================================
+let traps = [], zones = [], comps = [], trial = null, jobTrial = null;
+const isDark = () => !!(M && THEMES[M.theme].dark);
+
+// ---------------------------------------------------------------- skill helpers used by the specialisations
+function fxMelee(reach, mult, maxT, col, around, onHit) { meleeHit(reach, mult, maxT, col, around, onHit); }
+function fxShot(kind, mult, opts) { shoot(kind, mult, opts || {}); }
+function fxArea(x, y, r, mult, maxT, onHit, col) {
+  let n = 0;
+  const tg = mobs.filter(m => !m.dead && m.appear <= 0 && Math.hypot(m.x - x, (m.d.ai === 'float' ? m.y : m.y - m.h / 2) - y) < r + m.w / 2).sort((a, b) => Math.abs(a.x - x) - Math.abs(b.x - x));
+  for (const m of tg) { if (n >= maxT) break; if (hitMob(m, mult) && onHit) onHit(m); n++; }
+  if (col) for (let i = 0; i < 24; i++) { const a = Math.random() * Math.PI * 2, d = Math.random() * r; parts.push({ x: x + Math.cos(a) * d, y: y + Math.sin(a) * d * 0.6, vx: Math.cos(a) * 30, vy: -20 - Math.random() * 30, t: 0, life: 0.5, col, g: 0 }); }
+}
+function stunMob(m, t) { if (m.boss || m.dead) return; m.stun = Math.max(m.stun || 0, t); num(m.x, (m.d.ai === 'float' ? m.y - m.h / 2 : m.y - m.h) - 14, 'STUN', 'mark'); }
+function healPct(p) { const amt = Math.round(ST.mhp * p); S.hp = Math.min(ST.mhp, S.hp + amt); num(P.x, P.y - 34, '+' + amt, 'heal'); burst(P.x, P.y - 12, 14, '#a7f070', 40, 0.6, -30); }
+function addZone(x1, x2, y, dur, mult, max, col) { zones.push({ x1: Math.min(x1, x2), x2: Math.max(x1, x2), y, t: dur, tick: 0, mult, max, col }); }
+function addTrap(x, y, kind, lv) {
+  if (traps.length >= 3) traps.shift();
+  const s = landCheck(x, y - 30, y + 200, null); traps.push({ x, y: s ? s.y : y, kind, lv, t: 30 }); sfx.equip();
+}
+function updateTrapsZones(dt) {
+  for (const tp of traps) {
+    tp.t -= dt;
+    const m = mobs.find(m => !m.dead && m.appear <= 0 && Math.abs(m.x - tp.x) < m.w / 2 + 6 && Math.abs((m.d.ai === 'float' ? m.y + m.h / 2 : m.y) - tp.y) < 14);
+    if (m && tp.t > 0) {
+      tp.t = 0;
+      if (tp.kind === 'bear') { if (hitMob(m, 2.5 + 0.15 * tp.lv)) stunMob(m, 2); burst(tp.x, tp.y - 4, 12, '#a0a7b8', 50, 0.4, 200); sfx.hit(); }
+      else { fxArea(tp.x, tp.y - 10, 55, 3 + 0.18 * tp.lv, 6, null, '#ef7d57'); shake = 4; sfx.stomp(); }
+    }
+  }
+  traps = traps.filter(t => t.t > 0);
+  for (const z of zones) {
+    z.t -= dt; z.tick -= dt;
+    if (z.tick <= 0) { z.tick = 0.5; let n = 0; for (const m of mobs) { if (n >= z.max) break; if (!m.dead && m.x > z.x1 && m.x < z.x2 && Math.abs(m.y - z.y) < 30) { hitMob(m, z.mult); n++; } } }
+    if (Math.random() < 0.6) parts.push({ x: z.x1 + Math.random() * (z.x2 - z.x1), y: z.y - 2, vx: 0, vy: -40 - Math.random() * 40, t: 0, life: 0.5, col: Math.random() < 0.5 ? '#ef7d57' : '#ffcd75', g: 0 });
+  }
+  zones = zones.filter(z => z.t > 0);
+}
+
+// ---------------------------------------------------------------- darkness and oil
+function oilMax() { const l = S.worn.lantern; return l ? EQUIP[l.id].oil : 0; }
+function lightRadius() { const l = S.worn.lantern; if (!l) return 24; const r = EQUIP[l.id].radius; return S.oil > 0 ? r : r * 0.4; }
+function updateDarkness(dt) {
+  if (S.oil === undefined) S.oil = 0;
+  S.oil = Math.min(S.oil, oilMax());
+  if (!isDark()) return;
+  if (S.worn.lantern && S.oil > 0) { S.oil = Math.max(0, S.oil - dt / 3); if (S.oil === 0) { toast('YOUR LANTERN IS OUT', '#94b0c2', 'TOUCH A LIT POST, OR USE LANTERN OIL'); sfx.ko(); } }
+  // lit posts refill oil
+  for (const lp of M.lamps) if (Math.abs(P.x - lp.x) < 12 && Math.abs(P.y - lp.y) < 4 && S.oil < oilMax() - 1) { S.oil = oilMax(); sfx.pot(); num(P.x, P.y - 34, 'OIL FULL', 'heal'); }
+  // dark posts for "Carry the Light"
+  const post = F2_POSTS[M.id];
+  if (post && !S.flags[post] && M.dyn.post && Math.abs(P.x - M.dyn.post.x) < 14 && Math.abs(P.y - M.dyn.post.y) < 4) {
+    if (!S.worn.lantern) { if (!P.postMsg) { log('You need a lantern of your own to light this post.', '#94b0c2'); P.postMsg = 1; } }
+    else { S.flags[post] = true; S.oil = oilMax(); sfx.lantern(); toast('POST RELIT', '#ffcd75'); burst(M.dyn.post.x, M.dyn.post.y - 30, 50, '#ffcd75', 90, 1.2, 40); M.lamps.push({ x: M.dyn.post.x, y: M.dyn.post.y, ph: 0 }); questDirty = true; save(); }
+  }
+}
+// how visible a monster is in the dark: inside your light or a lamp's pool it's clear; outside, only its eyes
+function mobVisibility(m) {
+  if (!isDark()) return 1;
+  const y = m.d.ai === 'float' ? m.y : m.y - m.h / 2, r = lightRadius();
+  let v = 1 - clamp((Math.hypot(m.x - P.x, y - (P.y - 12)) - r * 0.7) / (r * 0.5), 0, 1);
+  for (const lp of M.lamps) { const d = Math.hypot(m.x - lp.x, y - (lp.y - 18)); if (d < 110) v = Math.max(v, 1 - clamp((d - 70) / 40, 0, 1)); }
+  if (m.d.glow) v = Math.max(v, 0.35);
+  if (m.d.ai === 'lurk' && !(m.state === 'tell' || m.state === 'charge' || m.aggro > 0)) v = Math.min(v, 0.15);
+  return v;
+}
+
+// ---------------------------------------------------------------- companions
+const COMP_NAMES = { vanguard: 'Bram', arcanist: 'Lisle', ranger: 'Fenna', shade: 'Quill-hand Jory' };
+function syncCompanions() {
+  comps = (S.companions || []).filter(c => c !== S.cls).slice(0, 2).map((c, i) => ({ cls: c, x: P.x - (i + 1) * 22 * P.face, y: P.y, face: P.face, cd: rnd(0.2, 1), anim: 0, i }));
+}
+function updateCompanions(dt) {
+  if (!M || M.kind === 'town' || M.kind === 'jobtrial') return;
+  for (const c of comps) {
+    c.anim += dt; c.cd -= dt;
+    const tx = P.x - (c.i + 1) * 24 * P.face;
+    if (Math.abs(c.y - P.y) > 40 || Math.abs(c.x - P.x) > 220) { if (P.onGround) { c.x = P.x - (c.i + 1) * 14 * P.face; c.y = P.y; burst(c.x, c.y - 10, 8, '#fff6c9', 30, 0.4, 0); } }
+    else if (P.onGround) c.y = P.y;
+    const dx = tx - c.x; c.moving = Math.abs(dx) > 6; if (c.moving) { c.x += Math.sign(dx) * Math.min(Math.abs(dx), 110 * dt); c.face = Math.sign(dx); }
+    if (c.cd <= 0) {
+      const ranged = c.cls !== 'vanguard', range = ranged ? 130 : 40;
+      const m = nearestMob(c.x, c.y - 12, range);
+      if (m) {
+        c.cd = 1.1; c.face = m.x > c.x ? 1 : -1;
+        if (ranged) { const ty = m.d.ai === 'float' ? m.y : m.y - m.h / 2; for (let i = 0; i < 6; i++) parts.push({ x: c.x + (m.x - c.x) * i / 6, y: c.y - 12 + (ty - c.y + 12) * i / 6, vx: 0, vy: 0, t: 0, life: 0.2, col: c.cls === 'arcanist' ? '#73eff7' : '#c9ccd6', g: 0 }); }
+        hitMob(m, 0.55, false, true);
+      } else c.cd = 0.3;
+    }
+  }
+}
+
+// ---------------------------------------------------------------- the Lamplighters' Trial
+function layoutTrial(M) {
+  const F = M.h - 48; M.floorY = F;
+  M.segs = [{ x1: 0, x2: M.w, y: F, floor: true }];
+  const tops = [[140, 260], [330, 450], [490, 610], [650, 770], [840, 960]];
+  tops.forEach(([a, b], i) => M.segs.push({ x1: a, x2: b, y: F - (i % 2 ? 140 : 96), wood: true }));
+  M.segs.push({ x1: 240, x2: 860, y: F - 50 });
+  M.ropes = tops.map(([a, b], i) => ({ x: Math.round((a + b) / 2), top: F - (i % 2 ? 140 : 96), bottom: (i % 2 ? F - 50 : F) })).filter(r => true);
+  for (const r of M.ropes) { const below = M.segs.filter(s => s.y > r.top && r.x >= s.x1 && r.x <= s.x2).sort((a, b) => a.y - b.y)[0]; r.bottom = below.y; }
+  placeExtras(M); M.built = true; return M;
+}
+function startTrial() {
+  const F = M.segs[0].y;
+  trial = { stage: 1, t: 900, shards: 0, lanterns: M.segs.filter(s => s.wood).map(s => ({ x: Math.round((s.x1 + s.x2) / 2), y: s.y, lit: false })), answer: [], flameHP: 100, flameT: 75, wave: 0, waveT: 2, warden: null, headLit: true, headT: 4 };
+  const idx = [0, 1, 2, 3, 4].sort(() => Math.random() - 0.5).slice(0, 3); trial.answer = idx.sort();
+  for (let i = 0; i < 10; i++) spawners.push({ type: 'shardmoth', x: rnd(80, M.w - 80), fy: rnd(F - 200, F - 40), timer: i * 0.3 });
+  toast('STAGE 1: GATHER THE LIGHT', '#ffcd75', 'DEFEAT SHARD MOTHS FOR 20 LIGHT SHARDS');
+}
+function trialKill(m) {
+  if (!trial) return;
+  if (m.type === 'shardmoth' && trial.stage === 1) { trial.shards++; num(m.x, m.y - 12, 'SHARD ' + trial.shards + '/20', 'xp');
+    if (trial.shards >= 20) { trial.stage = 2; spawners = []; for (const x of mobs) if (x.type === 'shardmoth') x.dead = 0.3; toast('STAGE 2: READ THE LANTERNS', '#ffcd75', 'LIGHT THREE OF THE FIVE. ONLY ONE SET IS RIGHT'); } }
+  if (m.type === 'trialwarden') { trial.stage = 5; after(1.5, finishTrial); }
+}
+function updateTrial(dt) {
+  if (!trial) return;
+  trial.t -= dt;
+  if (trial.t <= 0) { toast('TIME\'S UP', '#ff77a8', 'THE TRIAL ENDS'); trial = null; loadMap('e2', 'town'); return; }
+  const F = M.segs[0].y;
+  if (trial.stage === 2) {
+    for (const [i, l] of trial.lanterns.entries()) if (!l.lit && Math.abs(P.x - l.x) < 14 && Math.abs(P.y - l.y) < 4) { l.lit = true; sfx.lantern(); }
+    const lit = trial.lanterns.map((l, i) => l.lit ? i : -1).filter(i => i >= 0);
+    if (lit.length === 3) {
+      const right = lit.filter(i => trial.answer.includes(i)).length;
+      if (right === 3) { trial.stage = 3; toast('STAGE 3: HOLD THE FLAME', '#ffcd75', 'PROTECT THE GREAT LANTERN FOR 75 SECONDS'); sfx.questDone(); }
+      else { for (const l of trial.lanterns) l.lit = false; toast(right + ' OF 3 WERE RIGHT', '#94b0c2', 'THE LANTERNS GO DARK. TRY ANOTHER SET'); sfx.miss(); }
+    }
+  }
+  if (trial.stage === 3) {
+    trial.flameT -= dt; trial.waveT -= dt;
+    if (trial.waveT <= 0) { trial.waveT = 6; trial.wave++; for (let i = 0; i < 3 + trial.wave; i++) { const side = i % 2 ? 40 : M.w - 40, type = pick(['gloomslime', 'nightboar', 'gloamwisp']); const m = spawnMob(type, MON[type].ai === 'float' ? null : M.segs[0], side + rnd(-20, 20), F - 60); m.minX = 30; m.maxX = M.w - 30; m.trial = true; } }
+    for (const m of mobs) if (m.trial && !m.dead) {
+      m.dir = M.w / 2 > m.x ? 1 : -1; m.moving = true; m.aggro = 0;
+      if (Math.abs(m.x - M.w / 2) < 24) { trial.flameHP -= 6 * dt; if (Math.random() < 0.1) burst(M.w / 2, F - 30, 2, '#94b0c2', 30, 0.4, 0); }
+      else if (m.d.ai !== 'float' && m.state === 'wander') m.x += m.dir * m.d.speed * 0.6 * dt;
+      else if (m.d.ai === 'float') { m.x += m.dir * 30 * dt; m.y += ((F - 40) - m.y) * dt; }
+    }
+    if (trial.flameHP <= 0) { toast('THE FLAME GOES OUT', '#ff77a8', 'THE TRIAL IS FAILED'); trial = null; after(1.2, () => loadMap('e2', 'town')); return; }
+    if (trial.flameT <= 0) {
+      trial.stage = 4; for (const m of mobs) if (m.trial) m.dead = 0.3;
+      const w = spawnMob('trialwarden', M.segs[0], M.w * 0.7); w.minX = 60; w.maxX = M.w - 60; trial.warden = w;
+      toast('STAGE 4: THE TRIAL WARDEN', '#ffcd75', 'IT CAN ONLY BE HURT WHILE ITS HEAD IS LIT'); sfx.boss();
+    }
+  }
+  if (trial.stage === 4 && trial.warden && !trial.warden.dead) {
+    trial.headT -= dt; if (trial.headT <= 0) { trial.headLit = !trial.headLit; trial.headT = trial.headLit ? 4 : 3; }
+    trial.warden.immune = !trial.headLit;
+  }
+}
+function finishTrial() {
+  const first = !S.flags.trialDone;
+  S.flags.trialDone = true; S.flags.trialCount = (S.flags.trialCount || 0) + 1; if (S.flags.trialCount >= 3) S.flags.trial3 = true;
+  const tokens = first ? 20 : 10;
+  addItem('trial_token', tokens); gainXP(Math.round(need(S.lvl) * 0.12));
+  toast('TRIAL PASSED', '#ffcd75', '+' + tokens + ' TRIAL TOKENS'); sfx.questDone();
+  trial = null; questDirty = true; save();
+  after(2.5, () => loadMap('e2', 'town'));
+}
+
+// ---------------------------------------------------------------- the Trial of the Second Lantern
+function startJobTrial() {
+  removeItem('dark_marble', countItem('dark_marble'));
+  jobTrial = { t: 240 };
+  for (const sp of spawners) sp.timer = 0;
+  toast('GATHER 30 DARK MARBLES', '#ffcd75', 'FOUR MINUTES');
+}
+function updateJobTrial(dt) {
+  if (!jobTrial) return;
+  jobTrial.t -= dt;
+  if (countItem('dark_marble') >= 30) { jobTrial = null; toast('THIRTY MARBLES', '#a7f070', 'RETURN TO MAEL IN CANDLEWICK'); after(2, () => loadMap('w1', 'town')); return; }
+  if (jobTrial.t <= 0) { jobTrial = null; removeItem('dark_marble', countItem('dark_marble')); toast('TIME\'S UP', '#ff77a8', 'TALK TO MAEL TO TRY AGAIN'); after(1.5, () => loadMap('w1', 'town')); }
+}
+function advanceSpec(sp) {
+  S.spec = sp; S.spFree += 3;
+  const w = S.cls + '_w5'; if (!countItem(w) && !(S.worn.weapon && S.worn.weapon.id === w)) addItem(w, 1);
+  recalc(); sfx.lantern(); levelBurst();
+  toast('YOU ARE NOW A ' + SPECS[sp].name.toUpperCase(), '#ffcd75', 'NEW SKILLS ARE WAITING IN THE SKILLS MENU'); save();
+}
+
+// ---------------------------------------------------------------- per-map set-up and per-frame hooks
+function f2OnLoad() {
+  traps = []; zones = []; syncCompanions();
+  if (trial && M.id !== 'tr') trial = null;
+  if (jobTrial && M.id !== 'jt') jobTrial = null;
+  if (M.id === 'tr') startTrial();
+  if (M.id === 'jt' && questActive('n8') && !S.spec) startJobTrial();
+  if (F2_POSTS[M.id] && !S.flags[F2_POSTS[M.id]]) { const t = topSeg(M); M.dyn.post = { x: Math.round((t.x1 + t.x2) / 2), y: t.y }; }
+}
+function f2Update(dt) { updateDarkness(dt); updateTrapsZones(dt); updateCompanions(dt); updateTrial(dt); updateJobTrial(dt); }
+function f2OnKill(m) {
+  trialKill(m);
+  if (m.type === 'marblewraith' && jobTrial) { addItem('dark_marble', 1, true); num(m.x, m.y - 12, 'MARBLE ' + countItem('dark_marble') + '/30', 'xp'); }
+}

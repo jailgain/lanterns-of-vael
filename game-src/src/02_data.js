@@ -90,13 +90,19 @@ eq('whiskers_boots', { name: 'Captain\'s Boots', slot: 'shoes', cls: null, lvl: 
 eq('bertha_ring', { name: 'Bertha\'s Bouncy Boots', slot: 'shoes', cls: null, lvl: 5, def: 4, speed: 5, jump: 6, icon: 'shoes', col: '#ff77a8', price: 0, rare: true });
 eq('matron_gloves', { name: 'Thornweave Gloves', slot: 'gloves', cls: null, lvl: 18, def: 10, att: 6, icon: 'gloves', col: '#257179', price: 0, rare: true });
 eq('warden_hat', { name: 'Warden\'s Visor', slot: 'hat', cls: null, lvl: 20, def: 20, hp: 80, icon: 'hat', col: '#c79a4a', price: 0, rare: true });
-const SLOT_ORDER = ['weapon', 'hat', 'top', 'bottom', 'shoes', 'gloves'];
-const SLOT_NAMES = { weapon: 'Weapon', hat: 'Hat', top: 'Top', bottom: 'Bottom', shoes: 'Shoes', gloves: 'Gloves' };
+const SLOT_ORDER = ['weapon', 'hat', 'top', 'bottom', 'shoes', 'gloves', 'relic'];
+const SLOT_NAMES = { weapon: 'Weapon', hat: 'Hat', top: 'Top', bottom: 'Bottom', shoes: 'Shoes', gloves: 'Gloves', relic: 'Relic' };
+// tuning: dense maps, lean drops
+const SPAWN_MULT = 3;          // three times as many monsters per map
+const DROP_MULT = 1 / 3;       // coins, materials, potions and scrolls drop a third as often
+const XP_MULT = 1 / 3;         // each kill is worth a third as much EXP
+const EQUIP_DROP = 0.004;      // about 1 kill in 250 drops a piece of equipment
+const RELIC_DROP = 1 / 10000;  // each monster's ultra-rare relic
 const idef = id => ITEMS[id] || EQUIP[id];
 
 // ---------------------------------------------------------------- monsters
 // hp and damage come from level, so every area keeps the same feel: about three basic hits to kill
-const weaponAtLevel = L => L < 5 ? 15 : L < 10 ? 24 : L < 15 ? 30 : L < 20 ? 40 : 52;
+const weaponAtLevel = L => L < 5 ? 15 : L < 10 ? 24 : L < 15 ? 30 : L < 20 ? 40 : L < 25 ? 52 : L < 30 ? 64 : 78;
 function basicHitAt(L) { const main = 12 + 4 * (L - 1), sec = 5 + (L - 1); return 0.9 * weaponAtLevel(L) * (4 * main + sec) / 100 * 1.2; }
 const mobHP = L => Math.round(3 * basicHitAt(L));
 const mobDMG = L => Math.round(4 + 1.6 * L);
@@ -151,3 +157,10 @@ mon('rootknight', { name: 'Root Knight', base: 'golem', pal: { a: '#5d3a26', A: 
 mon('mossback', { name: 'Old Mossback', base: 'slime', lvl: 16, boss: 'mossback', hpMult: 46, dmgMult: 1.4, xpMult: 40, def: 6, coins: [30, 30], drops: [['mossback_top', 0.6], ['mossback_cap', 0.6], ['scroll_bold', 1], ['orange_potion', 1], ['orange_potion', 1]] });
 mon('gatewarden', { name: 'The Gatewarden', base: 'golem', lvl: 21, boss: 'gatewarden', hpMult: 56, dmgMult: 1.5, xpMult: 60, def: 9, coins: [40, 40], drops: [['warden_hat', 0.7], ['scroll_reckless', 0.5], ['clean_slate', 0.5], ['white_potion', 1]] });
 MON.mossback.w = 90; MON.mossback.h = 48; MON.gatewarden.w = 34; MON.gatewarden.h = 58;
+
+// ultra-rare relics: a tiny version of the monster that rides on your head. Equipment and cosmetic in one.
+for (const id in MON) {
+  const d = MON[id]; if (d.boss || d.rare) continue;
+  eq('relic_' + id, { name: 'Little ' + d.name, slot: 'relic', cls: null, lvl: Math.max(1, d.lvl - 2), att: 1 + Math.floor(d.lvl / 6), def: 2 + Math.floor(d.lvl / 3), hp: d.lvl * 5, mainStat: 2 + Math.floor(d.lvl / 4), icon: 'mon:' + id, slots: 3, relic: true, rare: true, price: 0,
+    desc: 'Ultra rare. A tiny ' + d.name + ' rides on your head.' });
+}

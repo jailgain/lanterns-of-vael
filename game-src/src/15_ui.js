@@ -66,6 +66,10 @@ PANELS.dialog = o => {
     if (S.cls === n.master && S.lvl < 30) opts.push(btn('Reset my stats and skills (free until level 30)', 'reset'));
   }
   if (n.shop) opts.push(btn('Shop', 'shop|' + o.npc));
+  if (n.craft) opts.push(btn('Craft at the ' + STATIONS[n.craft].name.toLowerCase(), 'crafting|' + n.craft, 'warm'));
+  if (n.companions && questActiveOrDone('n3')) opts.push(btn('Companions', 'p|companions', 'warm'));
+  if (n.tokens && S.flags.trialDone) opts.push(btn('Trial Token counter (' + countItem('trial_token') + ')', 'p|tokens'));
+  if (o.npc === 'mael' && questDone('n8') && !S.spec && S.cls !== 'castaway') opts.push(btn('Choose my second lantern', 'p|spec', 'go'));
   if (n.bazaar) opts.push(btn('Browse the Bazaar', 'shop|' + o.npc));
   if (o.npc === 'odile' && S.flags.bridgeBurnt && !S.flags.bridgeMended) opts.push(btn('The bridge to Driftwood burnt…', 'mend'));
   opts.push(btn('Goodbye', 'close'));
@@ -154,6 +158,7 @@ function equipLine(it, d) {
   if (it.att) bits.push('Att ' + it.att); if (it.def) bits.push('Def ' + it.def);
   if (d.hp) bits.push('HP +' + d.hp); if (d.mp) bits.push('MP +' + d.mp); if (d.speed) bits.push('Speed +' + d.speed); if (d.crit) bits.push('Crit +' + d.crit + '%'); if (d.jump) bits.push('Jump +');
   if (it.extra) bits.push('Main stat +' + it.extra);
+  if (d.relic) bits.unshift('Ultra rare relic');
   if (it.bonus) for (const k in it.bonus) bits.push(k[0].toUpperCase() + k.slice(1) + ' +' + it.bonus[k]);
   bits.push('Slots ' + it.slots + (it.up ? ' (+' + it.up + ')' : ''));
   return bits.join(' · ');
@@ -181,7 +186,7 @@ PANELS.inventory = o => {
   body += tabs([['equip', 'Equipment'], ['use', 'Use'], ['etc', 'Materials']], tab, 'invtab');
   const rows = [];
   if (tab === 'equip') {
-    for (const it of S.inv.equip) { const d = EQUIP[it.id], ok = canWear(it); rows.push(h('div', 'class="it ' + it.grade + '"', iconImg(it.id) + h('div', 'class="nm"', h('b', '', esc((it.grade === 'rare' ? 'Rare ' : it.grade === 'fine' ? 'Fine ' : '') + d.name)) + h('small', '', esc(equipLine(it, d) + compareLine(it)))) + btn('Equip', 'wear|' + it.uid, ok ? 'go' : 'off'))); }
+    for (const it of S.inv.equip) { const d = EQUIP[it.id], ok = canWear(it); rows.push(h('div', 'class="it ' + it.grade + '"', iconImg(it.id) + h('div', 'class="nm"', h('b', '', esc((it.grade === 'relic' ? '✦ ' : it.grade === 'rare' ? 'Rare ' : it.grade === 'fine' ? 'Fine ' : '') + d.name)) + h('small', '', esc(equipLine(it, d) + compareLine(it)))) + btn('Equip', 'wear|' + it.uid, ok ? 'go' : 'off'))); }
   } else if (tab === 'use') {
     for (const id in S.inv.use) { const d = ITEMS[id]; rows.push(h('div', 'class="it"', iconImg(id) + h('div', 'class="nm"', h('b', '', esc(d.name + ' × ' + S.inv.use[id])) + h('small', '', esc(d.desc || ''))) + btn(d.scroll || d.slate ? 'Inscribe' : 'Use', 'use|' + id) + (d.scroll || d.slate || d.recall ? '' : h('span', 'class="hk"', [1, 2, 3].map(k => btn(String(k), 'hot|' + id + '|' + (k - 1), S.slotsItem[k - 1] === id ? 'on' : '')).join(''))))); }
   } else {
@@ -216,7 +221,7 @@ PANELS.skills = () => {
     return h('div', 'class="it sk"', h('span', 'class="kind" style="background:' + SKILL_COL[sk.kind] + '"', skillAbbr(id)) + h('div', 'class="nm"', h('b', '', esc(sk.name) + ' <em>' + lv + '/' + sk.max + '</em> ' + h('em', 'class="tag"', sk.kind)) + h('small', '', esc(locked ? 'Unlocks at level ' + sk.unlock + '. ' + sk.desc(1) : sk.desc(Math.max(1, lv)) + (sk.mp ? ' MP ' + sk.mp(Math.max(1, lv)) + '.' : '')))) + (can ? btn('+', 'learn|' + id, 'go') : '') + assign);
   }).join(''));
   body += h('p', 'class="note"', 'Tap 1, 2 or 3 to put a skill on a shortcut. Attack skills repeat while you hold their button.');
-  return { title: 'Skills · ' + cls().name, body };
+  return { title: 'Skills · ' + className(), body };
 };
 ACTIONS.learn = id => { if (S.spFree <= 0) return; S.sp[id] = (S.sp[id] || 0) + 1; S.spFree--; if (S.sp[id] === 1 && SKILLS[id].kind !== 'passive') { const k = S.slotsSkill.indexOf(null); if (k >= 0 && !S.slotsSkill.includes(id)) S.slotsSkill[k] = id; } recalc(); rerender(); };
 ACTIONS.skslot = (id, i) => { S.slotsSkill = S.slotsSkill.map(x => x === id ? null : x); S.slotsSkill[+i] = id; rerender(); };
@@ -301,4 +306,47 @@ ACTIONS.copysave = () => { const t = document.getElementById('savecode'); t.sele
 ACTIONS.loadsave = () => { const v = document.getElementById('loadcode').value; if (importSave(v)) location.reload(); else toast('THAT CODE DID NOT WORK', '#ff77a8'); };
 ACTIONS.askreset = () => { UIBODY.innerHTML = h('p', 'class="say"', 'Start a new game? Your current progress in this browser will be deleted. Copy your save code first if you might want it back.') + h('div', 'class="row"', btn('Delete and start over', 'doreset', 'danger') + btn('Keep playing', 'p|menu')); };
 ACTIONS.doreset = () => resetProgress();
-PANELS.ending = () => ({ title: 'Floor 1 complete', body: h('p', 'class="say"', esc('The Gatewarden is quiet and the stair is open. Above you: the Gloaming, a floor half-lost to the dark, and somewhere on it, whoever has been snuffing the lanterns.')) + h('p', 'class="note"', esc('That is the end of floor 1 in this build: ' + Math.floor(S.playTime / 3600) + 'h ' + Math.floor(S.playTime / 60 % 60) + 'm played, level ' + S.lvl + '. Floor 2 comes next. You can keep exploring floor 1, finish side quests and fill the bestiary.')) + h('div', 'class="row"', btn('Keep exploring', 'close', 'go')) });
+PANELS.ending = () => ({ title: 'Floor 1 complete', body: h('p', 'class="say"', esc('The Gatewarden is quiet and the stair is open. Above you: the Gloaming, a floor half-lost to the dark, and somewhere on it, whoever has been snuffing the lanterns.')) + h('p', 'class="note"', esc('Floor 1 done in ' + Math.floor(S.playTime / 3600) + 'h ' + Math.floor(S.playTime / 60 % 60) + 'm, at level ' + S.lvl + '. The stair to the right leads up to Emberwick, the first town of floor 2. Odile will meet you there.')) + h('div', 'class="row"', btn('Keep exploring', 'close', 'go')) });
+
+// ---------------------------------------------------------------- crafting
+ACTIONS.crafting = st => openPanel('craft', { station: st });
+PANELS.craft = o => {
+  const st = STATIONS[o.station];
+  let body = h('p', 'class="note"', esc(st.blurb)) + h('div', 'class="money"', fmt(S.glim) + ' glim');
+  const list = RECIPES.filter(r => r.station === o.station && (!r.after || questDone(r.after)) && (!EQUIP[r.out] || !EQUIP[r.out].cls || EQUIP[r.out].cls === S.cls));
+  list.sort((a, b) => a.lvl - b.lvl);
+  body += h('div', 'class="list"', list.map(r => {
+    const d = idef(r.out), ok = canCraft(r), locked = S.lvl < r.lvl;
+    const needs = r.needs.map(([id, n]) => { const have = countItem(id); return h('span', have >= n ? 'class="ok"' : 'class="lack"', esc(idef(id).name + ' ' + Math.min(have, n) + '/' + n)); }).join(' · ') + (r.glim ? ' · ' + h('span', S.glim >= r.glim ? 'class="ok"' : 'class="lack"', r.glim + 'g') : '');
+    const info = EQUIP[r.out] ? equipLine({ att: d.att || 0, def: d.def || 0, slots: d.slots, grade: 'fine' }, d) : (d.desc || '');
+    return h('div', 'class="it"', iconImg(r.out) + h('div', 'class="nm"', h('b', '', esc((r.n > 1 ? r.n + ' × ' : '') + d.name) + (locked ? ' <em>Lv ' + r.lvl + '</em>' : '')) + h('small', '', esc(info)) + h('small', 'class="needs"', needs)) + btn('Craft', 'docraft|' + r.id, ok ? 'go' : 'off'));
+  }).join(''));
+  return { title: st.name, body };
+};
+ACTIONS.docraft = id => { craft(id); rerender(); };
+
+// ---------------------------------------------------------------- floor 2: companions, tokens, second job
+PANELS.companions = () => {
+  const opts = ['vanguard', 'arcanist', 'ranger', 'shade'].filter(c => c !== S.cls);
+  const cur = S.companions || [];
+  let body = h('p', 'class="note"', esc('Up to two companions fight beside you in the field. They take 15% of the EXP. Fight alone and you deal 15% more damage instead.'));
+  body += h('div', 'class="list"', opts.map(c => h('div', 'class="it"', h('div', 'class="nm"', h('b', '', esc(COMP_NAMES[c] + ', ' + CLASSES[c].name)) + h('small', '', esc(c === 'vanguard' ? 'Fights up close.' : c === 'arcanist' ? 'Casts bolts from a distance.' : c === 'ranger' ? 'Shoots from a distance.' : 'Throws knives from a distance.'))) + btn(cur.includes(c) ? 'Dismiss' : 'Hire', 'comp|' + c, cur.includes(c) ? 'on' : cur.length >= 2 ? 'off' : 'go'))).join(''));
+  body += h('div', 'class="row"', btn('Go alone', 'compnone'));
+  return { title: 'Companions', body };
+};
+ACTIONS.comp = c => { S.flags.hallJoined = true; S.companions = S.companions || []; if (S.companions.includes(c)) S.companions = S.companions.filter(x => x !== c); else if (S.companions.length < 2) S.companions.push(c); syncCompanions(); recalc(); rerender(); };
+ACTIONS.compnone = () => { S.flags.hallJoined = true; S.companions = []; syncCompanions(); recalc(); rerender(); };
+PANELS.tokens = () => {
+  let body = h('div', 'class="money"', countItem('trial_token') + ' Trial Tokens');
+  body += h('div', 'class="list"', TOKEN_SHOP.map(([id, cost]) => { const d = idef(id); return h('div', 'class="it ' + (d.rare ? 'rare' : '') + '"', iconImg(id) + h('div', 'class="nm"', h('b', '', esc(d.name)) + h('small', '', esc(EQUIP[id] ? equipLine({ att: d.att || 0, def: d.def || 0, slots: d.slots, grade: 'rare' }, d) : d.desc || ''))) + btn(cost + ' tokens', 'tbuy|' + id + '|' + cost, countItem('trial_token') >= cost ? 'go' : 'off')); }).join(''));
+  return { title: 'Trial Token counter', body };
+};
+ACTIONS.tbuy = (id, cost) => { cost = +cost; if (countItem('trial_token') < cost) return; removeItem('trial_token', cost); addItem(id, 1, false, EQUIP[id] ? 'rare' : undefined); sfx.coin(); rerender(); };
+PANELS.spec = () => {
+  if (S.spec) return { title: 'Second lantern', body: h('p', 'class="say"', esc('You are a ' + SPECS[S.spec].name + '.')) };
+  const opts = Object.keys(SPECS).filter(k => SPECS[k].cls === S.cls);
+  let body = h('p', 'class="say"', esc('Mael: "Which way will you burn?" This choice is permanent.'));
+  body += h('div', 'class="list"', opts.map(k => h('div', 'class="it"', h('div', 'class="nm"', h('b', '', esc(SPECS[k].name)) + h('small', '', esc(SPECS[k].blurb)) + h('small', '', esc('Skills: ' + Object.keys(SKILLS).filter(id => SKILLS[id].cls === k).map(id => SKILLS[id].name).join(', ')))) + btn('Choose', 'dospec|' + k, 'go'))).join(''));
+  return { title: 'The second lantern', body };
+};
+ACTIONS.dospec = k => { advanceSpec(k); openPanel('skills'); };

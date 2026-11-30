@@ -29,6 +29,7 @@ const NPCS = {
   stair_odile: { name: 'Guildmistress Odile', look: 'odile', role: 'At the foot of the stair', lines: ['You did it. Look up.'] }
 };
 MAPS.p1.npcs = [['fen', 160]];
+NPCS.garran.craft = 'forge'; NPCS.tamsin.craft = 'kitchen'; NPCS.quill.craft = 'scribe';
 
 const QUESTS = {};
 function Q(id, o) { QUESTS[id] = Object.assign({ id, lvl: 1, pre: [], to: o.giver }, o); }

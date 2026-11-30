@@ -49,7 +49,7 @@ function loadMap(id, how) {
   npcsHere = (M.npcs || []).map(([nid, x]) => ({ id: nid, x, y: M.segs[0].y }));
   // where the player appears
   let px = 80, py = M.segs[0].y;
-  if (how && how.side) { const pp = portalPos(M, how.side); px = pp.x + (how.side === 'l' ? 34 : how.side === 'r' ? -34 : 0); py = pp.y; }
+  if (how && how.side) { const pp = portalPos(M, how.side); px = pp.x + (how.side === 'l' ? 30 : how.side === 'r' ? -30 : 22); py = pp.y; }
   else if (how === 'town') { px = M.travel || M.w / 2; }
   else if (how && how.x !== undefined) { px = how.x; py = how.y; }
   P.x = px; P.y = py; P.vx = P.vy = 0; P.state = 'normal'; P.rope = null; P.dash = null; P.vaultT = 0;
@@ -58,7 +58,7 @@ function loadMap(id, how) {
   const ground = M.segs.filter(sg => !sg.bridge && sg.x2 - sg.x1 >= 70);
   const total = ground.reduce((a, sg) => a + sg.x2 - sg.x1, 0);
   for (const [type, count] of (M.mobs || [])) {
-    for (let i = 0; i < count; i++) {
+    for (let i = 0; i < count * SPAWN_MULT; i++) {
       const d = MON[type];
       if (d.ai === 'float') { spawners.push({ type, x: rnd(60, M.w - 60), fy: rnd(60, M.segs[0].y - 30), timer: 0 }); continue; }
       let r = Math.random() * total, sg = ground[0];
@@ -77,6 +77,7 @@ function loadMap(id, how) {
     M.dyn.puzzle = tops.map(sg => ({ x: Math.round((sg.x1 + sg.x2) / 2), y: sg.y, lit: !!S.flags.lampHeart }));
   }
   if (SNUFF_LANTERNS[id] && questActive('m9') && !S.flags[SNUFF_LANTERNS[id]]) { const t = topSeg(M); M.dyn.snuff = { x: Math.round((t.x1 + t.x2) / 2), y: t.y, flag: SNUFF_LANTERNS[id] }; }
+  f2OnLoad();
   if (M.travel) { if (!S.travel[id]) { S.travel[id] = true; after(1.2, () => toast('LANTERN LIT', '#ffcd75', 'FAST TRAVEL POINT: ' + M.name.toUpperCase())); } S.town = id; }
   else S.town = M.town || S.town;
   if (id === 'k1' && fromMap === 'd7' && !S.flags.bridgeBurnt) { S.flags.bridgeBurnt = true; after(1.5, () => { toast('THE BRIDGE BURNS', '#ef7d57', 'THERE IS NO WAY BACK TO DRIFTWOOD ISLE FOR NOW'); sfx.ko(); }); }
@@ -123,7 +124,7 @@ function spawnBoss(type) {
   after(0.6, () => { toast(d.name.toUpperCase(), '#e43b44', 'LEVEL ' + d.lvl); sfx.boss(); });
   return m;
 }
-function hurtPlayerFrom(m, dmgMult = 1) { hurt(mobDMG(m.lvl) * m.d.dmgMult * dmgMult, m.x); }
+function hurtPlayerFrom(m, dmgMult = 1) { hurt(mobDMG(m.lvl) * m.d.dmgMult * dmgMult, m.x, m); }
 function updateMobs(dt) {
   for (const m of mobs) {
     if (m.dead > 0) { m.dead -= dt; if (m.dead <= 0) m.remove = true; continue; }
@@ -131,6 +132,7 @@ function updateMobs(dt) {
     if (m.mark) { m.mark.t -= dt; if (m.mark.t <= 0) m.mark = null; }
     if (m.appear > 0) { m.appear -= dt; continue; }
     if (m.boss) { bossUpdate(m, dt); continue; }
+    if (m.stun > 0) { m.stun -= dt; continue; }
     const d = m.d, alive = P.ko <= 0;
     const sameTier = m.seg && Math.abs(P.y - m.y) < 28 && P.x > m.seg.x1 - 10 && P.x < m.seg.x2 + 10 && alive;
     if (m.kb > 0) { m.kb -= dt; m.x = m.seg ? clamp(m.x + m.kbv * dt, m.minX, m.maxX) : m.x + m.kbv * dt; }
@@ -144,13 +146,13 @@ function updateMobs(dt) {
       m.shotT -= dt;
       const inRange = Math.abs(P.x - m.x) < d.shot.range && Math.abs(P.y - m.y) < 70 && alive;
       if (inRange && m.shotT <= 0) { m.shotT = d.shot.every * rnd(0.85, 1.15); mobShoot(m); }
-    } else if (d.ai === 'charge' && m.state === 'tell') { if (m.t <= 0) { m.state = 'charge'; m.t = 0.9; } }
-    else if (d.ai === 'charge' && m.state === 'charge') {
+    } else if ((d.ai === 'charge' || d.ai === 'lurk') && m.state === 'tell') { if (m.t <= 0) { m.state = 'charge'; m.t = 0.9; } }
+    else if ((d.ai === 'charge' || d.ai === 'lurk') && m.state === 'charge') {
       m.x += m.dir * d.speed * 3.4 * dt;
       if (m.x <= m.minX || m.x >= m.maxX || m.t <= 0) { m.x = clamp(m.x, m.minX, m.maxX); m.state = 'wander'; m.cool = 2.4; m.t = 1; m.moving = false; }
     } else {
       let spd = d.speed;
-      if (d.ai === 'charge' && m.cool <= 0 && Math.abs(P.y - m.y) < 16 && sameTier && Math.abs(P.x - m.x) < 110) { m.state = 'tell'; m.t = 0.55; m.dir = P.x > m.x ? 1 : -1; m.moving = false; }
+      if ((d.ai === 'charge' || d.ai === 'lurk') && m.cool <= 0 && Math.abs(P.y - m.y) < 16 && sameTier && Math.abs(P.x - m.x) < (d.ai === 'lurk' ? 70 : 110)) { m.state = 'tell'; m.t = 0.55; m.dir = P.x > m.x ? 1 : -1; m.moving = false; }
       else if (m.aggro > 0 && sameTier) { m.dir = P.x > m.x ? 1 : -1; m.moving = Math.abs(P.x - m.x) > 4; spd *= 1.4; }
       else if (m.t <= 0) {
         if (Math.random() < 0.6) { m.moving = true; m.dir = Math.random() < 0.5 ? -1 : 1; m.t = rnd(1.5, 3.5); }
@@ -281,14 +283,15 @@ function spawnCrystal(boss, ox) {
 }
 
 // ---------------------------------------------------------------- player
-function land(s) { P.onGround = true; P.ground = s; P.vy = 0; P.doubleUsed = false; P.vaultT = 0; }
+function land(s) { P.onGround = true; P.ground = s; P.vy = 0; P.doubleUsed = false; P.vaultT = 0; if (P.landFx) { const f = P.landFx; P.landFx = null; f(); } }
 function grab(r) { P.state = 'climb'; P.rope = r; P.x = r.x; P.vx = 0; P.vy = 0; P.onGround = false; P.ground = null; P.atkT = 0; }
-function hurt(dmg, fromX) {
+function hurt(dmg, fromX, src) {
   const st = ST;
   if (st.dodge && Math.random() * 100 < st.dodge) { num(P.x, P.y - 30, 'DODGE', 'miss'); P.invuln = 0.6; return; }
   let d = Math.max(1, Math.round(dmg * rnd(0.9, 1.1) - st.def * 0.25));
   if (st.ward && S.mp > 0) { const w = Math.min(S.mp, Math.round(d * st.ward)); S.mp -= w; d -= w; }
   S.hp -= d; num(P.x, P.y - 30, d, 'hurt');
+  if (st.reflect && src && !src.dead && !src.immune) { const r = Math.max(1, Math.round(d * st.reflect / 100)); src.hp -= r; src.flash = 0.1; num(src.x, src.y - src.h - 6, r, 'hit'); if (src.hp <= 0) killMob(src); }
   P.invuln = 1.2; P.stun = 0.18; P.sinceHit = 0;
   P.vx = (P.x < fromX ? -1 : 1) * 65; P.vy = -120; P.dash = null;
   P.onGround = false; P.ground = null; P.state = 'normal'; P.atkT = 0;
@@ -302,9 +305,9 @@ function hurt(dmg, fromX) {
 function respawn() { recalc(); S.hp = ST.mhp; S.mp = ST.mmp; P.ko = 0; P.invuln = 2; loadMap(S.town, 'town'); }
 
 function startAtk(kind) {
-  P.atkKind = kind; P.atkDur = kind === 'basic' ? (cls().basic === 'melee' ? 0.4 : 0.45) : 0.5;
+  P.atkKind = kind; P.atkDur = kind === 'basic' ? (basicKind() === 'melee' ? 0.4 : 0.45) : 0.5;
   P.atkT = P.atkDur; P.atkHit = false;
-  if (cls().basic === 'melee' || kind === 'power_swing' || kind === 'cleave' || kind === 'ground_slam') sfx.swing();
+  if (basicKind() === 'melee' || kind === 'power_swing' || kind === 'cleave' || kind === 'ground_slam') sfx.swing();
 }
 function castSkill(id) {
   if (!id) return;
@@ -318,6 +321,8 @@ function castSkill(id) {
   const cd = typeof sk.cd === 'function' ? sk.cd(lv) : (sk.cd || 0);
   P.cd[id] = cd;
   if (sk.kind === 'attack') { startAtk(id); return; }
+  if (sk.kind === 'buff' && sk.fx && !sk.buff) { sk.fx(lv); return; }
+  if (sk.kind === 'move' && sk.fx) { sk.fx(lv); return; }
   if (sk.kind === 'buff') { P.buffs[id] = { t: sk.dur(lv), lv }; recalc(); sfx.buff(); burst(P.x, P.y - 12, 18, '#73eff7', 40, 0.8, -30); toast(sk.name.toUpperCase(), '#73eff7'); return; }
   // movement skills
   const dist = sk.dist(lv);
@@ -330,23 +335,26 @@ function nearestMob(x, y, range, exclude) {
   for (const m of mobs) { if (m.dead || m.appear > 0 || (exclude && exclude.has(m))) continue; const d = Math.hypot(m.x - x, (m.d.ai === 'float' ? m.y : m.y - m.h / 2) - y); if (d < bd) { bd = d; best = m; } }
   return best;
 }
-function shoot(kind, mult, opts = {}) {
+function shoot(kind, mult, opts = {}, copy) {
   const y = P.y - 13 + (opts.dy || 0);
-  const speeds = { arrow: 330, knife: 300, bolt: 220, ember: 200, chain: 260 };
-  const ranges = { arrow: 210, knife: 160, bolt: 110, ember: 180, chain: 160 };
+  const speeds = { arrow: 330, knife: 300, bolt: 220, ember: 200, chain: 260, star: 320 };
+  const ranges = { arrow: 210, knife: 160, bolt: 110, ember: 180, chain: 160, star: 190 };
   const sp = speeds[kind];
-  projs.push({ owner: 'p', kind, x: P.x + P.face * 8, y, vx: P.face * sp, vy: opts.vy || 0, life: ranges[kind] / sp, mult, home: kind === 'bolt' || kind === 'ember' || kind === 'chain', hits: new Set(), chain: opts.chain || 0 });
+  projs.push({ owner: 'p', kind, x: P.x + P.face * 8, y: y + (copy ? -6 : 0), vx: P.face * sp, vy: opts.vy || 0, life: (opts.range || ranges[kind]) / sp, mult, home: opts.home !== undefined ? opts.home : (kind === 'bolt' || kind === 'ember' || kind === 'chain'), hits: new Set(), chain: opts.chain || 0, pierce: !!opts.pierce, explode: opts.explode, knock: opts.knock, ghost: !!copy });
+  if (!copy && ST.partner && (kind === 'star' || kind === 'knife')) after(0.08, () => shoot(kind, mult * ST.partner, opts, true));
 }
 function attackHit() {
   const k = P.atkKind, c = cls();
   if (k === 'basic') {
-    if (c.basic === 'melee') meleeHit(c.reach, 1.2, 1);
-    else if (c.basic === 'arrow') { shoot('arrow', 1.2); sfx.shoot(); }
-    else if (c.basic === 'knife') { shoot('knife', 1.2); sfx.shoot(); }
-    else if (c.basic === 'bolt') { shoot('bolt', 1.2); sfx.magic(); }
+    const b = basicKind();
+    if (b === 'melee') meleeHit(basicReach(), 1.2, 1);
+    else if (b === 'arrow') { shoot('arrow', 1.2); sfx.shoot(); }
+    else if (b === 'knife') { shoot(S.spec === 'starthrower' ? 'star' : 'knife', 1.2); sfx.shoot(); }
+    else if (b === 'bolt') { shoot('bolt', 1.2); sfx.magic(); }
     return;
   }
   const sk = SKILLS[k], lv = skLv(k);
+  if (sk.fx) { sk.fx(lv); return; }
   if (k === 'power_swing' || k === 'cleave') meleeHit(sk.reach, sk.mult(lv), sk.targets(lv), k === 'power_swing' ? '#73eff7' : '#e43b44');
   else if (k === 'ground_slam') { meleeHit(sk.reach, sk.mult(lv), sk.targets(lv), '#ffcd75', true); shake = 4; sfx.stomp(); burst(P.x, P.y, 26, '#c28569', 120, 0.5, 300); }
   else if (k === 'ember_bolt') { shoot('ember', sk.mult(lv)); sfx.magic(); }
@@ -364,24 +372,25 @@ function attackHit() {
     else num(P.x, P.y - 34, 'NO TARGET', 'miss');
   }
 }
-function meleeHit(reach, mult, maxT, col, around) {
+function meleeHit(reach, mult, maxT, col, around, onHit) {
   const x1 = around ? P.x - reach : P.face > 0 ? P.x - 4 : P.x - reach, x2 = around ? P.x + reach : P.face > 0 ? P.x + reach : P.x + 4;
   const y1 = P.y - 32, y2 = P.y + 6;
   let tg = mobs.filter(m => !m.dead && m.appear <= 0 && m.x + m.w / 2 > x1 && m.x - m.w / 2 < x2 && (m.d.ai === 'float' ? m.y + m.h / 2 > y1 && m.y - m.h / 2 < y2 : m.y > y1 && m.y - m.h < y2));
   tg.sort((a, b) => Math.abs(a.x - P.x) - Math.abs(b.x - P.x));
-  for (const m of tg.slice(0, maxT)) hitMob(m, mult);
+  for (const m of tg.slice(0, maxT)) { if (hitMob(m, mult) && onHit) onHit(m); }
   if (col) for (let i = 0; i < 12; i++) parts.push({ x: P.x + (around ? rnd(-reach, reach) : P.face * rnd(8, reach)), y: P.y - rnd(4, 24), vx: P.face * rnd(20, 70), vy: rnd(-40, 10), t: 0, life: 0.4, col, g: 0 });
 }
 function hitMob(m, mult, isDash) {
   if (m.dead) return;
-  if (m.immune) { num(m.x, m.y - m.h - 6, 'IMMUNE', 'miss'); return; }
+  if (m.immune) { num(m.x, m.y - m.h - 6, 'IMMUNE', 'miss'); return false; }
   const st = ST;
   const miss = clamp((m.lvl - S.lvl) * 0.08 - st.acc / 100, 0, 0.6);
-  if (Math.random() < miss) { num(m.x, (m.d.ai === 'float' ? m.y - m.h / 2 : m.y - m.h) - 6, 'MISS', 'miss'); sfx.miss(); return; }
+  if (Math.random() < miss) { num(m.x, (m.d.ai === 'float' ? m.y - m.h / 2 : m.y - m.h) - 6, 'MISS', 'miss'); sfx.miss(); return false; }
   let d = st.maxHit * mult * rnd(0.8, 1);
   const crit = Math.random() * 100 < st.crit;
   if (crit) d *= st.critDmg;
   if (m.mark) d *= 1 + m.mark.pct;
+  if (m.stun > 0 && st.vsStun) d *= 1 + st.vsStun / 100;
   if (m.boss === 'gatewarden' && m.phase === 3) d *= 1.25;
   d = Math.max(1, Math.round(d - (m.d.def || 0)));
   m.hp -= d; m.flash = 0.1; m.aggro = 6;
@@ -392,14 +401,17 @@ function hitMob(m, mult, isDash) {
   crit ? sfx.crit() : sfx.hit();
   burst(m.x, m.d.ai === 'float' ? m.y : m.y - m.h / 2, 5, crit ? '#ffcd75' : '#f4f4f4', 60, 0.3, 300);
   if (m.hp <= 0) killMob(m);
+  return true;
 }
 function killMob(m) {
   m.hp = 0; m.dead = m.boss ? 1.5 : 0.5; sfx.kill();
   const d = m.d;
   if (d.crystal) { burst(m.x, m.y - 8, 24, '#94b0c2', 90, 0.7, 200); return; }
+  f2OnKill(m);
   const diff = S.lvl - m.lvl;
-  let xp = mobXP(m.lvl) * (d.xpMult || 1) * (m.add ? 0.3 : 1);
+  let xp = mobXP(m.lvl) * (d.xpMult || 1) * (m.add ? 0.3 : 1) * (d.boss || d.rare ? 1 : XP_MULT);
   if (diff > 10) xp *= 0.1; else if (diff > 5) xp *= 0.5;
+  if (comps.length) xp *= 0.85;
   xp = Math.max(1, Math.round(xp));
   num(P.x, P.y - 40, '+' + xp + ' EXP', 'xp');
   S.kills[m.type] = (S.kills[m.type] || 0) + 1;
@@ -407,17 +419,20 @@ function killMob(m) {
   questKill(m.type);
   gainXP(xp);
   if (m.add) return;
+  const special = d.boss || d.rare, dm = special ? 1 : DROP_MULT;
   const [c0, c1] = d.coins;
   const coins = irnd(c0, c1);
-  for (let i = 0; i < coins; i++) dropItem('glim', m.x, m.y - 6, irnd(m.lvl * 2, m.lvl * 4));
+  for (let i = 0; i < coins; i++) if (Math.random() < dm) dropItem('glim', m.x, m.y - 6, irnd(m.lvl * 2, m.lvl * 4));
   const by = d.ai === 'float' ? m.y + 8 : m.y - 6;
-  for (const [it, ch] of d.drops) if (Math.random() < ch) dropItem(it, m.x, by);
-  if (!d.boss && !d.rare) {
-    if (Math.random() < 0.06) dropItem(m.lvl >= 15 ? 'orange_potion' : 'red_potion', m.x, by);
-    if (Math.random() < 0.03) dropItem(Math.random() < 0.5 ? 'blue_potion' : 'red_potion', m.x, by);
-    if (Math.random() < 0.012) dropItem('scroll_steady', m.x, by);
-    if (Math.random() < 0.002) dropItem('scroll_bold', m.x, by);
-    if (Math.random() < 0.03) dropRandomEquip(m);
+  // a material a quest is asking for drops at its full rate, so collection quests stay quick
+  for (const [it, ch] of d.drops) if (Math.random() < ch * (special || questWants(it) ? 1 : dm)) dropItem(it, m.x, by);
+  if (!special) {
+    if (Math.random() < 0.06 * dm) dropItem(m.lvl >= 15 ? 'orange_potion' : 'red_potion', m.x, by);
+    if (Math.random() < 0.03 * dm) dropItem(Math.random() < 0.5 ? 'blue_potion' : 'red_potion', m.x, by);
+    if (Math.random() < 0.012 * dm) dropItem('scroll_steady', m.x, by);
+    if (Math.random() < 0.002 * dm) dropItem('scroll_bold', m.x, by);
+    if (Math.random() < EQUIP_DROP) dropRandomEquip(m);
+    if (EQUIP['relic_' + m.type] && Math.random() < RELIC_DROP * (window.RELIC_TEST || 1)) relicDrop(m, by);
   }
   if (d.boss) {
     if (m.boss === 'mossback') { S.flags.mossback = true; if (questActive('m8') && !countItem('q_mossback_shard')) addItem('q_mossback_shard', 1); M.segs = M.segs.filter(s => !s.temp); for (const a of mobs) if (a.add) a.dead = 0.3; }
@@ -427,6 +442,12 @@ function killMob(m) {
   }
   if (d.rare) log(d.name + ' bursts into a shower of glim!', '#ff77a8');
   save();
+}
+function relicDrop(m, by) {
+  dropItem('relic_' + m.type, m.x, by, 0, 'relic');
+  toast('ULTRA RARE!', '#ff77a8', 'LITTLE ' + m.d.name.toUpperCase() + ' DROPPED');
+  sfx.lantern(); shake = 4;
+  for (let i = 0; i < 70; i++) parts.push({ x: m.x + rnd(-4, 4), y: by, vx: rnd(-30, 30), vy: rnd(-260, -80), t: 0, life: rnd(0.8, 1.6), col: i % 3 ? '#ff77a8' : '#fff6c9', g: 60 });
 }
 function dropRandomEquip(m) {
   const tier = clamp(Math.floor(m.lvl / 5), 0, 4);
@@ -584,7 +605,10 @@ function updateProjs(dt) {
         if (m.dead || m.appear > 0 || b.hits.has(m)) continue;
         const top = m.d.ai === 'float' ? m.y - m.h / 2 : m.y - m.h, bot = m.d.ai === 'float' ? m.y + m.h / 2 : m.y;
         if (Math.abs(b.x - m.x) < m.w / 2 + 3 && b.y > top - 3 && b.y < bot + 3) {
-          b.hits.add(m); hitMob(m, b.mult);
+          b.hits.add(m);
+          if (b.explode) { fxArea(b.x, b.y, b.explode.r, b.explode.mult, b.explode.max, null, b.explode.col); sfx.stomp(); b.life = 0; break; }
+          if (hitMob(m, b.mult) && b.knock && !m.boss) { m.kb = 0.25; m.kbv = Math.sign(b.vx) * b.knock; }
+          if (b.pierce) continue;
           if (b.chain > 0) { const n = nearestMob(m.x, m.y - m.h / 2, 110, b.hits); if (n) { b.chain--; const ty = n.d.ai === 'float' ? n.y : n.y - n.h / 2; const a = Math.atan2(ty - b.y, n.x - b.x); b.vx = Math.cos(a) * 260; b.vy = Math.sin(a) * 260; b.life = 0.8; break; } }
           b.life = 0; break;
         }
@@ -635,7 +659,7 @@ function updateFx(dt) {
 let saveT = 0;
 function update(dt) {
   T += dt; S.playTime += dt;
-  updatePlayer(dt); updateMobs(dt); updateProjs(dt); updateItems(dt); updateFx(dt);
+  updatePlayer(dt); updateMobs(dt); updateProjs(dt); updateItems(dt); updateFx(dt); f2Update(dt);
   const vw = Math.min(VW, M.w), vh = Math.min(VH, M.h);
   const tx = clamp(P.x - VW / 2 + P.face * 24, 0, Math.max(0, M.w - VW)) - (VW > M.w ? (VW - M.w) / 2 : 0);
   const ty = clamp(P.y - VH * 0.62, 0, Math.max(0, M.h - VH)) - (VH > M.h ? (VH - M.h) / 2 : 0);

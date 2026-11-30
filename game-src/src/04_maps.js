@@ -127,12 +127,15 @@ function layoutMap(id) {
   const segs = [{ x1: 0, x2: M.w, y: floorY, floor: true }];
   const ropes = [];
   if (M.fixed === 'bluff') return layoutBluff(M);
+  if (M.fixed === 'trial') return layoutTrial(M);
   if (M.fixed === 'arena') {
     const y1 = floorY - 96;
     segs.push({ x1: 120, x2: 300, y: y1 }, { x1: M.w - 300, x2: M.w - 120, y: y1 });
     ropes.push({ x: 210, top: y1, bottom: floorY }, { x: M.w - 210, top: y1, bottom: floorY });
   } else if (M.bridge) {
     segs[0].bridge = true;
+  } else if (M.kind !== 'town' && (M.style = M.style || pickStyle(M)) !== 'tiers') {
+    genStyled(M, segs, floorY);
   } else {
     const tiers = M.tiers || 0;
     for (let t = 1; t <= tiers; t++) {
@@ -148,6 +151,8 @@ function layoutMap(id) {
         x = x2 + (narrow ? 60 + srand() * 110 : 90 + srand() * 200);
       }
     }
+  }
+  if (!M.fixed && !M.bridge) {
     // ropes: every raised platform gets one or two ropes down to whatever is beneath it
     for (const s of segs) {
       if (s.floor) continue;
@@ -168,6 +173,43 @@ function layoutMap(id) {
   placeExtras(M);
   M.built = true;
   return M;
+}
+// layout styles, so neighbouring fields don't all look alike
+function pickStyle(M) {
+  if (M.style) return M.style;
+  const r = srand(), tall = M.h >= 900;
+  if (!M.tiers) return 'tiers';
+  if (tall) return r < 0.4 ? 'stack' : r < 0.7 ? 'islands' : 'tiers';
+  return r < 0.3 ? 'tiers' : r < 0.55 ? 'islands' : r < 0.8 ? 'terrace' : 'stack';
+}
+function genStyled(M, segs, floorY) {
+  const top = Math.max(70, floorY - (M.tiers || 2) * TIER);
+  if (M.style === 'islands') {
+    // many short floating platforms at uneven heights
+    const rows = Math.max(2, Math.round((floorY - top) / 64));
+    for (let r = 1; r <= rows; r++) {
+      const y = Math.round(floorY - r * (floorY - top) / rows + (srand() - 0.5) * 16);
+      let x = 30 + srand() * 140;
+      while (x < M.w - 80) { const len = 70 + srand() * 110, x2 = Math.min(x + len, M.w - 20); if (x2 - x > 60) segs.push({ x1: Math.round(x), x2: Math.round(x2), y, wood: !!M.wood && srand() < 0.5 }); x = x2 + 70 + srand() * 150; }
+    }
+  } else if (M.style === 'stack') {
+    // columns of stacked ledges with bridges between some of them
+    const cols = []; for (let x = 120 + srand() * 80; x < M.w - 120; x += 240 + srand() * 140) cols.push(Math.round(x));
+    for (const cx of cols) {
+      const w = 110 + srand() * 70;
+      for (let y = floorY - 80 - Math.round(srand() * 10); y >= top; y -= 78 + Math.round(srand() * 16)) segs.push({ x1: Math.round(cx - w / 2), x2: Math.round(cx + w / 2), y: Math.round(y) });
+    }
+    for (let i = 0; i + 1 < cols.length; i++) if (srand() < 0.6) { const y = Math.round(floorY - (1 + Math.floor(srand() * 3)) * 82); if (y > top) segs.push({ x1: cols[i] + 40, x2: cols[i + 1] - 40, y, wood: true }); }
+  } else if (M.style === 'terrace') {
+    // rising and falling terraces you can walk and jump up, with a ledge or two above
+    let x = 80 + srand() * 100, h = 1;
+    while (x < M.w - 140) {
+      const len = 120 + srand() * 140, y = floorY - h * 42;
+      segs.push({ x1: Math.round(x), x2: Math.round(Math.min(x + len, M.w - 40)), y });
+      x += len - 10; h += srand() < 0.6 ? 1 : -1; h = clamp(h, 1, Math.max(1, Math.floor((floorY - top) / 42)));
+    }
+    for (let i = 0; i < 2; i++) { const x0 = 100 + srand() * (M.w - 400); segs.push({ x1: Math.round(x0), x2: Math.round(x0 + 160 + srand() * 120), y: Math.round(top + srand() * 30) }); }
+  }
 }
 // the look-test map, kept as the island's set piece
 function layoutBluff(M) {
@@ -215,8 +257,8 @@ function placeExtras(M) {
 function portalPos(M, side) {
   layoutMap(M.id);
   const F = M.segs[0];
-  if (side === 'l') return { x: 16, y: F.y };
-  if (side === 'r') return { x: M.w - 16, y: F.y };
+  if (side === 'l') return { x: 64, y: F.y };
+  if (side === 'r') return { x: M.w - 64, y: F.y };
   if (side === 'tl' || side === 'tr') { const t = topSeg(M); return side === 'tl' ? { x: t.x1 + 20, y: t.y } : { x: t.x2 - 20, y: t.y }; }
   if (side.startsWith('d@')) return { x: +side.slice(2), y: F.y, door: true };
   return { x: M.w / 2, y: F.y };

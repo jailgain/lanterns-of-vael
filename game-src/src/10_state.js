@@ -16,17 +16,20 @@ function newGame() {
     worn: { weapon: mkEquip('driftwood_stick') },
     slotsSkill: [null, null, null], slotsItem: ['red_potion', 'blue_potion', null],
     quests: {}, flags: {}, kills: {}, travel: {},
-    map: 'd1', town: 'd3', playTime: 0, bazaar: null, deaths: 0
+    map: 'd1', town: 'd3', playTime: 0, bazaar: null, deaths: 0, oil: 0, companions: [], spec: null
   };
 }
 function mkEquip(id, grade) {
   const d = EQUIP[id];
-  const it = { uid: Date.now().toString(36) + (uidN++), id, att: d.att || 0, def: d.def || 0, slots: d.slots, used: 0, extra: 0, grade: grade || (d.rare ? 'rare' : 'plain') };
+  const it = { uid: Date.now().toString(36) + (uidN++), id, att: d.att || 0, def: d.def || 0, slots: d.slots, used: 0, extra: d.mainStat || 0, grade: d.relic ? 'relic' : grade || (d.rare ? 'rare' : 'plain') };
   if (grade === 'fine') { it.att = d.att ? Math.max(1, d.att + irnd(-2, 3)) : 0; it.def = d.def ? Math.max(0, d.def + irnd(-1, 2)) : 0; }
   if (grade === 'rare' && !d.rare) { it.att += d.att ? 3 : 0; it.def += d.def ? 2 : 0; it.bonus = pick([{ crit: 3 }, { hp: 40 }, { mp: 30 }, { speed: 4 }, { att: 3 }]); }
   return it;
 }
 const cls = () => CLASSES[S.cls];
+const basicKind = () => (S.spec && SPECS[S.spec].basic) || cls().basic;
+const basicReach = () => (S.spec && SPECS[S.spec].reach) || cls().reach;
+const className = () => S.spec ? SPECS[S.spec].name : cls().name;
 const mainStat = () => S.ap[cls().main], secStat = () => S.ap[cls().sec];
 const skLv = id => S.sp[id] || 0;
 function autoStats(c, L) { const C = CLASSES[c]; const a = { str: 4, dex: 4, int: 4, luk: 4 }; a[C.main] = 12 + 4 * (L - 1); a[C.sec] = 5 + (L - 1); return a; }
@@ -51,13 +54,19 @@ function stats() {
     if (P.buffs.steady_aim) st.crit += 10 + 2 * P.buffs.steady_aim.lv;
     if (P.buffs.smoke_step) st.dodge += 10 + 2 * P.buffs.smoke_step.lv;
     if (P.buffs.mana_ward) st.ward = 0.3 + 0.03 * P.buffs.mana_ward.lv;
+    for (const k in P.buffs) if (SKILLS[k] && SKILLS[k].buff) addMods(st, SKILLS[k].buff(P.buffs[k].lv));
   }
+  for (const k in S.sp) if (SKILLS[k] && SKILLS[k].passive && S.sp[k]) addMods(st, SKILLS[k].passive(S.sp[k]));
+  if (S.flags && S.flags.hallJoined && !(S.companions || []).length) st.dmgPct += 15;
+  st.def = Math.round(st.def * (1 + (st.defPct || 0) / 100));
+  st.hp += 5 * Object.keys(S.kills || {}).filter(k => S.kills[k] >= 100 && MON[k] && !MON[k].boss && !MON[k].rare).length;
   st.mhp = Math.round((baseHP(S.lvl, S.cls) + st.hp) * (1 + st.hpPct / 100));
   st.mmp = Math.round((baseMP(S.lvl, S.cls) + st.mp) * (1 + st.mpPct / 100));
   st.main = mainStat() + st.mainBonus; st.sec = secStat();
   st.maxHit = Math.max(1, st.att * (4 * st.main + st.sec) / 100 * 1.2 * (1 + st.dmgPct / 100));
   return st;
 }
+function addMods(st, m) { for (const k in m) st[k] = (st[k] || 0) + m[k]; }
 let ST = null;           // cached stats; call recalc() after any change
 function recalc() { ST = stats(); if (S.hp > ST.mhp) S.hp = ST.mhp; if (S.mp > ST.mmp) S.mp = ST.mmp; }
 
@@ -89,6 +98,7 @@ function useItem(id) {
   if (d.scroll || d.slate) { openPanel('inventory', { scroll: id }); return false; }
   if (P.potCd > 0) return false;
   if (d.recall) { removeItem(id); loadMap(S.town, 'town'); return true; }
+  if (d.oil) { if (!S.worn.lantern) { toast('NO LANTERN EQUIPPED', '#ff77a8'); return false; } if (S.oil >= oilMax() - 1) return false; S.oil = oilMax(); removeItem(id); sfx.pot(); num(P.x, P.y - 30, 'OIL FULL', 'heal'); return true; }
   const st = ST; let used = false;
   if (d.heal && S.hp < st.mhp) { S.hp = Math.min(st.mhp, S.hp + d.heal); num(P.x, P.y - 30, '+' + d.heal, 'heal'); used = true; }
   if (d.mp && S.mp < st.mmp) { S.mp = Math.min(st.mmp, S.mp + d.mp); num(P.x + 8, P.y - 22, '+' + d.mp, 'mana'); used = true; }
@@ -161,6 +171,7 @@ function turnIn(id) {
   if (r.glim) { S.glim += r.glim; log('+' + r.glim + ' glim', '#ffcd75'); }
   if (r.items) for (const [it, n] of r.items) addItem(it, n);
   if (r.classWeapon !== undefined && S.cls !== 'castaway') addItem(S.cls + '_w' + r.classWeapon, 1);
+  if (q.spec) setTimeout(() => openPanel('spec'), 600);
   toast('QUEST COMPLETE', '#a7f070', q.name + (xp ? '  +' + fmt(xp) + ' EXP' : ''));
   sfx.questDone();
   if (S.track === id) S.track = null;
@@ -185,6 +196,10 @@ function questTalk(npcId) {
     QUESTS[id].goal.forEach((g, i) => { if (g.talk === npcId && !st.prog[i]) { st.prog[i] = 1; hit = true; } });
   }
   return hit;
+}
+function questWants(itemId) {
+  for (const id in S.quests) { if (S.quests[id].state !== 'active') continue; for (const g of QUESTS[id].goal) if (g.item === itemId && countItem(itemId) < g.n) return true; }
+  return false;
 }
 let questDirty = true;
 function questItemsChanged() { questDirty = true; }
@@ -220,6 +235,7 @@ function gainXP(n) {
   save();
 }
 function advanceClass(c) {
+  P.buffs = {};
   S.cls = c; S.ap = autoStats(c, S.lvl); S.autoAP = true; S.apFree = 0;
   S.sp = { power_swing: S.sp.power_swing || 0 }; S.spFree = 3 + 3 * (S.lvl - 10);
   S.slotsSkill = [null, null, S.sp.power_swing ? 'power_swing' : null];
@@ -232,7 +248,7 @@ function advanceClass(c) {
 function resetBuild() {
   S.ap = autoStats(S.cls, S.lvl); S.autoAP = true; S.apFree = 0;
   const ps = S.sp.power_swing; S.sp = ps ? { power_swing: ps } : {};
-  S.spFree = S.cls === 'castaway' ? 0 : 3 + 3 * (S.lvl - 10);
+  S.spFree = S.cls === 'castaway' ? 0 : 3 + 3 * (S.lvl - 10) + (S.spec ? 3 : 0);
   S.slotsSkill = S.slotsSkill.map(k => k === 'power_swing' ? k : null);
   recalc(); save(); toast('STATS AND SKILLS RESET', '#a7f070');
 }

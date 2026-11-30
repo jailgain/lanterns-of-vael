@@ -51,7 +51,7 @@ body.touch #touch{display:block}
 .tab.on{color:#ffcd75;border-color:#ffcd75}
 .list{display:grid;gap:5px}
 .it{display:flex;align-items:center;gap:8px;background:#1d1834;border:1px solid #2b2549;border-radius:4px;padding:6px}
-.it.fine{border-color:#41a6f6}.it.rare{border-color:#ff77a8}
+.it.fine{border-color:#41a6f6}.it.rare{border-color:#ff77a8}.it.relic{border-color:#ffcd75;box-shadow:0 0 0 1px #ff77a8 inset}
 .it .nm{flex:1;min-width:0}
 .it .nm b{display:block}.it .nm small{color:#94b0c2;display:block}
 .it em{color:#ffcd75;font-style:normal;font-size:11px}.it em.tag{color:#94b0c2;text-transform:uppercase}
@@ -62,8 +62,9 @@ body.touch #touch{display:block}
 .worn,.slots{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin-bottom:6px}
 .worn .slot,.slots .slot{background:#1d1834;border:1px solid #2b2549;border-radius:4px;padding:5px;display:flex;flex-direction:column;gap:3px;align-items:flex-start;min-height:44px}
 .slot small{color:#94b0c2;font-size:10px}.slot span{font-size:12px}.slot .b{min-height:28px;padding:2px 8px;font-size:11px}
-.worn .slot.rare{border-color:#ff77a8}.worn .slot.fine{border-color:#41a6f6}
+.worn .slot.rare{border-color:#ff77a8}.worn .slot.relic{border-color:#ffcd75}.worn .slot.fine{border-color:#41a6f6}
 .money{color:#ffcd75;margin:4px 0 8px}
+.needs .ok{color:#a7f070}.needs .lack{color:#ef7d57}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px}.grid div{background:#1d1834;padding:6px;border-radius:4px}.grid small{display:block;color:#94b0c2}
 textarea{width:100%;box-sizing:border-box;min-height:70px;background:#0f0c1e;color:#f4f4f4;border:1px solid #566c86;border-radius:4px;font:12px monospace;margin-top:6px}
 @media (max-height:420px){.panel{max-height:96vh}#ui-body{padding:8px}}

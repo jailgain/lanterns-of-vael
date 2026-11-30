@@ -227,7 +227,7 @@ function texturesInit() {
   for (const c in LOOKS) { const s = SPR['pc_' + c]; TX['pc_' + c] = { idle: s.idle.map(x => TEX(x)), walk: s.walk.map(x => TEX(x)), jump: s.jump.map(x => TEX(x)) }; }
   for (const k in NPC_LOOKS) TX['npc_' + k] = SPR['npc_' + k].map(x => TEX(x));
   for (const k in monTex) TX['m_' + k] = { frames: monTex[k].frames.map(x => TEX(x)), white: TEX(monTex[k].white) };
-  for (const k of ['lanternOff', 'lanternOn', 'chest', 'coin', 'lamp', 'shroom', 'shroomPink', 'sign', 'crystal']) TX[k] = TEX(SPR[k]);
+  for (const k of ['lanternOff', 'lanternOn', 'chest', 'coin', 'lamp', 'shroom', 'shroomPink', 'sign', 'crystal', 'arch']) TX[k] = TEX(SPR[k]);
   TX.moss = TEX(drawMossback(false, false)); TX.mossMouth = TEX(drawMossback(false, true)); TX.mossShell = TEX(drawMossback(true));
   TX.mossW = TEX(silhouette(drawMossback(false, false))); TX.mossShellW = TEX(silhouette(drawMossback(true)));
   TX.warden = [0, 1, 2, 3].map(p => TEX(drawGatewarden(p))); TX.wardenW = TEX(silhouette(drawGatewarden(0)));
@@ -314,7 +314,9 @@ function sceneSetMap() {
   L.items = new PIXI.Container(); L.world.addChild(L.items);
   L.mobs = new PIXI.Container(); L.world.addChild(L.mobs);
   L.fxBack = new PIXI.Graphics(); L.world.addChild(L.fxBack);
+  L.comps = new PIXI.Container(); L.world.addChild(L.comps); pools.comp = [];
   L.player = new PIXI.Sprite(TX.pc_castaway.idle[0]); L.player.anchor.set(0.5, 1); L.world.addChild(L.player);
+  L.relic = new PIXI.Sprite(TX.coin); L.relic.anchor.set(0.5, 1); L.relic.visible = false; L.world.addChild(L.relic);
   L.fx = new PIXI.Graphics(); L.world.addChild(L.fx);
   L.boss = new PIXI.Sprite(TX.moss); L.boss.anchor.set(0.5, 1); L.boss.visible = false; L.mobs.addChild(L.boss);
   L.bossSword = new PIXI.Graphics(); L.mobs.addChild(L.bossSword);
@@ -388,18 +390,25 @@ function renderScene() {
   if (M.travel) lantern(M.travel, M.segs[0].y, true, 1.5);
   if (M.dyn.snuff) lantern(M.dyn.snuff.x, M.dyn.snuff.y, !!S.flags[M.dyn.snuff.flag]);
   if (M.dyn.puzzle) for (const l of M.dyn.puzzle) lantern(l.x, l.y, l.lit || S.flags.lampHeart);
+  if (M.dyn.post) lantern(M.dyn.post.x, M.dyn.post.y, !!S.flags[F2_POSTS[M.id]]);
+  if (trial) {
+    for (const l of trial.lanterns) lantern(l.x, l.y, l.lit || trial.stage > 2, 1.5);
+    if (trial.stage <= 3) { lantern(M.w / 2, M.segs[0].y, true, 3); light(M.w / 2, M.segs[0].y - 45, 160 * Math.max(0.3, trial.flameHP / 100), 0xffc070, 1); }
+    if (trial.warden && !trial.warden.dead) { const w = trial.warden; glow(w.x, w.y - w.h + 4, trial.headLit ? 18 : 6, trial.headLit ? 0xfff6c9 : 0x566c86, trial.headLit ? 0.9 : 0.4); }
+  }
   const boss = mobs.find(m => m.boss && !m.remove);
   if (boss && boss.pillars) for (const p of boss.pillars) lantern(p.x, p.y, p.lit);
   // portals: a column of soft light, or a signposted door
   for (const p of portals) {
     const gate = GATES[p.key] && GATES[p.key]();
     const col = gate ? 0x94b0c2 : p.door ? 0xffd27a : 0x9fe8ff;
-    if (p.door) { prop(TX.sign, p.x, p.y, 1); glow(p.x, p.y - 12, 16, col, 0.5); }
-    else {
-      const pulse = 0.75 + 0.25 * Math.sin(T * 3 + p.x);
-      glow(p.x, p.y - 14, 22, col, 0.55 * pulse); light(p.x, p.y - 14, 50, col, 0.7);
-      for (let k = 0; k < 3; k++) { const a = T * 2 + k * 2.1; L.glowFx.rect(Math.round(p.x + Math.cos(a) * 6), Math.round(p.y - 14 + Math.sin(a) * 12), 2, 2).fill({ color: col, alpha: 0.8 }); }
-    }
+    // a stone arch with a swirl of light inside, a beam above it and a pool of light below
+    const pulse = 0.75 + 0.25 * Math.sin(T * 3 + p.x);
+    prop(TX.arch, p.x, p.y, 1);
+    glow(p.x, p.y - 16, 14, col, 0.7 * pulse); glow(p.x, p.y - 16, 30, col, 0.35 * pulse); light(p.x, p.y - 16, 70, col, 0.9);
+    glow(p.x, p.y - 1, 18, col, 0.35);
+    for (let k = 0; k < 6; k++) { const a = T * 2.4 + k * 1.05; L.glowFx.rect(Math.round(p.x + Math.cos(a) * 6), Math.round(p.y - 16 + Math.sin(a) * 10), 2, 2).fill({ color: col, alpha: 0.9 }); }
+    if (!gate) for (let k = 0; k < 4; k++) { const ph = (T * 0.6 + k / 4) % 1; L.glowFx.rect(Math.round(p.x - 6 + k * 4), Math.round(p.y - 8 - ph * 60), 1, 3).fill({ color: col, alpha: (1 - ph) * 0.7 }); }
   }
   hidePool(pools.prop, n);
   // NPCs
@@ -446,7 +455,10 @@ function renderScene() {
     const lift = m.hop > 0 ? Math.sin((0.5 - m.hop) / 0.5 * Math.PI) * 14 : 0;
     if (d.ai === 'float') { s.anchor.set(0.5, 0.5); s.position.set(Math.round(m.x), Math.round(m.y + Math.sin(T * 4 + m.anim) * 2)); }
     else { s.anchor.set(0.5, 1); s.position.set(Math.round(m.x + (m.state === 'tell' ? Math.sin(T * 60) * 1.2 : 0)), Math.round(m.y - lift)); }
-    s.alpha = m.dead > 0 ? m.dead / 0.5 : m.appear > 0 ? 1 - m.appear / 0.4 : 1;
+    const vis = mobVisibility(m);
+    s.alpha = (m.dead > 0 ? m.dead / 0.5 : m.appear > 0 ? 1 - m.appear / 0.4 : 1) * Math.max(0.04, vis);
+    s.tint = m.stun > 0 ? 0xb8c0ff : 0xffffff;
+    if (vis < 0.5 && !m.dead) { const ey = (d.ai === 'float' ? m.y : m.y - m.h * 0.65); glow(m.x - 2, ey, 3, d.ai === 'lurk' ? 0xe43b44 : 0xfff2a0, 0.9); glow(m.x + 2, ey, 3, d.ai === 'lurk' ? 0xe43b44 : 0xfff2a0, 0.9); }
     if (!m.dead && d.glow) { const gy = d.ai === 'float' ? m.y : m.y - m.h / 2; light(m.x, gy, 30 * sc, d.glow, 0.5); glow(m.x, gy, 10 * sc, d.glow, 0.25); }
     if (m.mark && !m.dead) glow(m.x, (d.ai === 'float' ? m.y : m.y - m.h / 2), 16, 0xe43b44, 0.4);
   }
@@ -455,7 +467,8 @@ function renderScene() {
   // projectiles
   for (const b of projs) {
     if (b.owner === 'p') {
-      const col = { arrow: 0xc28569, knife: 0xc9ccd6, bolt: 0x73eff7, ember: 0xffa040, chain: 0x9fd8ff }[b.kind];
+      const col = { arrow: 0xc28569, knife: 0xc9ccd6, bolt: 0x73eff7, ember: 0xffa040, chain: 0x9fd8ff, star: 0xe8ecf8 }[b.kind];
+      if (b.kind === 'star') { const sp = T * 20; for (let i = 0; i < 4; i++) L.fx.rect(Math.round(b.x + Math.cos(sp + i * 1.57) * 2), Math.round(b.y + Math.sin(sp + i * 1.57) * 2), 1, 1).fill(col); L.fx.rect(Math.round(b.x), Math.round(b.y), 1, 1).fill(0xffffff); if (b.ghost) glow(b.x, b.y, 6, 0x566c86, 0.6); continue; }
       const a = Math.atan2(b.vy, b.vx), len = b.kind === 'arrow' ? 8 : b.kind === 'knife' ? 5 : 3;
       for (let i = 0; i < len; i++) L.fx.rect(Math.round(b.x - Math.cos(a) * i), Math.round(b.y - Math.sin(a) * i), b.kind === 'arrow' || b.kind === 'knife' ? 1 : 2, b.kind === 'arrow' || b.kind === 'knife' ? 1 : 2).fill(col);
       if (b.kind === 'bolt' || b.kind === 'ember' || b.kind === 'chain') { glow(b.x, b.y, 10, col, 0.8); light(b.x, b.y, 30, col, 0.7); }
@@ -473,7 +486,21 @@ function renderScene() {
     L.glowFx.rect(Math.round(fx), Math.round(fy), 1, 1).fill({ color: 0xf2ffb0, alpha: 0.5 + pulse * 0.5 });
     glow(fx, fy, 6, 0xd8ff7a, 0.55 * pulse); light(fx, fy, 18, 0xc8ff6a, 0.45 * pulse);
   }
-  light(P.x, P.y - 12, 75, 0xffe0b0, 0.5);
+  if (isDark()) { const r = lightRadius(); light(P.x, P.y - 14, r * 1.25, 0xffd8a0, 1); light(P.x, P.y - 14, r * 0.6, 0xfff0d0, 0.7); if (S.worn.lantern) { glow(P.x + P.face * 7, P.y - 10, S.oil > 0 ? 10 : 4, 0xffc060, S.oil > 0 ? 0.9 : 0.4); } }
+  else light(P.x, P.y - 12, 75, 0xffe0b0, 0.5);
+  // traps and burning ground
+  for (const tp of traps) { L.fx.rect(Math.round(tp.x - 5), Math.round(tp.y - 2), 10, 2).fill(tp.kind === 'blast' ? 0xef7d57 : 0xa0a7b8); glow(tp.x, tp.y - 2, 6, tp.kind === 'blast' ? 0xef7d57 : 0xc9ccd6, 0.5); }
+  for (const z of zones) { glow((z.x1 + z.x2) / 2, z.y - 6, (z.x2 - z.x1) / 2, 0xef7d57, 0.35 * Math.min(1, z.t)); light((z.x1 + z.x2) / 2, z.y - 10, (z.x2 - z.x1) * 0.7, 0xff9040, 0.8 * Math.min(1, z.t)); }
+  // companions
+  let cn = 0;
+  for (const c of comps) {
+    if (M.kind === 'town' || M.kind === 'jobtrial') break;
+    const look = TX['pc_' + c.cls], s = poolSprite(pools.comp, L.comps, cn++, look.idle[0]);
+    const fr = c.moving ? (Math.floor(c.anim * 9) % 2 ? 'walk' : 'idle') : 'idle';
+    s.texture = look[fr][c.face > 0 ? 0 : 1]; s.anchor.set(0.5, 1); s.position.set(Math.round(c.x), Math.round(c.y)); s.alpha = 0.92;
+    light(c.x, c.y - 12, isDark() ? 50 : 30, 0xffe0b0, 0.5);
+  }
+  hidePool(pools.comp, cn);
   for (const lp of M.lamps) { const fl = 0.93 + 0.07 * Math.sin(T * 9 + lp.ph) * Math.sin(T * 3.3 + lp.ph); light(lp.x, lp.y - 18, 100, 0xffb35c, 0.95 * fl); glow(lp.x, lp.y - 18, 32, 0xffa040, 0.8 * fl); glow(lp.x, lp.y - 18, 7, 0xfff2c8, 0.9); }
   for (const m of M.shrooms) { const pl = 0.8 + 0.2 * Math.sin(T * 1.5 + m.ph); const c = m.pink ? 0xff77a8 : 0x55e6ff; light(m.x, m.y - 3, 30, c, 0.7 * pl); glow(m.x, m.y - 3, 9, c, 0.5 * pl); }
   if (P.atkT > 0 && SKILLS[P.atkKind] && (P.atkKind === 'power_swing' || P.atkKind === 'chain_spark')) { light(P.x + P.face * 20, P.y - 12, 70, 0x73eff7, 0.8); glow(P.x + P.face * 20, P.y - 12, 26, 0x73eff7, 0.35); }
@@ -553,6 +580,17 @@ function drawPlayerPixi() {
   else if (Math.abs(p.vx) > 5) { const fr = Math.floor(p.anim * 9) % 4; key = fr % 2 === 0 ? 'walk' : 'idle'; bob = fr % 2 === 0 ? 0 : -1; }
   s.texture = look[key][f];
   s.position.set(Math.round(p.x), Math.round(p.y + bob));
+  // a relic rides on the character's head
+  const rel = S.worn.relic, rs = L.relic;
+  rs.visible = !!rel && s.visible;
+  if (rel) {
+    const mid = rel.id.slice(6), tx = TX['m_' + mid], f0 = monTex[mid].frames[0];
+    const k = Math.min(0.6, 12 / f0.width, 11 / f0.height), hop = Math.abs(Math.sin(T * 3)) * 1.5;
+    rs.texture = tx.frames[Math.floor(T * 3) % tx.frames.length];
+    rs.scale.set(k * (p.face > 0 ? -1 : 1) * (['boar', 'rat', 'beetle'].includes(MON[mid].base) ? -1 : 1), k);
+    rs.position.set(Math.round(p.x - p.face * 1), Math.round(p.y + bob - 23 - hop));
+    glow(p.x, p.y - 28, 10, 0xff77a8, 0.25 + 0.1 * Math.sin(T * 4));
+  }
   if (!s.visible || p.state === 'climb') return;
   const hx = p.x + 3 * p.face, hy = p.y - 11 + bob, [cA, cB] = WEAPON_COL[S.cls], basic = cls().basic;
   const line = (ang, len, colA, colB, target, w = 2) => { for (let i = 0; i <= len; i++) target.rect(Math.round(hx + Math.cos(ang) * i * p.face), Math.round(hy + Math.sin(ang) * i), w, w).fill(i > len - 3 ? colB : colA); };
