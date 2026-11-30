@@ -1,0 +1,166 @@
+// =====================================================================
+//  HUD: crisp pixel overlay drawn on the 2D canvas above the scene
+// =====================================================================
+const SKILL_COL = { attack: '#b13e53', move: '#3b5dc9', buff: '#38b764', passive: '#566c86' };
+function skillAbbr(id) { const w = SKILLS[id].name.split(' '); return (w.length > 1 ? w[0][0] + w[1][0] : w[0].slice(0, 2)).toUpperCase(); }
+function bar(x, y, w, h, fr, col, label) {
+  ctx.fillStyle = '#1a1c2c'; ctx.fillRect(x - 1, y - 1, w + 2, h + 2);
+  ctx.fillStyle = '#333c57'; ctx.fillRect(x, y, w, h);
+  ctx.fillStyle = col; ctx.fillRect(x, y, Math.round(w * clamp(fr, 0, 1)), h);
+  ctx.fillStyle = 'rgba(255,255,255,0.25)'; ctx.fillRect(x, y, Math.round(w * clamp(fr, 0, 1)), 1);
+  if (label) text(ctx, label, x + w + 4, y + Math.round((h - 5) / 2), '#f4f4f4');
+}
+function box(x, y, w, h, fill = 'rgba(26,28,44,0.72)', edge = '#566c86') { ctx.fillStyle = fill; ctx.fillRect(x, y, w, h); ctx.fillStyle = edge; ctx.fillRect(x, y, w, 1); ctx.fillRect(x, y + h - 1, w, 1); ctx.fillRect(x, y, 1, h); ctx.fillRect(x + w - 1, y, 1, h); }
+let miniFor = null, miniC = null;
+function minimap() {
+  if (miniFor === M.id && miniC) return miniC;
+  const w = 96, h = Math.max(30, Math.min(56, Math.round(96 * M.h / M.w))), sx = w / M.w, sy = h / M.h;
+  miniC = mkCanvas(w, h); const x = miniC.getContext('2d');
+  x.fillStyle = 'rgba(26,28,44,0.72)'; x.fillRect(0, 0, w, h);
+  x.fillStyle = '#566c86'; x.fillRect(0, 0, w, 1); x.fillRect(0, h - 1, w, 1); x.fillRect(0, 0, 1, h); x.fillRect(w - 1, 0, 1, h);
+  for (const s of M.segs) { if (s.temp) continue; x.fillStyle = s.wood ? '#c28569' : '#38b764'; x.fillRect(Math.round(s.x1 * sx), Math.round(s.y * sy), Math.max(2, Math.round((s.x2 - s.x1) * sx)), 1); }
+  for (const r of M.ropes) { x.fillStyle = '#8f563b'; x.fillRect(Math.round(r.x * sx), Math.round(r.top * sy), 1, Math.max(1, Math.round((r.bottom - r.top) * sy))); }
+  miniC.sx = sx; miniC.sy = sy; miniFor = M.id;
+  return miniC;
+}
+function trackedQuest() {
+  if (S.track && questActive(S.track)) return QUESTS[S.track];
+  const act = Object.keys(S.quests).filter(id => questActive(id)).map(id => QUESTS[id]);
+  return act.find(q => q.main) || act[0] || null;
+}
+function drawHUD() {
+  HUD_HITS.length = 0;
+  const st = ST;
+  // exp strip
+  const fr = S.xp / need(S.lvl);
+  ctx.fillStyle = '#1a1c2c'; ctx.fillRect(0, 0, VW, 3);
+  ctx.fillStyle = '#ffcd75'; ctx.fillRect(0, 0, Math.round(VW * fr), 2);
+  // character
+  text(ctx, 'LV ' + S.lvl, 6, 7, '#ffcd75', 2);
+  text(ctx, cls().name, 6 + textW('LV ' + S.lvl, 2) + 6, 12, '#f4f4f4');
+  bar(6, 21, 80, 5, S.hp / st.mhp, '#e43b44', 'HP ' + Math.ceil(S.hp) + '/' + st.mhp);
+  bar(6, 29, 80, 5, S.mp / st.mmp, '#41a6f6', 'MP ' + Math.floor(S.mp) + '/' + st.mmp);
+  text(ctx, 'EXP ' + (fr * 100).toFixed(1) + '%', 6, 38, '#ffcd75');
+  ctx.drawImage(SPR.coin, 6, 46); text(ctx, fmt(S.glim), 14, 46, '#ffcd75');
+  // menu button and alerts
+  const alerts = (S.spFree > 0 ? 1 : 0) + (S.apFree > 0 ? 1 : 0);
+  box(6, 56, 34, 12); text(ctx, 'MENU', 9, 60, '#f4f4f4', 1, 'left', null);
+  if (alerts) { ctx.fillStyle = '#e43b44'; ctx.fillRect(36, 54, 6, 6); }
+  HUD_HITS.push({ x: 4, y: 52, w: 40, h: 18, fn: () => openPanel('menu') });
+  // buffs
+  let bx = 46;
+  for (const k in P.buffs) { const b = P.buffs[k]; box(bx, 56, 12, 12, SKILL_COL.buff, '#a7f070'); text(ctx, skillAbbr(k), bx + 2, 59, '#f4f4f4', 1, 'left', null); text(ctx, Math.ceil(b.t), bx + 6, 70, '#a7f070', 1, 'center'); bx += 15; }
+  // minimap
+  const mm = minimap(), mx = VW - 100, my = 6;
+  ctx.drawImage(mm, mx, my);
+  for (const m of mobs) if (!m.dead) { ctx.fillStyle = m.boss || m.d.rare ? '#ff77a8' : '#e43b44'; ctx.fillRect(mx + Math.round(m.x * mm.sx), my + Math.round(m.y * mm.sy) - 2, 1, 1); }
+  for (const p of portals) { ctx.fillStyle = '#73eff7'; ctx.fillRect(mx + Math.round(p.x * mm.sx), my + Math.round(p.y * mm.sy) - 3, 1, 2); }
+  for (const n of npcsHere) { ctx.fillStyle = npcMarker(n.id) ? '#ffcd75' : '#a7f070'; ctx.fillRect(mx + Math.round(n.x * mm.sx), my + Math.round(n.y * mm.sy) - 3, 1, 2); }
+  ctx.fillStyle = '#fff6c9'; ctx.fillRect(mx + Math.round(P.x * mm.sx) - 1, my + Math.round(P.y * mm.sy) - 3, 2, 2);
+  text(ctx, M.name, mx + 48, my + mm.height + 3, '#f4f4f4', 1, 'center');
+  // quest tracker
+  const q = trackedQuest();
+  let qy = my + mm.height + 13;
+  if (q) {
+    text(ctx, (questComplete(q) ? 'DONE: ' : '') + q.name, mx, qy, questComplete(q) ? '#a7f070' : '#ffcd75'); qy += 8;
+    if (questComplete(q)) { text(ctx, 'RETURN TO ' + NPCS[q.to].name, mx, qy, '#f4f4f4'); }
+    else q.goal.forEach((g, i) => { if (qy < VH - 40) { const t = goalText(q, g, i); text(ctx, t.length > 25 ? t.slice(0, 24) + '.' : t, mx, qy, goalMet(q, g, i) ? '#a7f070' : '#f4f4f4'); qy += 7; } });
+    HUD_HITS.push({ x: mx, y: my + mm.height + 10, w: 100, h: 30, fn: () => openPanel('quests') });
+  }
+  // boss bar
+  const boss = mobs.find(m => m.boss && !m.dead);
+  if (boss) {
+    const bw = Math.min(200, VW - 230), bxx = Math.round(VW / 2 - bw / 2);
+    text(ctx, boss.d.name + (boss.immune ? '  -  IMMUNE' : ''), VW / 2, 7, boss.immune ? '#94b0c2' : '#ff77a8', 1, 'center');
+    bar(bxx, 15, bw, 4, boss.hp / boss.mhp, '#e43b44');
+  }
+  // hotbar: three skills, then three items
+  const sz = 18, gap = 3, hbw = 6 * sz + 5 * gap + 8, hx = Math.round(VW / 2 - hbw / 2), hy = VH - sz - 5;
+  for (let i = 0; i < 6; i++) {
+    const x = hx + i * (sz + gap) + (i >= 3 ? 8 : 0), y = hy;
+    box(x, y, sz, sz, 'rgba(26,28,44,0.78)', i < 3 ? '#41a6f6' : '#ffcd75');
+    if (i < 3) {
+      const id = S.slotsSkill[i];
+      if (id) {
+        const sk = SKILLS[id], lv = skLv(id);
+        ctx.fillStyle = lv ? SKILL_COL[sk.kind] : '#333c57'; ctx.fillRect(x + 2, y + 2, sz - 4, sz - 4);
+        text(ctx, skillAbbr(id), x + sz / 2, y + 5, '#f4f4f4', 1, 'center');
+        const cd = P.cd[id] || 0, full = typeof sk.cd === 'function' ? sk.cd(lv) : sk.cd || 0;
+        if (cd > 0 && full) { ctx.fillStyle = 'rgba(10,10,20,0.65)'; ctx.fillRect(x + 1, y + 1, sz - 2, Math.round((sz - 2) * cd / full)); }
+        if (sk.mp && S.mp < sk.mp(lv || 1)) { ctx.fillStyle = 'rgba(10,10,40,0.5)'; ctx.fillRect(x + 1, y + 1, sz - 2, sz - 2); }
+      }
+      if (!isTouch) text(ctx, 'ASD'[i], x + 2, y + sz - 6, '#94b0c2', 1, 'left', null);
+      HUD_HITS.push({ x, y, w: sz, h: sz, fn: () => { if (S.slotsSkill[i]) castSkill(S.slotsSkill[i]); else openPanel('skills'); } });
+    } else {
+      const id = S.slotsItem[i - 3];
+      if (id) { ctx.drawImage(itemIcon(idef(id)), x + 4, y + 3); const c = countItem(id); text(ctx, String(c), x + sz - 2, y + sz - 6, c ? '#f4f4f4' : '#e43b44', 1, 'right'); }
+      if (!isTouch) text(ctx, String(i - 2), x + 2, y + 2, '#94b0c2', 1, 'left', null);
+      HUD_HITS.push({ x, y, w: sz, h: sz, fn: () => { if (S.slotsItem[i - 3]) useItem(S.slotsItem[i - 3]); else openPanel('inventory'); } });
+    }
+  }
+  // log, above the hotbar
+  let ly = hy - 10;
+  for (let i = logs.length - 1; i >= 0; i--) { const l = logs[i]; ctx.globalAlpha = l.t > 5 ? 6 - l.t : 1; text(ctx, l.msg, VW / 2, ly, l.col, 1, 'center'); ly -= 8; }
+  ctx.globalAlpha = 1;
+  // area title
+  if (areaTitle) {
+    const a = areaTitle.t < 0.4 ? areaTitle.t / 0.4 : areaTitle.t > 2.8 ? (3.5 - areaTitle.t) / 0.7 : 1;
+    ctx.globalAlpha = clamp(a, 0, 1);
+    text(ctx, areaTitle.area, VW / 2, 34, '#94b0c2', 1, 'center');
+    text(ctx, areaTitle.name, VW / 2, 42, '#fff6c9', 2, 'center');
+    if (areaTitle.lvl) text(ctx, areaTitle.lvl, VW / 2, 56, '#ffcd75', 1, 'center');
+    ctx.globalAlpha = 1;
+  }
+  // toasts
+  if (toasts.length) {
+    const t = toasts[0], a = t.t < 0.2 ? t.t / 0.2 : t.t > 2.2 ? (2.6 - t.t) / 0.4 : 1;
+    ctx.globalAlpha = clamp(a, 0, 1);
+    const yy = 76 - (t.t < 0.2 ? (0.2 - t.t) * 40 : 0);
+    text(ctx, t.msg, VW / 2, yy, t.col, textW(t.msg, 3) > VW - 230 ? 2 : 3, 'center');
+    if (t.sub) text(ctx, t.sub, VW / 2, yy + 20, '#f4f4f4', 1, 'center');
+    ctx.globalAlpha = 1;
+  }
+  if (P.ko > 0) text(ctx, 'KNOCKED OUT...', VW / 2, VH / 2 - 10, '#ff77a8', 2, 'center');
+}
+function drawWorldText() {
+  const cx = cam.x, cy = cam.y;
+  for (const n of npcsHere) {
+    const mk = npcMarker(n.id);
+    text(ctx, NPCS[n.id].name, n.x - cx, n.y + 3 - cy, '#fff6c9', 1, 'center');
+    if (mk) text(ctx, mk, n.x - cx, n.y - 34 - cy + Math.round(Math.sin(T * 4) * 2), mk === '?' ? '#a7f070' : '#ffcd75', 2, 'center');
+  }
+  for (const p of portals) if (p.door) text(ctx, p.label, p.x - cx, p.y - 24 - cy, '#ffcd75', 1, 'center');
+  if (P.hint && P.ko <= 0) text(ctx, (isTouch ? 'PUSH UP: ' : 'UP: ') + P.hint.label, P.x - cx, P.y - 40 - cy, '#a7f070', 1, 'center');
+  for (const m of mobs) {
+    const d = m.d;
+    if (m.boss) continue;
+    const top = d.ai === 'float' ? m.y - m.h / 2 : m.y - m.h;
+    if (m.state === 'tell') text(ctx, '!', m.x - cx, top - 10 - cy, '#ffcd75', 1, 'center');
+    if (!m.dead && (m.hp < m.mhp || d.rare)) {
+      const bw = d.rare ? 34 : 18, bx = Math.round(m.x - bw / 2 - cx), byy = Math.round(top - 5 - cy);
+      ctx.fillStyle = '#1a1c2c'; ctx.fillRect(bx - 1, byy - 1, bw + 2, 4);
+      ctx.fillStyle = '#b13e53'; ctx.fillRect(bx, byy, bw, 2);
+      ctx.fillStyle = '#38b764'; ctx.fillRect(bx, byy, Math.round(bw * m.hp / m.mhp), 2);
+      if (d.rare) text(ctx, d.name + '  LV ' + d.lvl, m.x - cx, byy - 8, '#ff77a8', 1, 'center');
+    }
+  }
+  const COLS = { hit: '#ef7d57', crit: '#ffcd75', hurt: '#b26ef0', miss: '#94b0c2', coin: '#ffcd75', heal: '#a7f070', mana: '#73eff7', xp: '#fff6c9', mark: '#e43b44' };
+  for (const nn of nums) {
+    const a = nn.t > 0.7 ? (1 - nn.t) / 0.3 : 1, y = nn.y - nn.t * 22;
+    ctx.globalAlpha = clamp(a, 0, 1);
+    const sc = nn.kind === 'crit' ? 3 : nn.kind === 'coin' || nn.kind === 'miss' || nn.kind === 'xp' || nn.kind === 'mark' ? 1 : 2;
+    text(ctx, nn.v, nn.x - cx, y - cy, COLS[nn.kind], sc, 'center');
+  }
+  ctx.globalAlpha = 1;
+}
+function drawStart() {
+  ctx.fillStyle = 'rgba(14,10,26,0.78)'; ctx.fillRect(0, 0, VW, VH);
+  text(ctx, 'LANTERNS OF VAEL', VW / 2, 40, '#ffcd75', 3, 'center');
+  text(ctx, 'FLOOR 1: THORNMERE', VW / 2, 62, '#73eff7', 1, 'center');
+  const lines = isTouch
+    ? ['LEFT PAD: MOVE. PUSH UP TO CLIMB, TALK OR USE A DOOR.', 'JUMP, ATK, AND THREE SKILL BUTTONS ON THE RIGHT.', 'TAP THE HOTBAR AT THE BOTTOM TO USE ITEMS.', 'MENU (TOP LEFT): BAG, SKILLS, STATS, QUESTS, SAVE.']
+    : ['ARROWS: MOVE. UP: CLIMB, TALK, USE A DOOR.', 'SPACE: JUMP. Z: ATTACK. A S D: SKILLS. 1 2 3: ITEMS.', 'I: BAG. K: SKILLS. C: STATS. Q: QUESTS. B: BESTIARY.', 'ESC: MENU, SAVE CODES AND SETTINGS.'];
+  lines.forEach((l, i) => text(ctx, l, VW / 2, 92 + i * 12, '#f4f4f4', 1, 'center'));
+  text(ctx, S.lvl > 1 || S.map !== 'd1' ? 'WELCOME BACK: LEVEL ' + S.lvl + ' ' + cls().name.toUpperCase() + ', ' + MAPS[S.map].name.toUpperCase() : 'A NEW CLIMB BEGINS', VW / 2, 154, '#a7f070', 1, 'center');
+  if (Math.floor(performance.now() / 500) % 2 === 0) text(ctx, isTouch ? 'TAP TO START' : 'PRESS ANY KEY TO START', VW / 2, 176, '#ffcd75', 1, 'center');
+}

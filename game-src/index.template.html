@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Lanterns of Vael</title>
+<style>
+html,body{margin:0;height:100%;background:#120e1f;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;font-family:ui-monospace,Menlo,Consolas,"Roboto Mono",monospace}
+#wrap{position:fixed;inset:0}
+#wrap canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+#c{image-rendering:pixelated;image-rendering:crisp-edges}
+#touch{position:fixed;inset:0;pointer-events:none;display:none}
+body.touch #touch{display:block}
+#pad{position:absolute;left:calc(16px + env(safe-area-inset-left));bottom:14px;width:140px;height:140px;border-radius:50%;background:rgba(255,255,255,.06);border:2px solid rgba(255,240,210,.2);pointer-events:auto;touch-action:none}
+#knob{position:absolute;left:50%;top:50%;width:52px;height:52px;margin:-26px 0 0 -26px;border-radius:50%;background:rgba(255,240,210,.2);border:2px solid rgba(255,240,210,.3);box-sizing:border-box}
+.btn{position:absolute;border-radius:50%;background:rgba(20,16,36,.35);border:2px solid rgba(255,240,210,.3);color:rgba(255,245,225,.92);font:bold 12px/1 ui-monospace,monospace;letter-spacing:1px;display:flex;align-items:center;justify-content:center;pointer-events:auto;touch-action:none;box-sizing:border-box}
+.btn.down{background:rgba(255,230,180,.3)}
+#b-atk{right:calc(18px + env(safe-area-inset-right));bottom:84px;width:78px;height:78px}
+#b-jump{right:calc(104px + env(safe-area-inset-right));bottom:14px;width:74px;height:74px}
+#b-sk1{right:calc(104px + env(safe-area-inset-right));bottom:100px;width:54px;height:54px;border-width:3px}
+#b-sk2{right:calc(62px + env(safe-area-inset-right));bottom:170px;width:54px;height:54px;border-width:3px}
+#b-sk3{right:calc(8px + env(safe-area-inset-right));bottom:178px;width:54px;height:54px;border-width:3px}
+#rot{position:fixed;inset:0;background:#120e1f;color:#f4f4f4;font:bold 16px monospace;display:none;align-items:center;justify-content:center;text-align:center;padding:24px;z-index:20}
+@media (orientation:portrait){body.touch #rot{display:flex}}
+#err{position:fixed;left:8px;top:8px;right:8px;color:#fff;background:#b13e53;font:12px monospace;padding:8px;display:none;z-index:30;white-space:pre-wrap}
+/* panels */
+#ui{position:fixed;inset:0;background:rgba(8,6,16,.55);display:flex;align-items:center;justify-content:center;z-index:10;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+#ui.hidden{display:none}
+.panel{width:min(560px,94vw);max-height:90vh;display:flex;flex-direction:column;background:#17132a;border:2px solid #566c86;box-shadow:0 0 0 2px #0b0916,0 12px 40px rgba(0,0,0,.6);color:#f4f4f4;border-radius:6px}
+.ph{display:flex;align-items:center;justify-content:space-between;padding:8px 10px;border-bottom:2px solid #2b2549;background:#201a3a;border-radius:6px 6px 0 0}
+#ui-title{font-weight:bold;color:#ffcd75;font-size:14px;letter-spacing:.5px}
+#ui-x{background:none;border:0;color:#f4f4f4;font-size:18px;min-width:40px;min-height:36px;cursor:pointer}
+#ui-body{overflow:auto;padding:10px;font-size:13px;line-height:1.45;-webkit-user-select:text;user-select:text;touch-action:pan-y}
+.say{margin:0 0 10px;font-size:14px;color:#fff6c9}
+.note{color:#94b0c2;font-size:12px;margin:6px 0}
+.goals{background:#0f0c1e;border:1px solid #2b2549;padding:8px;margin:8px 0;border-radius:4px}
+.goals b{display:block;color:#ffcd75;font-size:11px;margin-top:4px}
+.goals .ok,.list .ok{color:#a7f070}
+.opts,.menu{display:grid;gap:6px}
+.menu{grid-template-columns:1fr 1fr}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;align-items:center}
+.b{min-height:38px;padding:6px 12px;background:#2b2549;color:#f4f4f4;border:1px solid #566c86;border-radius:4px;font:inherit;font-size:13px;cursor:pointer;text-align:left}
+.b:hover{background:#3a3260}
+.b.go{background:#245c3e;border-color:#38b764}
+.b.warm{background:#5a4320;border-color:#ffcd75}
+.b.off{opacity:.45}
+.b.on{background:#1f4a70;border-color:#73eff7}
+.b.danger{background:#5a1f2c;border-color:#e43b44}
+.tabs{display:flex;gap:4px;margin:8px 0}
+.tab{flex:1;min-height:36px;background:#201a3a;color:#94b0c2;border:1px solid #2b2549;border-radius:4px;font:inherit;cursor:pointer}
+.tab.on{color:#ffcd75;border-color:#ffcd75}
+.list{display:grid;gap:5px}
+.it{display:flex;align-items:center;gap:8px;background:#1d1834;border:1px solid #2b2549;border-radius:4px;padding:6px}
+.it.fine{border-color:#41a6f6}.it.rare{border-color:#ff77a8}
+.it .nm{flex:1;min-width:0}
+.it .nm b{display:block}.it .nm small{color:#94b0c2;display:block}
+.it em{color:#ffcd75;font-style:normal;font-size:11px}.it em.tag{color:#94b0c2;text-transform:uppercase}
+.it .b{min-height:34px;padding:4px 10px;text-align:center}
+.hk{display:flex;gap:3px}.hk .b{min-width:32px;padding:4px 6px}
+.ic{width:30px;height:30px;image-rendering:pixelated;flex:none}
+.kind{width:30px;height:30px;display:flex;align-items:center;justify-content:center;font-weight:bold;border-radius:4px;flex:none}
+.worn,.slots{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin-bottom:6px}
+.worn .slot,.slots .slot{background:#1d1834;border:1px solid #2b2549;border-radius:4px;padding:5px;display:flex;flex-direction:column;gap:3px;align-items:flex-start;min-height:44px}
+.slot small{color:#94b0c2;font-size:10px}.slot span{font-size:12px}.slot .b{min-height:28px;padding:2px 8px;font-size:11px}
+.worn .slot.rare{border-color:#ff77a8}.worn .slot.fine{border-color:#41a6f6}
+.money{color:#ffcd75;margin:4px 0 8px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px}.grid div{background:#1d1834;padding:6px;border-radius:4px}.grid small{display:block;color:#94b0c2}
+textarea{width:100%;box-sizing:border-box;min-height:70px;background:#0f0c1e;color:#f4f4f4;border:1px solid #566c86;border-radius:4px;font:12px monospace;margin-top:6px}
+@media (max-height:420px){.panel{max-height:96vh}#ui-body{padding:8px}}
+</style>
+</head>
+<body>
+<div id="wrap"><canvas id="c"></canvas></div>
+<div id="touch">
+  <div id="pad"><div id="knob"></div></div>
+  <div class="btn" id="b-atk" data-k="atk">ATK</div>
+  <div class="btn" id="b-jump" data-k="jump">JUMP</div>
+  <div class="btn" id="b-sk1" data-k="sk1">+</div>
+  <div class="btn" id="b-sk2" data-k="sk2">+</div>
+  <div class="btn" id="b-sk3" data-k="sk3">+</div>
+</div>
+<div id="ui" class="hidden"><div class="panel"><div class="ph"><span id="ui-title"></span><button id="ui-x" aria-label="Close">✕</button></div><div id="ui-body"></div></div></div>
+<div id="rot">Turn your phone sideways to play</div>
+<div id="err"></div>
+<!--PIXI-->
+<script src="game.js"></script>
+</body>
+</html>

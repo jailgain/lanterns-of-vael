@@ -1,8 +1,8 @@
 {
   "name": "lanterns-of-vael",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
-  "description": "Lanterns of Vael - a single-player tower-climbing side-scroller (look test build)",
+  "description": "Lanterns of Vael - a single-player tower-climbing side-scroller (floor 1 build)",
   "scripts": {
     "sync": "cap sync android"
   },
