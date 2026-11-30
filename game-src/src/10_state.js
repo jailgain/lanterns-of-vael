@@ -59,6 +59,11 @@ function stats() {
   }
   for (const k in S.sp) if (SKILLS[k] && SKILLS[k].passive && S.sp[k]) addMods(st, SKILLS[k].passive(S.sp[k]));
   if (S.flags && S.flags.hallJoined && !(S.companions || []).length) st.dmgPct += 15;
+  // every stat does something for every class; damage still comes from the class's main and secondary stat
+  const ap = S.ap;
+  st.hp += Math.floor(ap.str * STAT_FX.strHP); st.mp += Math.floor(ap.int * STAT_FX.intMP); st.mpRegen += ap.int * STAT_FX.intRegen;
+  st.acc += ap.dex * STAT_FX.dexAcc; st.speed += Math.floor(ap.dex / STAT_FX.dexPerSpeed);
+  st.crit += ap.luk * STAT_FX.lukCrit; st.dodge += ap.luk * STAT_FX.lukDodge;
   st.def = Math.round(st.def * (1 + (st.defPct || 0) / 100));
   st.hp += 5 * Object.keys(S.kills || {}).filter(k => S.kills[k] >= 100 && MON[k] && !MON[k].boss && !MON[k].rare).length;
   st.mhp = Math.round((baseHP(S.lvl, S.cls) + st.hp) * (1 + st.hpPct / 100));

@@ -399,7 +399,7 @@ function hitMob(m, mult, isDash) {
   if (m.dead) return;
   if (m.immune) { num(m.x, m.y - m.h - 6, 'IMMUNE', 'miss'); return false; }
   const st = ST;
-  const miss = clamp((m.lvl - S.lvl) * 0.08 - st.acc / 100, 0, 0.6);
+  const miss = clamp((m.lvl - S.lvl) * 0.04 - st.acc / 100, 0, 0.6);
   if (Math.random() < miss) { num(m.x, (m.d.ai === 'float' ? m.y - m.h / 2 : m.y - m.h) - 6, 'MISS', 'miss'); sfx.miss(); return false; }
   let d = st.maxHit * mult * rnd(0.8, 1);
   const crit = Math.random() * 100 < st.crit;

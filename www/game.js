@@ -552,6 +552,14 @@ const CLASSES = {
   shade: { name: 'Shade', main: 'luk', sec: 'dex', hp: [11, 14], mp: [5, 8], basic: 'knife', reach: 160, town: 's1', blurb: 'Thrown knives. Fast, critical hits, double jump.' }
 };
 const STAT_NAMES = { str: 'Strength', dex: 'Dexterity', int: 'Intelligence', luk: 'Luck' };
+// what each stat does for everyone, on top of damage for the classes that use it
+const STAT_FX = { strHP: 1.5, intMP: 1.5, intRegen: 0.005, dexAcc: 0.25, dexPerSpeed: 25, lukCrit: 0.1, lukDodge: 0.05 };
+function statEffect(k, n) {
+  if (k === 'str') return '+' + Math.floor(n * STAT_FX.strHP) + ' max HP';
+  if (k === 'dex') return '+' + (n * STAT_FX.dexAcc).toFixed(0) + ' accuracy, +' + Math.floor(n / STAT_FX.dexPerSpeed) + ' speed';
+  if (k === 'int') return '+' + Math.floor(n * STAT_FX.intMP) + ' max MP, +' + Math.round(n * STAT_FX.intRegen * 100) + '% MP recovery';
+  return '+' + (n * STAT_FX.lukCrit).toFixed(1) + '% critical chance, +' + (n * STAT_FX.lukDodge).toFixed(1) + '% dodge';
+}
 
 // lv is the skill's level (1..max). Numbers are written to be readable on a tooltip.
 const SKILLS = {
@@ -1602,6 +1610,11 @@ function stats() {
   }
   for (const k in S.sp) if (SKILLS[k] && SKILLS[k].passive && S.sp[k]) addMods(st, SKILLS[k].passive(S.sp[k]));
   if (S.flags && S.flags.hallJoined && !(S.companions || []).length) st.dmgPct += 15;
+  // every stat does something for every class; damage still comes from the class's main and secondary stat
+  const ap = S.ap;
+  st.hp += Math.floor(ap.str * STAT_FX.strHP); st.mp += Math.floor(ap.int * STAT_FX.intMP); st.mpRegen += ap.int * STAT_FX.intRegen;
+  st.acc += ap.dex * STAT_FX.dexAcc; st.speed += Math.floor(ap.dex / STAT_FX.dexPerSpeed);
+  st.crit += ap.luk * STAT_FX.lukCrit; st.dodge += ap.luk * STAT_FX.lukDodge;
   st.def = Math.round(st.def * (1 + (st.defPct || 0) / 100));
   st.hp += 5 * Object.keys(S.kills || {}).filter(k => S.kills[k] >= 100 && MON[k] && !MON[k].boss && !MON[k].rare).length;
   st.mhp = Math.round((baseHP(S.lvl, S.cls) + st.hp) * (1 + st.hpPct / 100));
@@ -2330,7 +2343,7 @@ function hitMob(m, mult, isDash) {
   if (m.dead) return;
   if (m.immune) { num(m.x, m.y - m.h - 6, 'IMMUNE', 'miss'); return false; }
   const st = ST;
-  const miss = clamp((m.lvl - S.lvl) * 0.08 - st.acc / 100, 0, 0.6);
+  const miss = clamp((m.lvl - S.lvl) * 0.04 - st.acc / 100, 0, 0.6);
   if (Math.random() < miss) { num(m.x, (m.d.ai === 'float' ? m.y - m.h / 2 : m.y - m.h) - 6, 'MISS', 'miss'); sfx.miss(); return false; }
   let d = st.maxHit * mult * rnd(0.8, 1);
   const crit = Math.random() * 100 < st.crit;
@@ -3780,10 +3793,10 @@ function refreshTouchSkills() {
 PANELS.stats = () => {
   const st = ST, C = cls();
   let body = h('p', 'class="money"', esc('Level ' + S.lvl + ' ' + C.name + ' · Main stat ' + STAT_NAMES[C.main] + ', secondary ' + STAT_NAMES[C.sec]));
-  body += h('div', 'class="list"', ['str', 'dex', 'int', 'luk'].map(k => h('div', 'class="it"', h('div', 'class="nm"', h('b', '', STAT_NAMES[k] + ' ' + S.ap[k]) + h('small', '', k === C.main ? 'Main stat: most of your damage' : k === C.sec ? 'Secondary: a little damage' : 'Not used by your class')) + (S.apFree > 0 ? btn('+', 'ap|' + k, 'go') : ''))).join(''));
+  body += h('div', 'class="list"', ['str', 'dex', 'int', 'luk'].map(k => h('div', 'class="it"', h('div', 'class="nm"', h('b', '', STAT_NAMES[k] + ' ' + S.ap[k]) + h('small', '', (k === C.main ? 'Main stat: most of your damage. ' : k === C.sec ? 'Secondary: some damage. ' : '') + statEffect(k, S.ap[k]))) + (S.apFree > 0 ? btn('+', 'ap|' + k, 'go') : ''))).join(''));
   body += h('div', 'class="row"', btn(S.autoAP ? 'Auto-assign: ON' : 'Auto-assign: OFF', 'autoap', S.autoAP ? 'on' : '') + (S.apFree ? h('span', 'class="note"', S.apFree + ' points to place') : ''));
   const lo = Math.round(st.maxHit * 0.8), hi = Math.round(st.maxHit);
-  body += h('div', 'class="grid"', [['Damage', lo + ' – ' + hi], ['Weapon attack', st.att], ['Defence', st.def], ['Max HP', st.mhp], ['Max MP', st.mmp], ['Critical', Math.round(st.crit) + '% for ' + Math.round(st.critDmg * 100) + '%'], ['Speed', '+' + st.speed], ['Dodge', st.dodge + '%'], ['Play time', Math.floor(S.playTime / 3600) + 'h ' + Math.floor(S.playTime / 60 % 60) + 'm'], ['Knock-outs', S.deaths]].map(([a, b]) => h('div', '', h('small', '', a) + h('b', '', esc(String(b))))).join(''));
+  body += h('div', 'class="grid"', [['Damage', lo + ' – ' + hi], ['Weapon attack', st.att], ['Defence', st.def], ['Max HP', st.mhp], ['Max MP', st.mmp], ['Critical', Math.round(st.crit) + '% for ' + Math.round(st.critDmg * 100) + '%'], ['Speed', '+' + st.speed], ['Dodge', st.dodge.toFixed(1) + '%'], ['Accuracy', Math.round(st.acc)], ['Play time', Math.floor(S.playTime / 3600) + 'h ' + Math.floor(S.playTime / 60 % 60) + 'm'], ['Knock-outs', S.deaths]].map(([a, b]) => h('div', '', h('small', '', a) + h('b', '', esc(String(b))))).join(''));
   return { title: 'Stats', body };
 };
 ACTIONS.ap = k => { if (S.apFree <= 0) return; S.ap[k]++; S.apFree--; recalc(); rerender(); };

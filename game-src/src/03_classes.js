@@ -9,6 +9,14 @@ const CLASSES = {
   shade: { name: 'Shade', main: 'luk', sec: 'dex', hp: [11, 14], mp: [5, 8], basic: 'knife', reach: 160, town: 's1', blurb: 'Thrown knives. Fast, critical hits, double jump.' }
 };
 const STAT_NAMES = { str: 'Strength', dex: 'Dexterity', int: 'Intelligence', luk: 'Luck' };
+// what each stat does for everyone, on top of damage for the classes that use it
+const STAT_FX = { strHP: 1.5, intMP: 1.5, intRegen: 0.005, dexAcc: 0.25, dexPerSpeed: 25, lukCrit: 0.1, lukDodge: 0.05 };
+function statEffect(k, n) {
+  if (k === 'str') return '+' + Math.floor(n * STAT_FX.strHP) + ' max HP';
+  if (k === 'dex') return '+' + (n * STAT_FX.dexAcc).toFixed(0) + ' accuracy, +' + Math.floor(n / STAT_FX.dexPerSpeed) + ' speed';
+  if (k === 'int') return '+' + Math.floor(n * STAT_FX.intMP) + ' max MP, +' + Math.round(n * STAT_FX.intRegen * 100) + '% MP recovery';
+  return '+' + (n * STAT_FX.lukCrit).toFixed(1) + '% critical chance, +' + (n * STAT_FX.lukDodge).toFixed(1) + '% dodge';
+}
 
 // lv is the skill's level (1..max). Numbers are written to be readable on a tooltip.
 const SKILLS = {
