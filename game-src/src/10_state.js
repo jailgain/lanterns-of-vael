@@ -60,8 +60,9 @@ function stats() {
     if (P.buffs.mana_ward) st.ward = 0.3 + 0.03 * P.buffs.mana_ward.lv;
     for (const k in P.buffs) if (SKILLS[k] && SKILLS[k].buff) addMods(st, SKILLS[k].buff(P.buffs[k].lv));
   }
-  for (const k in S.sp) if (SKILLS[k] && SKILLS[k].passive && S.sp[k]) addMods(st, SKILLS[k].passive(S.sp[k]));
+  for (const k in S.sp) if (SKILLS[k] && SKILLS[k].passive && skLv(k)) addMods(st, SKILLS[k].passive(skLv(k)));
   if (S.flags && S.flags.hallJoined && !(S.companions || []).length) st.dmgPct += 15;
+  relicStats(st);
   // every stat does something for every class; damage still comes from the class's main and secondary stat
   const ap = S.ap;
   st.hp += Math.floor(ap.str * STAT_FX.strHP); st.hpRegen += ap.str * STAT_FX.strRegen; st.mp += Math.floor(ap.int * STAT_FX.intMP); st.mpRegen += ap.int * STAT_FX.intRegen;

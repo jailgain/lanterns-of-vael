@@ -51,15 +51,21 @@ const TRAIN_MATS = {
 // Costs grow exponentially: each rank costs about 1.8 times the glim of the last, and about 1.4 times the materials.
 const TRAIN_BASE = { castaway: 12, first: 30, spec: 100 }, TRAIN_GROW = 1.8, MAT_BASE = 2, MAT_GROW = 1.4;
 function skillTier(id) { const c = SKILLS[id].cls; return c === 'castaway' ? 'castaway' : SPECS[c] ? 'spec' : 'first'; }
+// Genshin-style training: glim every rank (growing ~1.8x), the skill's common material every rank (~1.4x),
+// its pristine variant from rank 5, the matching boss material at ranks 8 to 10, and a Lantern Crown for rank 10.
+const BOSS_FOR_TIER = { castaway: 'moss_heartwood', first: 'warden_sigil', spec: 'jaw_ember' };
 function trainCost(id, to) {
   const sk = SKILLS[id], tier = skillTier(id);
   const group = tier === 'spec' ? 'f2' : sk.cls;
   const list = Object.keys(SKILLS).filter(k => tier === 'spec' ? skillTier(k) === 'spec' && SPECS[SKILLS[k].cls].cls === SPECS[sk.cls].cls : SKILLS[k].cls === sk.cls);
-  const pair = TRAIN_MATS[group][(list.indexOf(id) + (tier === 'spec' && SPECS[sk.cls].cls !== sk.cls ? 0 : 0)) % TRAIN_MATS[group].length];
+  const mat = TRAIN_MATS[group][list.indexOf(id) % TRAIN_MATS[group].length][0];
   const glim = Math.round(TRAIN_BASE[tier] * Math.pow(TRAIN_GROW, to - 1) / 5) * 5;
   const mats = [];
-  if (to >= 2) mats.push([pair[0], Math.round(MAT_BASE * Math.pow(MAT_GROW, to - 1))]);
-  if (to >= 5) mats.push([pair[1], Math.round(Math.pow(1.5, to - 4))]);
+  const n = Math.round(MAT_BASE * Math.pow(MAT_GROW, to - 1));
+  if (to >= 2) mats.push([mat, n]);
+  if (to >= 5 && ITEMS[mat + '_fine']) mats.push([mat + '_fine', Math.ceil(n / 10)]);
+  if (to >= 8) mats.push([BOSS_FOR_TIER[tier], to === 10 ? 2 : 1]);
+  if (to === 10) mats.push(['lantern_crown', 1]);
   return { glim, mats };
 }
 function canTrain(id) {

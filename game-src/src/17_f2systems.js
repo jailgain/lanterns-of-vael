@@ -42,7 +42,7 @@ function updateTrapsZones(dt) {
 
 // ---------------------------------------------------------------- darkness and oil
 function oilMax() { const l = S.worn.lantern; return l ? EQUIP[l.id].oil : 0; }
-function lightRadius() { const l = S.worn.lantern; if (!l) return 24; const r = EQUIP[l.id].radius; return S.oil > 0 ? r : r * 0.4; }
+function lightRadius() { const l = S.worn.lantern, plus = ST.lightPlus || 0; if (!l) return 24 + plus; const r = EQUIP[l.id].radius; return (S.oil > 0 ? r : r * 0.4) + plus; }
 function updateDarkness(dt) {
   if (S.oil === undefined) S.oil = 0;
   S.oil = Math.min(S.oil, oilMax());

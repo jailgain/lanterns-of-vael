@@ -82,7 +82,8 @@ function loadMap(id, how) {
     }
   }
   for (const sp of spawners) sp.mob = spawnMob(sp.type, sp.seg, sp.x, sp.fy, true);
-  if (M.boss && !(M.boss === 'gatewarden' && S.flags.gatewarden && !S.flags.wardenRematch)) spawnBoss(M.boss);
+  // the Gatewarden stands again whenever you come in from the left; coming down the stair, the hall is clear
+  if (M.boss && !(M.boss === 'gatewarden' && S.flags.gatewarden && P.x > M.w / 2)) spawnBoss(M.boss);
   // set pieces
   M.dyn = {};
   if (M.puzzle) {
@@ -301,12 +302,15 @@ function grab(r) { P.state = 'climb'; P.rope = r; P.x = r.x; P.vx = 0; P.vy = 0;
 function hurt(dmg, fromX, src) {
   const st = ST;
   if (st.dodge && Math.random() * 100 < st.dodge) { num(P.x, P.y - 30, 'DODGE', 'miss'); P.invuln = 0.6; return; }
+  if (st.block && Math.random() * 100 < st.block) { num(P.x, P.y - 30, 'BLOCK', 'miss'); P.invuln = 0.6; return; }
   let d = Math.max(1, Math.round(dmg * rnd(0.9, 1.1) - st.def * 0.25));
   if (st.ward && S.mp > 0) { const w = Math.min(S.mp, Math.round(d * st.ward)); S.mp -= w; d -= w; }
   S.hp -= d; num(P.x, P.y - 30, d, 'hurt');
   if (st.reflect && src && !src.dead && !src.immune) { const r = Math.max(1, Math.round(d * st.reflect / 100)); src.hp -= r; src.flash = 0.1; num(src.x, src.y - src.h - 6, r, 'hit'); if (src.hp <= 0) killMob(src); }
+  if (S.hp <= 0) relicSave();
+  if (st.spores) { for (const o of mobs) if (!o.dead && !o.boss && Math.abs(o.x - P.x) < 50 && Math.abs(o.y - P.y) < 40) hitMob(o, st.spores); burst(P.x, P.y - 10, 16, '#e8b4d8', 60, 0.6, 30); }
   P.invuln = 1.2; P.sinceHit = 0;
-  if (P.state !== 'climb') {
+  if (P.state !== 'climb' && !st.steady) {
     P.stun = 0.18; P.vx = (P.x < fromX ? -1 : 1) * 65; P.vy = -100; P.dash = null;
     P.onGround = false; P.ground = null; P.atkT = 0;
   }
@@ -330,7 +334,7 @@ function castSkill(id) {
   if (!lv) { toast('LEARN ' + sk.name.toUpperCase() + ' FIRST', '#ff77a8'); return; }
   if (sk.kind === 'passive') { toast(sk.name.toUpperCase() + ' IS ALWAYS ON', '#94b0c2'); return; }
   if ((P.cd[id] || 0) > 0 || P.atkT > 0 || P.stun > 0 || P.state === 'climb') return;
-  const mp = sk.mp ? sk.mp(lv) : 0;
+  const mp = sk.mp ? Math.ceil(sk.mp(lv) * (1 - (ST.mpCut || 0) / 100)) : 0;
   if (S.mp < mp) { if (!P.noMpT || P.noMpT <= 0) { num(P.x, P.y - 34, 'NO MP', 'miss'); P.noMpT = 1; } return; }
   S.mp -= mp;
   const cd = typeof sk.cd === 'function' ? sk.cd(lv) : (sk.cd || 0);
@@ -407,9 +411,11 @@ function hitMob(m, mult, isDash) {
   if (m.mark) d *= 1 + m.mark.pct;
   if (m.stun > 0 && st.vsStun) d *= 1 + st.vsStun / 100;
   if (m.boss === 'gatewarden' && m.phase === 3) d *= 1.25;
+  let stampede = false;
+  if (st.stampede && !(P.stampT > 0)) { d *= 1.6; stampede = true; P.stampT = st.stampede; }
   d = Math.max(1, Math.round(d - (m.d.def || 0)));
   m.hp -= d; m.flash = 0.1; m.aggro = 6;
-  if (!m.boss && !m.d.crystal) { m.kb = 0.15; m.kbv = (m.x > P.x ? 1 : -1) * (m.d.rare ? 20 : isDash ? 140 : 45); }
+  if (!m.boss && !m.d.crystal) { m.kb = stampede ? 0.4 : 0.15; m.kbv = (m.x > P.x ? 1 : -1) * (m.d.rare ? 20 : isDash || stampede ? 160 : 45); }
   if (m.state === 'charge') { m.state = 'wander'; m.cool = 1.5; }
   const ny = (m.d.ai === 'float' ? m.y - m.h / 2 : m.y - m.h) - 6 - (m.boss ? 30 : 0);
   num(m.x + rnd(-4, 4), ny, d, crit ? 'crit' : 'hit');
@@ -437,21 +443,30 @@ function killMob(m) {
   const special = d.boss || d.rare, dm = special ? 1 : DROP_MULT;
   const [c0, c1] = d.coins;
   const coins = irnd(c0, c1);
-  for (let i = 0; i < coins; i++) if (Math.random() < dm) dropItem('glim', m.x, m.y - 6, irnd(m.lvl * 2, m.lvl * 4));
+  const gp = 1 + (ST.glimPct || 0) / 100;
+  for (let i = 0; i < coins; i++) if (Math.random() < dm) dropItem('glim', m.x, m.y - 6, Math.round(irnd(m.lvl * 2, m.lvl * 4) * gp));
   const by = d.ai === 'float' ? m.y + 8 : m.y - 6;
-  // a material a quest is asking for drops at its full rate, so collection quests stay quick
-  for (const [it, ch] of d.drops) if (Math.random() < ch * (special || questWants(it) ? 1 : dm)) dropItem(it, m.x, by);
-  if (!special) {
-    if (Math.random() < 0.06 * dm) dropItem(m.lvl >= 15 ? 'orange_potion' : 'red_potion', m.x, by);
-    if (Math.random() < 0.03 * dm) dropItem(Math.random() < 0.5 ? 'blue_potion' : 'red_potion', m.x, by);
-    if (Math.random() < 0.012 * dm) dropItem('scroll_steady', m.x, by);
-    if (Math.random() < 0.002 * dm) dropItem('scroll_bold', m.x, by);
-    if (Math.random() < EQUIP_DROP) dropRandomEquip(m);
-    if (EQUIP['relic_' + m.type] && Math.random() < RELIC_DROP * (window.RELIC_TEST || 1)) relicDrop(m, by);
+  const roll = tier => Math.random() < RARITY[tier] * (window.LOOT_TEST || 1);
+  relicOnKill(m);
+  if (special) { for (const [it, ch] of d.drops) if (Math.random() < ch) dropItem(it, m.x, by); }
+  else {
+    // ordinary monsters: everything rolls on the five rarity tiers (see 09_loot.js)
+    for (const [it] of d.drops) {
+      if (questWants(it) ? Math.random() < QUEST_MAT_CHANCE : roll(LOOT.material)) dropItem(it, m.x, by);
+      if (ITEMS[it + '_fine'] && roll(LOOT.pristine)) dropItem(it + '_fine', m.x, by);
+    }
+    if (roll(LOOT.potion)) dropItem(Math.random() < 0.6 ? (m.lvl >= 15 ? 'orange_potion' : 'red_potion') : 'blue_potion', m.x, by);
+    if (roll(LOOT.equipment)) dropRandomEquip(m);
+    if (roll(LOOT.steady)) dropItem('scroll_steady', m.x, by);
+    if (roll(LOOT.bold)) dropItem('scroll_bold', m.x, by);
+    if (EQUIP['relic_' + m.type] && Math.random() < RARITY[LOOT.relic] * (window.RELIC_TEST || 1)) relicDrop(m, by);
   }
+  // boss materials: one or two every time, no limit
+  const bm = BOSS_MAT[m.boss || m.type];
+  if (bm) for (let i = irnd(1, 2); i > 0; i--) dropItem(bm, m.x + rnd(-10, 10), by);
   if (d.boss) {
     if (m.boss === 'mossback') { S.flags.mossback = true; if (questActive('m8') && !countItem('q_mossback_shard')) addItem('q_mossback_shard', 1); M.segs = M.segs.filter(s => !s.temp); for (const a of mobs) if (a.add) a.dead = 0.3; }
-    if (m.boss === 'gatewarden') { S.flags.gatewarden = true; S.flags.wardenRematch = false; after(2, () => toast('THE STAIR IS OPEN', '#ffcd75', 'GO RIGHT, THROUGH THE HALL')); }
+    if (m.boss === 'gatewarden') { if (!S.flags.crown1) grantCrown(1); S.flags.gatewarden = true; after(2, () => toast('THE STAIR IS OPEN', '#ffcd75', 'GO RIGHT, THROUGH THE HALL')); }
     toast(d.name.toUpperCase() + ' DEFEATED', '#ffcd75'); shake = 8;
     burst(m.x, m.y - 30, 60, '#ffcd75', 140, 1.2, 100);
   }
@@ -460,7 +475,8 @@ function killMob(m) {
 }
 function relicDrop(m, by) {
   dropItem('relic_' + m.type, m.x, by, 0, 'relic');
-  toast('ULTRA RARE!', '#ff77a8', 'LITTLE ' + m.d.name.toUpperCase() + ' DROPPED');
+  toast('LEGENDARY!', '#ff77a8', 'LITTLE ' + m.d.name.toUpperCase() + ' DROPPED');
+  log('A relic! Little ' + m.d.name + ' wants to come with you.', '#ff77a8');
   sfx.lantern(); shake = 4;
   for (let i = 0; i < 70; i++) parts.push({ x: m.x + rnd(-4, 4), y: by, vx: rnd(-30, 30), vy: rnd(-260, -80), t: 0, life: rnd(0.8, 1.6), col: i % 3 ? '#ff77a8' : '#fff6c9', g: 60 });
 }
@@ -540,7 +556,10 @@ function updatePlayer(dt) {
   const L = held('left'), R = held('right'), U = held('up'), D = held('down');
   const dir = p.stun > 0 || p.vaultT > 0 ? 0 : (R ? 1 : 0) - (L ? 1 : 0);
   const st = ST;
-  if (p.sinceHit > 4) S.hp = Math.min(st.mhp, S.hp + st.hpRegen * dt);   // flat HP per second, after 4s without a hit
+  if (p.sinceHit > 4) S.hp = Math.min(st.mhp, S.hp + st.hpRegen * dt);
+  if (st.hpRegenAlways && P.ko <= 0) S.hp = Math.min(st.mhp, S.hp + st.hpRegenAlways * dt);
+  if (P.bubbleT > 0) P.bubbleT -= dt;
+  if (P.stampT > 0) P.stampT -= dt;   // flat HP per second, after 4s without a hit
   S.mp = Math.min(st.mmp, S.mp + st.mpRegen * dt);   // flat MP per second
 
   if (p.atkT > 0) {
@@ -652,6 +671,8 @@ function updateItems(dt) {
       const py = it.y; it.y += it.vy * dt; it.x = clamp(it.x + it.vx * dt, 4, M.w - 4);
       if (it.vy >= 0) { const s = landCheck(it.x, py, it.y, null); if (s) { it.y = sy(s, it.x); it.vy = 0; it.vx = 0; it.settled = true; } }
     }
+    const mg = ST.magnet || 0;
+    if (mg && it.t > 0.35 && P.ko <= 0 && Math.hypot(it.x - P.x, it.y - P.y) < mg) { const a = Math.atan2(P.y - 10 - it.y, P.x - it.x); it.x += Math.cos(a) * 160 * dt; it.y += Math.sin(a) * 160 * dt; it.settled = true; }
     if (it.t > 0.35 && P.ko <= 0 && Math.abs(it.x - P.x) < 12 && it.y > P.y - 28 && it.y < P.y + 4) {
       it.gone = true;
       if (it.id === 'glim') { S.glim += it.val; sfx.coin(); num(it.x, it.y - 10, '+' + it.val, 'coin'); }
