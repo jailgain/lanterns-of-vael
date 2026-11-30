@@ -1,0 +1,103 @@
+// =====================================================================
+//  skills, part two: more skills for everyone, no cooldowns on actives,
+//  and training with glim and materials instead of skill points.
+// =====================================================================
+
+// ---------------------------------------------------------------- new skills
+function NS(id, o) { SKILLS[id] = Object.assign({ max: 10 }, o); }
+// Castaway skills: everyone keeps these for good
+NS('stone_toss', { cls: 'castaway', name: 'Stone Toss', kind: 'attack', unlock: 5, mp: lv => 4 + Math.floor(lv / 4),
+  desc: lv => `Throw a stone up to 150px for ${pc(1.3 + 0.08 * lv)} damage.`, fx: lv => { fxShot('stone', 1.3 + 0.08 * lv); sfx.shoot(); } });
+NS('hardy', { cls: 'castaway', name: 'Hardy', kind: 'passive', unlock: 4, desc: lv => `Maximum HP +${2 * lv}%.`, passive: lv => ({ hpPct: 2 * lv }) });
+NS('quick_feet', { cls: 'castaway', name: 'Quick Feet', kind: 'passive', unlock: 6, desc: lv => `Walking speed +${lv}.`, passive: lv => ({ speed: lv }) });
+NS('second_wind', { cls: 'castaway', name: 'Second Wind', kind: 'buff', unlock: 7, mp: () => 10, dur: () => 60,
+  desc: lv => `For 60s: defence +${3 + lv} and walking speed +${4 + Math.floor(lv / 2)}.`, buff: lv => ({ def: 3 + lv, speed: 4 + Math.floor(lv / 2) }) });
+NS('thrifty', { cls: 'castaway', name: 'Thrifty', kind: 'passive', unlock: 7, desc: lv => `Potions restore ${4 * lv}% more.`, passive: lv => ({ potPct: 4 * lv }) });
+// one more buff and passive for each first-job class, at level 15
+NS('war_cry', { cls: 'vanguard', name: 'War Cry', kind: 'buff', unlock: 15, mp: () => 14, dur: () => 90, desc: lv => `Damage +${8 + lv}% for 90s.`, buff: lv => ({ dmgPct: 8 + lv }) });
+NS('brace', { cls: 'vanguard', name: 'Brace', kind: 'passive', unlock: 15, desc: lv => `Defence +${2 * lv}%, and ${lv}% more HP.`, passive: lv => ({ defPct: 2 * lv, hpPct: lv }) });
+NS('arcane_focus', { cls: 'arcanist', name: 'Arcane Focus', kind: 'buff', unlock: 15, mp: () => 16, dur: () => 90, desc: lv => `Damage +${8 + lv}% for 90s.`, buff: lv => ({ dmgPct: 8 + lv }) });
+NS('spell_mastery', { cls: 'arcanist', name: 'Spell Mastery', kind: 'passive', unlock: 15, desc: lv => `Critical chance +${lv}%, critical damage +${5 * lv}%.`, passive: lv => ({ crit: lv, critDmg: 0.05 * lv }) });
+NS('quickdraw', { cls: 'ranger', name: 'Quickdraw', kind: 'buff', unlock: 15, mp: () => 14, dur: () => 90, desc: lv => `Damage +${8 + lv}% for 90s.`, buff: lv => ({ dmgPct: 8 + lv }) });
+NS('fleet', { cls: 'ranger', name: 'Fleet', kind: 'passive', unlock: 15, desc: lv => `Walking speed +${lv}, dodge +${Math.ceil(lv / 2)}%.`, passive: lv => ({ speed: lv, dodge: Math.ceil(lv / 2) }) });
+NS('killing_spree', { cls: 'shade', name: 'Killing Spree', kind: 'buff', unlock: 15, mp: () => 14, dur: () => 90, desc: lv => `Critical chance +${5 + lv}% and critical damage +${10 + 2 * lv}% for 90s.`, buff: lv => ({ crit: 5 + lv, critDmg: 0.1 + 0.02 * lv }) });
+NS('venom', { cls: 'shade', name: 'Venom', kind: 'passive', unlock: 15, desc: lv => `Damage +${2 * lv}%.`, passive: lv => ({ dmgPct: 2 * lv }) });
+
+// ---------------------------------------------------------------- no cooldowns on actives
+// Attacks and movement skills are limited by MP and by how long they take to perform, as in the old games.
+const HEAVY = ['ground_slam', 'arrow_rain', 'bulwark_slam', 'whirlwind', 'flame_wall', 'meteor', 'sanctuary', 'arrow_storm', 'assassinate', 'starfall', 'blast_trap', 'snare_net', 'heal', 'chain_spark', 'mark'];
+for (const id in SKILLS) {
+  const sk = SKILLS[id];
+  if (sk.kind === 'attack' || sk.kind === 'move' || (sk.kind === 'buff' && sk.fx && !sk.buff)) {
+    delete sk.cd;
+    if (HEAVY.includes(id)) {
+      sk.cast = 0.8;
+      const base = sk.mp; if (base) sk.mp = lv => Math.round(base(lv) * 1.4);
+    }
+  }
+}
+
+// ---------------------------------------------------------------- training
+// Rank 1 costs a little glim. Every rank after that costs more glim and a stack of materials;
+// from rank 5 a second, rarer material too. Materials depend on the skill's class.
+const TRAIN_MATS = {
+  castaway: [['slime_gel', 'crab_claw'], ['seed_husk', 'moth_wing'], ['crab_claw', 'thorn_barb'], ['shroom_cap', 'pond_gel'], ['moth_wing', 'hush_ash'], ['seed_husk', 'spore_sac']],
+  vanguard: [['beetle_shell', 'golem_core'], ['golem_core', 'ember_shell'], ['beetle_shell', 'ember_shell'], ['ember_shell', 'root_knot'], ['golem_core', 'bark_plate'], ['beetle_shell', 'hush_ash'], ['ember_shell', 'thorn_barb'], ['golem_core', 'root_knot']],
+  arcanist: [['wisp_essence', 'torn_page'], ['torn_page', 'moon_dust'], ['wisp_essence', 'moon_dust'], ['moon_dust', 'hush_ash'], ['torn_page', 'root_knot'], ['wisp_essence', 'spore_sac'], ['moon_dust', 'bark_plate'], ['torn_page', 'hush_ash']],
+  ranger: [['shroom_cap', 'boar_tusk'], ['boar_tusk', 'thorn_barb'], ['shroom_cap', 'thorn_barb'], ['boar_tusk', 'root_knot'], ['seed_husk', 'pond_gel'], ['shroom_cap', 'bark_plate'], ['boar_tusk', 'hush_ash'], ['thorn_barb', 'spore_sac']],
+  shade: [['rat_tail', 'bilge_claw'], ['bilge_claw', 'barnacle'], ['rat_tail', 'brine_tail'], ['brine_tail', 'barnacle'], ['rat_tail', 'root_knot'], ['bilge_claw', 'hush_ash'], ['brine_tail', 'bark_plate'], ['barnacle', 'spore_sac']],
+  f2: [['gloom_gel', 'night_hide'], ['night_spore', 'gloam_essence'], ['night_hide', 'hound_fang'], ['gloam_essence', 'candle_wax'], ['hound_fang', 'bark_heart'], ['candle_wax', 'thorn_ink'], ['bark_heart', 'owl_feather'], ['thorn_ink', 'mossy_core'], ['owl_feather', 'mossy_core'], ['gloom_gel', 'thorn_ink']]
+};
+const TRAIN_BASE = { castaway: 10, first: 25, spec: 80 };
+function skillTier(id) { const c = SKILLS[id].cls; return c === 'castaway' ? 'castaway' : SPECS[c] ? 'spec' : 'first'; }
+function trainCost(id, to) {
+  const sk = SKILLS[id], tier = skillTier(id);
+  const group = tier === 'spec' ? 'f2' : sk.cls;
+  const list = Object.keys(SKILLS).filter(k => tier === 'spec' ? skillTier(k) === 'spec' && SPECS[SKILLS[k].cls].cls === SPECS[sk.cls].cls : SKILLS[k].cls === sk.cls);
+  const pair = TRAIN_MATS[group][(list.indexOf(id) + (tier === 'spec' && SPECS[sk.cls].cls !== sk.cls ? 0 : 0)) % TRAIN_MATS[group].length];
+  const glim = Math.round(TRAIN_BASE[tier] * Math.pow(to, 1.8) / 5) * 5;
+  const mats = [];
+  if (to >= 2) mats.push([pair[0], 1 + to]);
+  if (to >= 5) mats.push([pair[1], to - 3]);
+  return { glim, mats };
+}
+function canTrain(id) {
+  const sk = SKILLS[id], lv = skLv(id);
+  if (lv >= sk.max || S.lvl < (sk.unlock || 0)) return false;
+  const c = trainCost(id, lv + 1);
+  return S.glim >= c.glim && c.mats.every(([m, n]) => countItem(m) >= n);
+}
+function trainSkill(id) {
+  if (!canTrain(id)) return false;
+  const lv = skLv(id), c = trainCost(id, lv + 1);
+  S.glim -= c.glim; for (const [m, n] of c.mats) removeItem(m, n);
+  S.sp[id] = lv + 1;
+  if (lv === 0 && SKILLS[id].kind !== 'passive') bindAuto(id);
+  recalc(); sfx.buff(); save();
+  return true;
+}
+function trainableCount() { return S ? skillsOf(S.cls).filter(id => canTrain(id)).length : 0; }
+function newSkillsAt(L) { return skillsOf(S.cls).some(id => SKILLS[id].unlock === L); }
+
+// ---------------------------------------------------------------- shortcuts
+// Nine shortcuts: the attack button, three skill buttons on the right, two on the left, three on the hotbar.
+// Each holds 'basic', 'sk:<skill>' or 'it:<item>', or nothing.
+const KEY_SLOTS = ['atk', 'sk1', 'sk2', 'sk3', 'sk4', 'sk5', 'it1', 'it2', 'it3'];
+const KEY_NAMES = { atk: ['Attack button', 'Z'], sk1: ['Right 1', 'A'], sk2: ['Right 2', 'S'], sk3: ['Right 3', 'D'], sk4: ['Left 1', 'F'], sk5: ['Left 2', 'G'], it1: ['Hotbar 1', '1'], it2: ['Hotbar 2', '2'], it3: ['Hotbar 3', '3'] };
+function bindAuto(id) {
+  const v = 'sk:' + id; if (KEY_SLOTS.some(k => S.binds[k] === v)) return;
+  const k = ['sk1', 'sk2', 'sk3', 'sk4', 'sk5'].find(k => !S.binds[k]); if (k) S.binds[k] = v;
+}
+function setBind(slot, v) {
+  if (v) for (const k of KEY_SLOTS) if (S.binds[k] === v && v !== 'basic') S.binds[k] = null;
+  S.binds[slot] = v || null;
+  if (slot === 'atk' && !v) S.binds.atk = 'basic';
+}
+function bindLabel(v) { if (!v) return ''; if (v === 'basic') return 'Basic attack'; const id = v.slice(3); return v.startsWith('sk:') ? (SKILLS[id] ? SKILLS[id].name : '') : idef(id) ? idef(id).name : ''; }
+function migrateBinds() {
+  if (S.binds) { for (const k of KEY_SLOTS) if (!(k in S.binds)) S.binds[k] = k === 'atk' ? 'basic' : null; return; }
+  const ss = S.slotsSkill || [], si = S.slotsItem || [];
+  S.binds = { atk: 'basic', sk1: ss[0] ? 'sk:' + ss[0] : null, sk2: ss[1] ? 'sk:' + ss[1] : null, sk3: ss[2] ? 'sk:' + ss[2] : null, sk4: null, sk5: null,
+    it1: si[0] ? 'it:' + si[0] : null, it2: si[1] ? 'it:' + si[1] : null, it3: si[2] ? 'it:' + si[2] : null };
+  delete S.slotsSkill; delete S.slotsItem; delete S.spFree;
+}

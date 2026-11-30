@@ -19,6 +19,11 @@ body.touch #touch{display:block}
 #b-jump{right:calc(104px + env(safe-area-inset-right));bottom:14px;width:74px;height:74px}
 #b-sk1{right:calc(104px + env(safe-area-inset-right));bottom:100px;width:54px;height:54px;border-width:3px}
 #b-sk2{right:calc(62px + env(safe-area-inset-right));bottom:170px;width:54px;height:54px;border-width:3px}
+#b-sk4{left:calc(14px + env(safe-area-inset-left));bottom:166px;width:54px;height:54px;border-width:3px}
+#b-sk5{left:calc(96px + env(safe-area-inset-left));bottom:176px;width:54px;height:54px;border-width:3px}
+.btn small{position:absolute;right:4px;bottom:2px;font-size:10px}
+.needs .short{color:#ff77a8}
+.it.sel{outline:2px solid #73eff7}
 #b-sk3{right:calc(8px + env(safe-area-inset-right));bottom:178px;width:54px;height:54px;border-width:3px}
 #rot{position:fixed;inset:0;background:#120e1f;color:#f4f4f4;font:bold 16px monospace;display:none;align-items:center;justify-content:center;text-align:center;padding:24px;z-index:20}
 @media (orientation:portrait){body.touch #rot{display:flex}}
@@ -79,6 +84,8 @@ textarea{width:100%;box-sizing:border-box;min-height:70px;background:#0f0c1e;col
   <div class="btn" id="b-sk1" data-k="sk1">+</div>
   <div class="btn" id="b-sk2" data-k="sk2">+</div>
   <div class="btn" id="b-sk3" data-k="sk3">+</div>
+  <div class="btn" id="b-sk4" data-k="sk4">+</div>
+  <div class="btn" id="b-sk5" data-k="sk5">+</div>
 </div>
 <div id="ui" class="hidden"><div class="panel"><div class="ph"><span id="ui-title"></span><button id="ui-x" aria-label="Close">✕</button></div><div id="ui-body"></div></div></div>
 <div id="rot">Turn your phone sideways to play</div>

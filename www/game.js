@@ -7,7 +7,8 @@ window.addEventListener('error', e => { const d = document.getElementById('err')
 
 let VW = 432; const VH = 243;          // internal pixel-art units; VW follows the screen's shape
 const STEP = 1 / 120;
-const SPEED = 85, JUMPV = 405, GRAV = 1700, FALLX = 1.35, MAXFALL = 520, CLIMB = 55;
+const FIRST_JOB = 8;
+const SPEED = 85, JUMPV = 290, GRAV = 1700, FALLX = 1.35, MAXFALL = 520, CLIMB = 55;
 const isTouch = ('ontouchstart' in window) || navigator.maxTouchPoints > 0;
 if (isTouch) document.body.classList.add('touch');
 
@@ -426,7 +427,7 @@ const WEAPON_LINES = {
 };
 for (const cls in WEAPON_LINES) {
   const L = WEAPON_LINES[cls];
-  [[10, 30, 400], [15, 40, 1100], [20, 52, 2600], [20, 58, 0]].forEach(([lvl, att, price], i) => {
+  [[8, 30, 400], [15, 40, 1100], [20, 52, 2600], [20, 58, 0]].forEach(([lvl, att, price], i) => {
     eq(cls + '_w' + i, { name: L.names[i], slot: 'weapon', cls, lvl, att, icon: L.icon, col: i === 3 ? '#ffcd75' : L.col, price, rare: i === 3 });
   });
 }
@@ -546,50 +547,50 @@ const STAT_NAMES = { str: 'Strength', dex: 'Dexterity', int: 'Intelligence', luk
 
 // lv is the skill's level (1..max). Numbers are written to be readable on a tooltip.
 const SKILLS = {
-  power_swing: { cls: 'castaway', name: 'Power Swing', kind: 'attack', max: 1, unlock: 3, free: true, mp: () => 6, cd: 0.55,
-    mult: () => 2.6, targets: () => 4, reach: 46, desc: lv => 'A wide swing that hits up to 4 enemies for 260% damage.' },
+  power_swing: { cls: 'castaway', name: 'Power Swing', kind: 'attack', max: 10, unlock: 3, mp: lv => 6 + Math.floor(lv / 3),
+    mult: lv => 1.9 + 0.1 * lv, targets: () => 4, reach: 46, desc: lv => `A wide swing that hits up to 4 enemies for ${pc(1.9 + 0.1 * lv)} damage.` },
   // Vanguard
-  cleave: { cls: 'vanguard', name: 'Cleave', kind: 'attack', max: 10, unlock: 10, mp: lv => 4 + Math.floor(lv / 3), cd: 0.1,
+  cleave: { cls: 'vanguard', name: 'Cleave', kind: 'attack', max: 10, unlock: 8, mp: lv => 4 + Math.floor(lv / 3), cd: 0.1,
     mult: lv => 1.4 + 0.1 * lv, targets: () => 3, reach: 42, desc: lv => `Hit up to 3 enemies in front for ${pc(1.4 + 0.1 * lv)} damage.` },
-  charge: { cls: 'vanguard', name: 'Bulwark Charge', kind: 'move', max: 10, unlock: 10, mp: () => 8, cd: lv => 3 - lv * 0.1,
+  charge: { cls: 'vanguard', name: 'Bulwark Charge', kind: 'move', max: 10, unlock: 8, mp: () => 8, cd: lv => 3 - lv * 0.1,
     mult: lv => 1.2 + 0.08 * lv, targets: () => 4, dist: lv => 60 + lv * 3, desc: lv => `Dash ${60 + lv * 3}px forward, hitting up to 4 enemies for ${pc(1.2 + 0.08 * lv)} and knocking them back.` },
-  iron_skin: { cls: 'vanguard', name: 'Iron Skin', kind: 'buff', max: 10, unlock: 10, mp: () => 10, cd: 1,
+  iron_skin: { cls: 'vanguard', name: 'Iron Skin', kind: 'buff', max: 10, unlock: 8, mp: () => 10, cd: 1,
     dur: lv => 60 + 6 * lv, desc: lv => `Defence +${5 + 2 * lv} for ${60 + 6 * lv} seconds.` },
-  toughness: { cls: 'vanguard', name: 'Toughness', kind: 'passive', max: 10, unlock: 10, desc: lv => `Maximum HP +${4 * lv}%.` },
+  toughness: { cls: 'vanguard', name: 'Toughness', kind: 'passive', max: 10, unlock: 8, desc: lv => `Maximum HP +${4 * lv}%.` },
   ground_slam: { cls: 'vanguard', name: 'Ground Slam', kind: 'attack', max: 10, unlock: 20, mp: lv => 14 + lv, cd: 1.8,
     mult: lv => 1.8 + 0.15 * lv, targets: () => 6, reach: 64, around: true, desc: lv => `Slam the ground, hitting up to 6 enemies on both sides for ${pc(1.8 + 0.15 * lv)}.` },
   // Arcanist
-  ember_bolt: { cls: 'arcanist', name: 'Ember Bolt', kind: 'attack', max: 10, unlock: 10, mp: lv => 5 + Math.floor(lv / 3), cd: 0.1,
+  ember_bolt: { cls: 'arcanist', name: 'Ember Bolt', kind: 'attack', max: 10, unlock: 8, mp: lv => 5 + Math.floor(lv / 3), cd: 0.1,
     mult: lv => 1.6 + 0.15 * lv, desc: lv => `A homing bolt of lantern fire for ${pc(1.6 + 0.15 * lv)} damage.` },
-  blink: { cls: 'arcanist', name: 'Blink', kind: 'move', max: 10, unlock: 10, mp: lv => 8 - Math.floor(lv / 3), cd: lv => 1.2 - lv * 0.05,
+  blink: { cls: 'arcanist', name: 'Blink', kind: 'move', max: 10, unlock: 8, mp: lv => 8 - Math.floor(lv / 3), cd: lv => 1.2 - lv * 0.05,
     dist: lv => 60 + 4 * lv, desc: lv => `Teleport ${60 + 4 * lv}px in the direction you face. Works in the air.` },
-  mana_ward: { cls: 'arcanist', name: 'Mana Ward', kind: 'buff', max: 10, unlock: 10, mp: () => 12, cd: 1,
+  mana_ward: { cls: 'arcanist', name: 'Mana Ward', kind: 'buff', max: 10, unlock: 8, mp: () => 12, cd: 1,
     dur: lv => 120, desc: lv => `For 120 seconds, ${30 + 3 * lv}% of damage taken comes off MP instead of HP.` },
-  deep_well: { cls: 'arcanist', name: 'Deep Well', kind: 'passive', max: 10, unlock: 10, desc: lv => `Maximum MP +${3 * lv}%, MP recovery +${10 * lv}%.` },
+  deep_well: { cls: 'arcanist', name: 'Deep Well', kind: 'passive', max: 10, unlock: 8, desc: lv => `Maximum MP +${3 * lv}%, MP recovery +${10 * lv}%.` },
   chain_spark: { cls: 'arcanist', name: 'Chain Spark', kind: 'attack', max: 10, unlock: 20, mp: lv => 12 + lv, cd: 0.6,
     mult: lv => 1.3 + 0.12 * lv, targets: lv => 3 + Math.floor(lv / 4), desc: lv => `A spark that jumps between up to ${3 + Math.floor(lv / 4)} enemies for ${pc(1.3 + 0.12 * lv)} each.` },
   // Ranger
-  twin_shot: { cls: 'ranger', name: 'Twin Shot', kind: 'attack', max: 10, unlock: 10, mp: lv => 4 + Math.floor(lv / 3), cd: 0.1,
+  twin_shot: { cls: 'ranger', name: 'Twin Shot', kind: 'attack', max: 10, unlock: 8, mp: lv => 4 + Math.floor(lv / 3), cd: 0.1,
     mult: lv => 1.0 + 0.08 * lv, desc: lv => `Fire two arrows, each for ${pc(1.0 + 0.08 * lv)} damage.` },
-  vault: { cls: 'ranger', name: 'Vault', kind: 'move', max: 10, unlock: 10, mp: () => 5, cd: lv => 1.6 - lv * 0.05,
+  vault: { cls: 'ranger', name: 'Vault', kind: 'move', max: 10, unlock: 8, mp: () => 5, cd: lv => 1.6 - lv * 0.05,
     dist: lv => 55 + 3 * lv, desc: lv => `Backflip ${55 + 3 * lv}px away while still facing forward.` },
-  steady_aim: { cls: 'ranger', name: 'Steady Aim', kind: 'buff', max: 10, unlock: 10, mp: () => 10, cd: 1,
+  steady_aim: { cls: 'ranger', name: 'Steady Aim', kind: 'buff', max: 10, unlock: 8, mp: () => 10, cd: 1,
     dur: lv => 90, desc: lv => `Critical chance +${10 + 2 * lv}% for 90 seconds.` },
-  bow_mastery: { cls: 'ranger', name: 'Bow Mastery', kind: 'passive', max: 10, unlock: 10, desc: lv => `Damage +${3 * lv}%, and fewer misses against stronger monsters.` },
+  bow_mastery: { cls: 'ranger', name: 'Bow Mastery', kind: 'passive', max: 10, unlock: 8, desc: lv => `Damage +${3 * lv}%, and fewer misses against stronger monsters.` },
   arrow_rain: { cls: 'ranger', name: 'Arrow Rain', kind: 'attack', max: 10, unlock: 20, mp: lv => 14 + lv, cd: 1.8,
     mult: lv => 1.5 + 0.12 * lv, targets: () => 6, reach: 90, desc: lv => `Arrows fall on a patch in front of you, hitting up to 6 enemies for ${pc(1.5 + 0.12 * lv)}.` },
   // Shade
-  fan_of_knives: { cls: 'shade', name: 'Fan of Knives', kind: 'attack', max: 10, unlock: 10, mp: lv => 5 + Math.floor(lv / 3), cd: 0.1,
+  fan_of_knives: { cls: 'shade', name: 'Fan of Knives', kind: 'attack', max: 10, unlock: 8, mp: lv => 5 + Math.floor(lv / 3), cd: 0.1,
     mult: lv => 0.9 + 0.07 * lv, desc: lv => `Throw three knives in a spread, each for ${pc(0.9 + 0.07 * lv)}.` },
-  shadow_hop: { cls: 'shade', name: 'Shadow Hop', kind: 'passive', max: 10, unlock: 10, desc: lv => `Press jump in mid-air to jump again, carrying you ${30 + 4 * lv}px further.` },
-  smoke_step: { cls: 'shade', name: 'Smoke Step', kind: 'buff', max: 10, unlock: 10, mp: () => 10, cd: 1,
+  shadow_hop: { cls: 'shade', name: 'Shadow Hop', kind: 'passive', max: 10, unlock: 8, desc: lv => `Press jump in mid-air to jump again, carrying you ${30 + 4 * lv}px further.` },
+  smoke_step: { cls: 'shade', name: 'Smoke Step', kind: 'buff', max: 10, unlock: 8, mp: () => 10, cd: 1,
     dur: lv => 90, desc: lv => `${10 + 2 * lv}% chance to dodge attacks for 90 seconds.` },
-  keen_edge: { cls: 'shade', name: 'Keen Edge', kind: 'passive', max: 10, unlock: 10, desc: lv => `Critical chance +${lv}%, critical damage +${10 * lv}%.` },
+  keen_edge: { cls: 'shade', name: 'Keen Edge', kind: 'passive', max: 10, unlock: 8, desc: lv => `Critical chance +${lv}%, critical damage +${10 * lv}%.` },
   mark: { cls: 'shade', name: 'Mark for Death', kind: 'attack', max: 10, unlock: 20, mp: () => 8, cd: 2,
     mult: lv => 1.0, desc: lv => `Mark the nearest enemy: it takes ${20 + 3 * lv}% more damage for 20 seconds.` }
 };
 function pc(x) { return Math.round(x * 100) + '%'; }
-const skillsOf = cls => ['power_swing'].concat(cls === 'castaway' ? [] : Object.keys(SKILLS).filter(k => SKILLS[k].cls === cls || (S && S.spec && SKILLS[k].cls === S.spec)));
+const skillsOf = cls => Object.keys(SKILLS).filter(k => SKILLS[k].cls === 'castaway').concat(cls === 'castaway' ? [] : Object.keys(SKILLS).filter(k => SKILLS[k].cls === cls || (S && S.spec && SKILLS[k].cls === S.spec)));
 
 // =====================================================================
 //  world: themes, floor 1 maps, links, layout generator
@@ -653,16 +654,16 @@ const MAPS = {
   h2: { name: 'Mushroom Hollow', area: 'Hollowbough', theme: 'forest', w: 1300, h: 640, tiers: 3, mobs: [['cap', 9], ['sprout', 2]], town: 'h1' },
   h3: { name: 'Boar Run', area: 'Hollowbough', theme: 'forest', w: 1600, h: 560, tiers: 2, mobs: [['boar', 8]], town: 'h1' },
   h4: { name: 'Mossy Deep', area: 'Hollowbough', theme: 'forest', w: 1500, h: 640, tiers: 3, mobs: [['mossboar', 5], ['elder_sprout', 4]], town: 'h1' },
-  h5: { name: 'Old Oak Crown', area: 'Hollowbough', theme: 'forest', w: 900, h: 1000, tiers: 9, mobs: [['elder_sprout', 6], ['cap', 4]], town: 'h1', rare: 'kingcap' },
+  h5: { name: 'Old Oak Crown', area: 'Hollowbough', theme: 'forest', w: 760, h: 1500, style: 'vertical', tiers: 9, mobs: [['elder_sprout', 6], ['cap', 4]], town: 'h1', rare: 'kingcap' },
   hg: { name: 'Hidden Grove', area: 'Hollowbough', theme: 'forest', w: 800, h: 480, tiers: 1, mobs: [], town: 'h1', hidden: true, chest: 520, npcs: [['grove_spirit', 300]] },
   c1: { name: 'Cindercrag', area: 'Cindercrag', theme: 'cliffs', w: 1000, h: 520, kind: 'town', tiers: 1, npcs: [['ysolde', 300], ['brakka', 520], ['crag_shop', 720]], travel: 420, town: 'c1' },
   c2: { name: 'Beetle Scree', area: 'Cindercrag', theme: 'cliffs', w: 1400, h: 560, tiers: 2, mobs: [['beetle', 9]], town: 'c1' },
   c3: { name: 'Quarry Steps', area: 'Cindercrag', theme: 'cliffs', w: 1300, h: 720, tiers: 4, mobs: [['beetle', 5], ['golem', 3]], town: 'c1' },
   c4: { name: 'Golem Shelf', area: 'Cindercrag', theme: 'cliffs', w: 1500, h: 560, tiers: 2, mobs: [['golem', 8]], town: 'c1' },
-  c5: { name: 'Ember Ledge', area: 'Cindercrag', theme: 'cliffs', w: 1000, h: 1000, tiers: 9, mobs: [['ember_beetle', 8]], town: 'c1', rare: 'ironshell' },
+  c5: { name: 'Ember Ledge', area: 'Cindercrag', theme: 'cliffs', w: 760, h: 1500, style: 'vertical', tiers: 9, mobs: [['ember_beetle', 8]], town: 'c1', rare: 'ironshell' },
   l1: { name: 'Lumen Spire', area: 'Lumen Spire', theme: 'lake', w: 1000, h: 520, kind: 'town', tiers: 1, npcs: [['sorrel', 300], ['quill', 520], ['spire_shop', 720]], travel: 420, town: 'l1' },
   l2: { name: 'Lakeshore Lights', area: 'Lumen Spire', theme: 'lake', w: 1400, h: 560, tiers: 2, mobs: [['wisp', 9]], town: 'l1' },
-  l3: { name: 'Floating Shelves', area: 'Lumen Spire', theme: 'lake', w: 1000, h: 1000, tiers: 9, wood: true, mobs: [['wisp', 4], ['page', 4]], town: 'l1' },
+  l3: { name: 'Floating Shelves', area: 'Lumen Spire', theme: 'lake', w: 760, h: 1500, style: 'vertical', tiers: 9, wood: true, mobs: [['wisp', 4], ['page', 4]], town: 'l1' },
   l4: { name: 'Drowned Stacks', area: 'Lumen Spire', theme: 'lake', w: 1500, h: 640, tiers: 3, mobs: [['page', 7]], town: 'l1' },
   l5: { name: 'Moonmere', area: 'Lumen Spire', theme: 'lake', w: 1500, h: 560, tiers: 2, mobs: [['moonmoth', 8]], town: 'l1', rare: 'inkwell' },
   s1: { name: 'Saltmarrow', area: 'Saltmarrow', theme: 'harbour', w: 1000, h: 520, kind: 'town', tiers: 1, npcs: [['nell', 300], ['bry', 520], ['salt_shop', 720]], travel: 420, town: 's1' },
@@ -670,6 +671,11 @@ const MAPS = {
   s3: { name: 'Under-Pier', area: 'Saltmarrow', theme: 'harbour', w: 1400, h: 640, tiers: 3, wood: true, mobs: [['rat', 4], ['bilgecrab', 5]], town: 's1' },
   s4: { name: 'Sewer Run', area: 'Saltmarrow', theme: 'harbour', w: 1600, h: 560, tiers: 2, mobs: [['brinerat', 8]], town: 's1' },
   s5: { name: 'Wreck Reef', area: 'Saltmarrow', theme: 'harbour', w: 1500, h: 640, tiers: 3, wood: true, mobs: [['brute', 6], ['brinerat', 2]], town: 's1', rare: 'whiskers' },
+  // roads from Kettle Cross to the four class towns, walked on the way to a first job
+  rh: { name: 'Hollowbough Road', area: 'Thornmere Roads', theme: 'forest', w: 1500, h: 560, tiers: 2, mobs: [['sprout', 4], ['cap', 4]], town: 'k1' },
+  rc: { name: 'Cindercrag Road', area: 'Thornmere Roads', theme: 'cliffs', w: 1500, h: 640, tiers: 3, mobs: [['crab', 4], ['beetle', 3]], town: 'k1' },
+  rl: { name: 'Lumen Road', area: 'Thornmere Roads', theme: 'lake', w: 1500, h: 560, tiers: 2, mobs: [['sprout', 4], ['wisp', 4]], town: 'k1' },
+  rs: { name: 'Salt Road', area: 'Thornmere Roads', theme: 'harbour', w: 1500, h: 560, tiers: 2, wood: true, mobs: [['crab', 4], ['rat', 4]], town: 'k1' },
   o1: { name: 'Thornfield', area: 'Kettle Cross Outskirts', theme: 'outskirts', w: 1600, h: 560, tiers: 2, mobs: [['thornling', 6], ['moth', 3]], town: 'k1' },
   o2: { name: 'Lantern Road', area: 'Kettle Cross Outskirts', theme: 'outskirts', w: 1500, h: 640, tiers: 3, mobs: [['moth', 6], ['thornling', 3]], town: 'k1', rare: 'matron' },
   p1: { name: 'Pond Shallows', area: 'Hollow Pond', theme: 'pond', w: 1300, h: 560, tiers: 2, mobs: [['pondslime', 7], ['sporecap', 2]], town: 'h1' },
@@ -680,7 +686,7 @@ const MAPS = {
   r2: { name: 'Rootway', area: 'Labyrinth of Roots', theme: 'roots', w: 1400, h: 720, tiers: 4, mobs: [['crawler', 4], ['hushwisp', 4]], town: 'k1' },
   r3: { name: 'Lamp-heart Chamber', area: 'Labyrinth of Roots', theme: 'roots', w: 1100, h: 640, tiers: 3, mobs: [['hushwisp', 4]], town: 'k1', puzzle: true },
   r4: { name: 'The Tangle', area: 'Labyrinth of Roots', theme: 'roots', w: 1500, h: 640, tiers: 3, mobs: [['rootknight', 4], ['crawler', 4]], town: 'k1' },
-  r5: { name: 'Deep Roots', area: 'Labyrinth of Roots', theme: 'roots', w: 1100, h: 1000, tiers: 9, mobs: [['hushwisp', 5], ['rootknight', 3]], town: 'k1' },
+  r5: { name: 'Deep Roots', area: 'Labyrinth of Roots', theme: 'roots', w: 760, h: 1500, style: 'vertical', tiers: 9, mobs: [['hushwisp', 5], ['rootknight', 3]], town: 'k1' },
   r6: { name: 'Warden\'s Antechamber', area: 'Labyrinth of Roots', theme: 'roots', w: 800, h: 480, kind: 'town', tiers: 1, npcs: [['root_keeper', 300]], travel: 520, town: 'r6' },
   r7: { name: 'The Gatewarden\'s Hall', area: 'Labyrinth of Roots', theme: 'roots', w: 1000, h: 480, kind: 'boss', boss: 'gatewarden', fixed: 'arena', town: 'r6' },
   stair: { name: 'The Stair', area: 'The Tower', theme: 'meadow', w: 800, h: 480, kind: 'town', tiers: 1, npcs: [['stair_odile', 360]], town: 'stair', ending: true }
@@ -689,7 +695,8 @@ const MAPS = {
 const LINKS = [
   ['d1', 'r', 'd2', 'l'], ['d2', 'r', 'd3', 'l'], ['d3', 'r', 'd4', 'l'], ['d4', 'r', 'd5', 'l'], ['d5', 'r', 'd6', 'l'], ['d6', 'r', 'd7', 'l'],
   ['d7', 'r', 'k1', 'l'],
-  ['k1', 'd@200', 'h1', 'd@120', 'Hollowbough Road'], ['k1', 'd@450', 'c1', 'd@120', 'Cindercrag Road'], ['k1', 'd@860', 'l1', 'd@120', 'Lumen Road'], ['k1', 'd@1060', 's1', 'd@120', 'Salt Road'],
+  ['k1', 'd@200', 'rh', 'l', 'Hollowbough Road'], ['rh', 'r', 'h1', 'd@120'], ['k1', 'd@450', 'rc', 'l', 'Cindercrag Road'], ['rc', 'r', 'c1', 'd@120'],
+  ['k1', 'd@860', 'rl', 'l', 'Lumen Road'], ['rl', 'r', 'l1', 'd@120'], ['k1', 'd@1060', 'rs', 'l', 'Salt Road'], ['rs', 'r', 's1', 'd@120'],
   ['k1', 'r', 'o1', 'l'], ['o1', 'r', 'o2', 'l'], ['o2', 'r', 'r1', 'l'],
   ['h1', 'l', 'h2', 'r'], ['h1', 'r', 'h3', 'l'], ['h3', 'r', 'h4', 'l'], ['h4', 'tl', 'h5', 'l'], ['h4', 'r', 'p1', 'l'], ['h5', 'tr', 'hg', 'l'],
   ['c1', 'r', 'c2', 'l'], ['c2', 'r', 'c3', 'l'], ['c3', 'r', 'c4', 'l'], ['c4', 'r', 'c5', 'l'],
@@ -745,17 +752,18 @@ function layoutMap(id) {
       }
     }
   }
+  if (!M.fixed && !M.bridge && M.kind !== 'town') addSlopes(M, segs, floorY);
   if (!M.fixed && !M.bridge) {
     // ropes: every raised platform gets one or two ropes down to whatever is beneath it
     for (const s of segs) {
-      if (s.floor) continue;
+      if (s.floor || s.slope || s.noRope) continue;
       const n = (s.x2 - s.x1) > 300 ? 2 : 1;
       let made = 0;
       for (let tries = 0; tries < 12 && made < n; tries++) {
         const x = Math.round(s.x1 + 18 + srand() * (s.x2 - s.x1 - 36));
         if (ropes.some(r => Math.abs(r.x - x) < 40 && r.top === s.y)) continue;
         let below = null;
-        for (const o of segs) if (o.y > s.y && x >= o.x1 + 6 && x <= o.x2 - 6 && (!below || o.y < below.y)) below = o;
+        for (const o of segs) if (!o.slope && o.y > s.y && x >= o.x1 + 6 && x <= o.x2 - 6 && (!below || o.y < below.y)) below = o;
         if (!below) continue;
         if (made === 0 && tries < 8 && below.y - s.y > TIER * 1.5) continue;   // prefer short ropes
         ropes.push({ x, top: s.y, bottom: below.y }); made++;
@@ -777,6 +785,7 @@ function pickStyle(M) {
 }
 function genStyled(M, segs, floorY) {
   const top = Math.max(70, floorY - (M.tiers || 2) * TIER);
+  if (M.style === 'vertical') return genVertical(M, segs, floorY);
   if (M.style === 'islands') {
     // many short floating platforms at uneven heights
     const rows = Math.max(2, Math.round((floorY - top) / 64));
@@ -797,9 +806,9 @@ function genStyled(M, segs, floorY) {
     // rising and falling terraces you can walk and jump up, with a ledge or two above
     let x = 80 + srand() * 100, h = 1;
     while (x < M.w - 140) {
-      const len = 120 + srand() * 140, y = floorY - h * 42;
+      const len = 120 + srand() * 140, y = floorY - h * 20;
       segs.push({ x1: Math.round(x), x2: Math.round(Math.min(x + len, M.w - 40)), y });
-      x += len - 10; h += srand() < 0.6 ? 1 : -1; h = clamp(h, 1, Math.max(1, Math.floor((floorY - top) / 42)));
+      x += len - 10; h += srand() < 0.6 ? 1 : -1; h = clamp(h, 1, Math.max(1, Math.floor((floorY - top) / 20)));
     }
     for (let i = 0; i < 2; i++) { const x0 = 100 + srand() * (M.w - 400); segs.push({ x1: Math.round(x0), x2: Math.round(x0 + 160 + srand() * 120), y: Math.round(top + srand() * 30) }); }
   }
@@ -816,7 +825,7 @@ function layoutBluff(M) {
     { x1: 700, x2: 1060, y: 320 }, { x1: 1380, x2: 1540, y: 320 },
     { x1: 560, x2: 612, y: 628, wood: true }, { x1: 1040, x2: 1092, y: 452, wood: true }, { x1: 1336, x2: 1372, y: 364, wood: true }
   ];
-  M.ropes = [[300, 584, 672], [800, 584, 672], [1300, 584, 672], [400, 496, 584], [940, 496, 584], [1200, 496, 584], [340, 408, 496], [640, 408, 496], [1150, 408, 496], [760, 320, 408]]
+  M.ropes = [[300, 584, 672], [800, 584, 672], [1300, 584, 672], [400, 496, 584], [940, 496, 584], [1200, 496, 584], [340, 408, 496], [640, 408, 496], [1150, 408, 496], [760, 320, 408], [1460, 320, 408]]
     .map(([x, top, bottom]) => ({ x, top, bottom }));
   M.mobs = [['slime', 8], ['sprout', 6], ['crab', 7]];
   M.bluffLantern = { x: 880, y: 320 };
@@ -826,19 +835,19 @@ function layoutBluff(M) {
   M.built = true;
   return M;
 }
-function topSeg(M) { let t = null; for (const s of M.segs) if (!s.floor && (!t || s.y < t.y || (s.y === t.y && s.x2 > t.x2))) t = s; return t || M.segs[0]; }
+function topSeg(M) { let t = null; for (const s of M.segs) if (!s.floor && !s.slope && (!t || s.y < t.y || (s.y === t.y && s.x2 > t.x2))) t = s; return t || M.segs[0]; }
 function placeExtras(M) {
   // lamps: one every so often on the floor and on a few platforms
   const lamps = [];
   const F = M.segs[0];
   const step = M.kind === 'town' ? 170 : 300;
   for (let x = 90 + srand() * 80; x < M.w - 60; x += step + srand() * 120) lamps.push({ x: Math.round(x), y: F.y, ph: srand() * 6 });
-  for (const s of M.segs) if (!s.floor && srand() < (THEMES[M.theme].cave ? 0.5 : 0.3)) lamps.push({ x: Math.round(s.x1 + 14 + srand() * (s.x2 - s.x1 - 28)), y: s.y, ph: srand() * 6 });
+  for (const s of M.segs) if (!s.floor && !s.slope && srand() < (THEMES[M.theme].cave ? 0.5 : 0.3)) lamps.push({ x: Math.round(s.x1 + 14 + srand() * (s.x2 - s.x1 - 28)), y: s.y, ph: srand() * 6 });
   M.lamps = lamps;
   const shrooms = [];
   const dens = M.theme === 'pond' ? 1.6 : M.theme === 'forest' || M.theme === 'roots' ? 0.8 : M.theme === 'beach' ? 0.6 : 0.25;
   for (const s of M.segs) {
-    if (s.wood || s.bridge) continue;
+    if (s.wood || s.bridge || s.slope) continue;
     const n = Math.round((s.x2 - s.x1) / 180 * dens);
     for (let i = 0; i < n; i++) shrooms.push({ x: Math.round(s.x1 + 12 + srand() * (s.x2 - s.x1 - 24)), y: s.y, ph: srand() * 6, pink: M.theme === 'roots' || srand() < 0.2 });
   }
@@ -866,6 +875,87 @@ function portalsOf(id) {
   return out;
 }
 const TRAVEL_POINTS = Object.keys(MAPS).filter(id => MAPS[id].travel);
+
+// ---------------------------------------------------------------- slopes and vertical climbs
+// A sloped platform: { slope: true, x1, y1, x2, y2, y } where y is the higher end (for sorting).
+function slopeSeg(x1, y1, x2, y2, o) { return Object.assign({ slope: true, x1: Math.round(x1), x2: Math.round(x2), y1: Math.round(y1), y2: Math.round(y2), y: Math.min(Math.round(y1), Math.round(y2)) }, o || {}); }
+// Some flat platforms become humps or dips; some low platforms get a ramp you hop onto from the ground.
+function addSlopes(M, segs, F) {
+  if (M.style === 'vertical') return;
+  const raised = segs.filter(s => !s.floor && !s.slope && !s.deco);
+  for (const s of raised.slice()) {
+    const w = s.x2 - s.x1;
+    if (w < 200 || srand() > 0.35) continue;
+    const q = Math.round(w * (0.22 + srand() * 0.1)), h = Math.round((srand() < 0.6 ? 1 : -1) * (8 + srand() * 10));
+    const a = s.x1 + q, b = s.x2 - q, i = segs.indexOf(s), o = { wood: s.wood };
+    segs.splice(i, 1, slopeSeg(s.x1, s.y, a, s.y - h, o), { x1: a, x2: b, y: s.y - h, wood: s.wood }, slopeSeg(b, s.y - h, s.x2, s.y, o));
+  }
+  if (srand() < 0.75) {
+    const low = segs.filter(s => !s.floor && !s.slope && F - s.y > 30 && F - s.y <= 110).sort(() => srand() - 0.5);
+    let made = 0;
+    for (const s of low) {
+      if (made >= 2) break;
+      const rise = F - 8 - s.y, run = Math.round(rise * (1.6 + srand() * 0.5)), right = srand() < 0.5;
+      const xa = right ? s.x2 : s.x1, xb = right ? s.x2 + run : s.x1 - run;
+      if (xb < 120 || xb > M.w - 120) continue;
+      if (segs.some(o => o !== s && !o.floor && Math.min(xa, xb) < o.x2 && Math.max(xa, xb) > o.x1 && o.y > s.y - 10 && o.y < F - 4)) continue;
+      segs.push(right ? slopeSeg(xa, s.y, xb, F - 8, { wood: true, ramp: true }) : slopeSeg(xb, F - 8, xa, s.y, { wood: true, ramp: true }));
+      made++;
+    }
+  }
+}
+// Tall, narrow maps you climb: ramps, ledges reached by rope, and little hop-up steps, zigzagging to the top.
+function genVertical(M, segs, F) {
+  const W = M.w;
+  let cur = { x1: 40, x2: W - 40, y: F }, side = srand() < 0.5 ? -1 : 1, n = 0;
+  while (cur.y > 150) {
+    const r = srand(), mid = W / 2;
+    let next;
+    if (r < 0.38) {
+      // ramp up from the end of this platform, then a landing
+      const rise = 46 + Math.round(srand() * 30), run = Math.round(rise * (1.7 + srand() * 0.4)), land = 110 + Math.round(srand() * 70);
+      let start = side > 0 ? Math.min(cur.x2, mid + 60) : Math.max(cur.x1, mid - 60);
+      if (cur === segs[0] || cur.y === F) start = side > 0 ? 120 : W - 120;
+      let end = start + side * run;
+      if (end + side * land > W - 30 || end + side * land < 30) { side = -side; start = side > 0 ? Math.max(cur.x1, 60) : Math.min(cur.x2, W - 60); end = start + side * run; }
+      const y0 = cur.y === F ? F - 8 : cur.y, y1 = y0 - rise;
+      segs.push(side > 0 ? slopeSeg(start, y0, end, y1, { wood: !!M.wood }) : slopeSeg(end, y1, start, y0, { wood: !!M.wood }));
+      next = side > 0 ? { x1: end, x2: Math.min(W - 30, end + land), y: y1 } : { x1: Math.max(30, end - land), x2: end, y: y1 };
+      segs.push(Object.assign({ wood: !!M.wood && srand() < 0.5, noRope: true }, next));
+    } else if (r < 0.75) {
+      // a ledge above, reached by a rope from this platform
+      const up = 64 + Math.round(srand() * 22), wdt = 150 + Math.round(srand() * 110);
+      const ov = 60 + Math.round(srand() * 30);
+      let x1 = side > 0 ? cur.x2 - ov : cur.x1 + ov - wdt;
+      x1 = clamp(x1, 30, W - 30 - wdt);
+      next = { x1, x2: x1 + wdt, y: cur.y - up, wood: !!M.wood && srand() < 0.5 };
+      segs.push(next);
+    } else {
+      // little steps you hop up
+      let x = side > 0 ? cur.x2 - 50 : cur.x1 - 20, y = cur.y;
+      if (x < 30 || x > W - 100) { side = -side; x = side > 0 ? cur.x2 - 50 : cur.x1 - 20; }
+      x = clamp(x, 30, W - 100) - side * 50;
+      for (let k = 0; k < 3; k++) {
+        y -= 18; x = clamp(x + side * 50, 30, W - 100);
+        next = { x1: Math.round(x), x2: Math.round(x + 70), y, wood: true, noRope: true };
+        segs.push(next);
+      }
+      next = { x1: clamp(next.x1 - 40, 30, W - 200), x2: 0, y: y - 18 };
+      next.x2 = next.x1 + 150; segs.push(next);
+    }
+    cur = next; side = -side; n++;
+  }
+  // a wide top platform for the way out
+  const top = { x1: 60, x2: W - 60, y: cur.y - 70 };
+  if (top.y > 60) segs.push(top);
+}
+// ropes end above the ground, so you jump to catch them; ropes short enough to jump are dropped
+function prepRopes(M) {
+  if (M.ropesPrepped) return;
+  M.ropes = M.ropes.filter(r => r.bottom - r.top > 26);
+  for (const r of M.ropes) { r.foot = r.bottom; r.bottom = r.foot - 18; }
+  M.ropesPrepped = true;
+}
 
 // =====================================================================
 //  NPCs and quests for floor 1
@@ -922,7 +1012,7 @@ Q('m4', { main: true, giver: 'brannoch', to: 'odile', name: 'Across the Bridge',
 Q('m5', { main: true, giver: 'odile', name: 'The Forgetful Guild', lvl: 7, pre: ['m4'],
   text: 'The Guild should know what your spark means. We don\'t. Each of the four class masters remembers a piece of the old story: Ysolde in Cindercrag, Sorrel in Lumen Spire, Rue in Hollowbough, Nell in Saltmarrow. The roads leave from this square. Visit them all, and when you reach level 10, train with one of them.',
   done: 'Four pieces. "The lanterns were lit by the first climbers." "Every floor has a warden." "The Hush is not weather." "Something below is listening." And now you wear a master\'s colours. Good.',
-  goal: [{ talk: 'ysolde' }, { talk: 'sorrel' }, { talk: 'rue' }, { talk: 'nell' }, { cls: true, label: 'Choose a class at level 10' }], reward: { xpf: 0.5, glim: 300, items: [['scroll_steady', 2]] } });
+  goal: [{ talk: 'ysolde' }, { talk: 'sorrel' }, { talk: 'rue' }, { talk: 'nell' }, { cls: true, label: 'Choose a class at level 8' }], reward: { xpf: 0.5, glim: 300, items: [['scroll_steady', 2]] } });
 Q('m7', { main: true, giver: 'odile', name: 'Spores on the Wind', lvl: 14, pre: ['m5'],
   text: 'Hollowbough\'s hunters report spores drifting out of Hollow Pond, past Mossy Deep. Grey spores. Go into the pond caves and bring me 8 Spore Sacs so we can see what they carry.',
   done: 'Grey inside. Hush, grown into the spores like mould. Something in that pond is sick, and it\'s spreading.',
@@ -950,10 +1040,10 @@ Q('m12', { main: true, giver: 'root_keeper', to: 'stair_odile', name: 'The Stair
   goal: [{ talk: 'stair_odile' }], reward: { xpf: 0.3, glim: 500 } });
 // class questlines
 const CLASS_QUESTS = {
-  vanguard: { master: 'ysolde', q: [['Stand Your Ground', 10, 'kill', 'beetle', 15], ['Cliffsteel', 13, 'item', 'beetle_shell', 10, 'vanguard_w1'], ['Hold the Shelf', 17, 'kill', 'golem', 12]] },
-  arcanist: { master: 'sorrel', q: [['Lights on the Lake', 10, 'kill', 'wisp', 15], ['Lakeglass', 13, 'item', 'wisp_essence', 10, 'arcanist_w1'], ['Moon over the Mere', 17, 'kill', 'moonmoth', 12]] },
-  ranger: { master: 'rue', q: [['Caps and Hops', 10, 'kill', 'cap', 15], ['A Better Bow', 13, 'item', 'boar_tusk', 8, 'ranger_w1'], ['The Mossback Boars', 16, 'kill', 'mossboar', 12]] },
-  shade: { master: 'nell', q: [['Rats in the Ropes', 10, 'kill', 'rat', 15], ['Saltsteel', 13, 'item', 'bilge_claw', 10, 'shade_w1'], ['Break the Brutes', 17, 'kill', 'brute', 10]] }
+  vanguard: { master: 'ysolde', q: [['Stand Your Ground', 8, 'kill', 'beetle', 15], ['Cliffsteel', 12, 'item', 'beetle_shell', 10, 'vanguard_w1'], ['Hold the Shelf', 17, 'kill', 'golem', 12]] },
+  arcanist: { master: 'sorrel', q: [['Lights on the Lake', 8, 'kill', 'wisp', 15], ['Lakeglass', 12, 'item', 'wisp_essence', 10, 'arcanist_w1'], ['Moon over the Mere', 17, 'kill', 'moonmoth', 12]] },
+  ranger: { master: 'rue', q: [['Caps and Hops', 8, 'kill', 'cap', 15], ['A Better Bow', 12, 'item', 'boar_tusk', 8, 'ranger_w1'], ['The Mossback Boars', 16, 'kill', 'mossboar', 12]] },
+  shade: { master: 'nell', q: [['Rats in the Ropes', 8, 'kill', 'rat', 15], ['Saltsteel', 12, 'item', 'bilge_claw', 10, 'shade_w1'], ['Break the Brutes', 17, 'kill', 'brute', 10]] }
 };
 const CQ_TEXT = [
   'First lesson: practice on something that fights back. The ones nearby will do. Come back when you\'ve beaten a few.',
@@ -1132,7 +1222,7 @@ Object.assign(MAPS, {
   g4: { name: 'Hushfall Glade', area: 'Gloamwood', floor: 2, theme: 'gloam', w: 1400, h: 640, tiers: 3, mobs: [['gloamwisp', 4], ['hound', 4]], town: 'e1' },
   g5: { name: 'The Black Pines', area: 'Gloamwood', floor: 2, theme: 'gloam', w: 1600, h: 640, tiers: 3, mobs: [['hound', 5], ['candlemoth', 3]], town: 'e1', rare: 'lanternjaw' },
   g6: { name: 'Old Lamp Road', area: 'Gloamwood', floor: 2, theme: 'gloam', w: 1600, h: 560, tiers: 2, mobs: [['candlemoth', 5], ['barkling', 3]], town: 'e1' },
-  g7: { name: 'The Rope Lift', area: 'Gloamwood', floor: 2, theme: 'canopy', w: 900, h: 1000, tiers: 9, mobs: [['barkling', 5], ['candlemoth', 3]], town: 'e1' },
+  g7: { name: 'The Rope Lift', area: 'Gloamwood', floor: 2, theme: 'canopy', w: 760, h: 1500, style: 'vertical', tiers: 9, mobs: [['barkling', 5], ['candlemoth', 3]], town: 'e1' },
   w1: { name: 'Candlewick', area: 'Candlewick', floor: 2, theme: 'ember', w: 1100, h: 520, kind: 'town', tiers: 1, npcs: [['mael', 320], ['aba', 560], ['wick_shop', 800]], travel: 440, town: 'w1' },
   w2: { name: 'Canopy Walk', area: 'Candlewick', floor: 2, theme: 'canopy', w: 1500, h: 640, tiers: 3, wood: true, mobs: [['thornshade', 4], ['barkling', 4]], town: 'w1' },
   w3: { name: 'Owl Hollow', area: 'Candlewick', floor: 2, theme: 'canopy', w: 1500, h: 640, tiers: 3, wood: true, mobs: [['owl', 5], ['thornshade', 3]], town: 'w1' },
@@ -1254,7 +1344,7 @@ SK('reaving_sweep', { cls: 'reaver', name: 'Reaving Sweep', kind: 'attack', mp: 
 SK('bloodlust', { cls: 'reaver', name: 'Bloodlust', kind: 'buff', mp: () => 16, cd: 1, dur: () => 60, desc: lv => `Damage +${15 + lv}% but defence -10% for 60s.`, buff: lv => ({ dmgPct: 15 + lv, defPct: -10 }) });
 SK('two_hand', { cls: 'reaver', name: 'Two-Hand Mastery', kind: 'passive', desc: lv => `Damage +${3 * lv}%, critical chance +${lv}%.`, passive: lv => ({ dmgPct: 3 * lv, crit: lv }) });
 SK('leap_strike', { cls: 'reaver', name: 'Leap Strike', kind: 'move', mp: () => 14, cd: lv => 3 - lv * 0.1, dist: lv => 80 + 3 * lv, desc: lv => `Leap ${80 + 3 * lv}px forward and crash down, hitting up to 5 enemies for ${pct(2 + 0.12 * lv)}.`,
-  fx: lv => { P.vx = P.face * (80 + 3 * lv) / 0.45; P.vy = -300; P.onGround = false; P.ground = null; P.vaultT = 0.45; P.landFx = () => { fxArea(P.x, P.y - 10, 50, 2 + 0.12 * lv, 5, null, '#e43b44'); shake = 4; sfx.stomp(); }; sfx.jump(); } });
+  fx: lv => { P.vx = P.face * (80 + 3 * lv) / 0.45; P.vy = -220; P.onGround = false; P.ground = null; P.vaultT = 0.45; P.landFx = () => { fxArea(P.x, P.y - 10, 50, 2 + 0.12 * lv, 5, null, '#e43b44'); shake = 4; sfx.stomp(); }; sfx.jump(); } });
 SK('whirlwind', { cls: 'reaver', name: 'Whirlwind', kind: 'attack', unlock: 32, mp: lv => 26 + lv, cd: 2, desc: lv => `Spin three times, each spin hitting up to 6 enemies around you for ${pct(1 + 0.08 * lv)}.`,
   fx: lv => { for (let i = 0; i < 3; i++) after(i * 0.16, () => fxMelee(60, 1 + 0.08 * lv, 6, '#e43b44', true)); } });
 // ---- Pyromancer
@@ -1304,6 +1394,146 @@ SK('starfall', { cls: 'starthrower', name: 'Starfall', kind: 'attack', unlock: 3
   fx: lv => { const x = P.x + P.face * 70, y = P.y; for (let k = 0; k < 2; k++) after(0.2 + k * 0.25, () => { for (let i = 0; i < 10; i++) parts.push({ x: x + (Math.random() - 0.5) * 90, y: y - 110, vx: 0, vy: 420, t: 0, life: 0.25, col: '#c9ccd6', g: 0, streak: true }); fxArea(x, y - 10, 50, 1.2 + 0.08 * lv, 6, null, '#c9ccd6'); }); sfx.shoot(); } });
 
 // =====================================================================
+//  gear rule: equipment for levels ending in 5 is crafted, never sold;
+//  equipment for levels ending in 0 is sold in shops, never crafted.
+//  Boss drops, relics, rares and lanterns are outside the rule.
+// =====================================================================
+const isCraftTier = d => d.lvl % 10 === 5 && !d.rare && !d.relic && d.slot !== 'lantern';
+const isShopTier = d => d.lvl > 0 && d.lvl % 10 === 0 && !d.rare && !d.relic && d.slot !== 'lantern';
+
+// trainee weapons, handed over by the class master at level 8 (the level-10 weapon is then a shop upgrade)
+const TRAINEE = { vanguard: 'Trainee Sword', arcanist: 'Trainee Wand', ranger: 'Trainee Bow', shade: 'Trainee Knives' };
+for (const c in TRAINEE) { EQUIP[c + '_w0'].lvl = 10; eq(c + '_wt', { name: TRAINEE[c], slot: 'weapon', cls: c, lvl: FIRST_JOB, att: 26, icon: WEAPON_LINES[c].icon, col: '#94b0c2', price: 60 }); }
+for (const c in TRAINEE) { const d = EQUIP[c + '_w5']; if (!d.price) d.price = 9000; }
+for (const slot in ARMOUR_SLOTS) { const d = EQUIP[slot + '_6']; if (d && !d.price) d.price = slot === 'top' ? 7500 : 5000; }
+
+// crafting recipes: drop shop-tier equipment, add the missing craft tiers (level 5 gear)
+for (let i = RECIPES.length - 1; i >= 0; i--) { const d = EQUIP[RECIPES[i].out]; if (d && isShopTier(d)) RECIPES.splice(i, 1); }
+R('forge', 'ash_cudgel', 1, [['slime_gel', 8], ['seed_husk', 4]], 60, 5);
+['hat', 'top', 'bottom', 'shoes', 'gloves'].forEach((slot, i) => {
+  const m = ['slime_gel', 'seed_husk', 'crab_claw', 'slime_gel', 'crab_claw'];
+  R('forge', slot + '_1', 1, [[m[i], 5], [m[(i + 2) % 5], 3]], 40, 5);
+});
+
+// shops: take crafted tiers out, put the shop tiers in
+const ARMOUR_OF = t => ['hat', 'top', 'bottom', 'shoes', 'gloves'].map(s => s + '_' + t);
+const CLASS_SHOP = { hollow_shop: 'ranger', crag_shop: 'vanguard', spire_shop: 'arcanist', salt_shop: 'shade' };
+for (const id in NPCS) {
+  const n = NPCS[id]; if (!n.shop) continue;
+  n.shop = n.shop.filter(x => !(EQUIP[x] && isCraftTier(EQUIP[x])));
+  if (CLASS_SHOP[id]) n.shop.push(CLASS_SHOP[id] + '_w2');
+}
+NPCS.garran.shop = NPCS.garran.shop.filter(x => !EQUIP[x]).concat(['vanguard_w0', 'arcanist_w0', 'ranger_w0', 'shade_w0', 'vanguard_w2', 'arcanist_w2', 'ranger_w2', 'shade_w2'], ARMOUR_OF(2), ARMOUR_OF(4));
+NPCS.hobb.shop = NPCS.hobb.shop.filter(x => !EQUIP[x]).concat(['vanguard_w5', 'arcanist_w5', 'ranger_w5', 'shade_w5'], ARMOUR_OF(6));
+NPCS.wick_shop.shop = NPCS.wick_shop.shop.filter(x => !EQUIP[x]).concat(ARMOUR_OF(6));
+// Pell on Driftwood Isle can now patch together level 5 gear
+NPCS.pell.craft = 'forge';
+
+// =====================================================================
+//  skills, part two: more skills for everyone, no cooldowns on actives,
+//  and training with glim and materials instead of skill points.
+// =====================================================================
+
+// ---------------------------------------------------------------- new skills
+function NS(id, o) { SKILLS[id] = Object.assign({ max: 10 }, o); }
+// Castaway skills: everyone keeps these for good
+NS('stone_toss', { cls: 'castaway', name: 'Stone Toss', kind: 'attack', unlock: 5, mp: lv => 4 + Math.floor(lv / 4),
+  desc: lv => `Throw a stone up to 150px for ${pc(1.3 + 0.08 * lv)} damage.`, fx: lv => { fxShot('stone', 1.3 + 0.08 * lv); sfx.shoot(); } });
+NS('hardy', { cls: 'castaway', name: 'Hardy', kind: 'passive', unlock: 4, desc: lv => `Maximum HP +${2 * lv}%.`, passive: lv => ({ hpPct: 2 * lv }) });
+NS('quick_feet', { cls: 'castaway', name: 'Quick Feet', kind: 'passive', unlock: 6, desc: lv => `Walking speed +${lv}.`, passive: lv => ({ speed: lv }) });
+NS('second_wind', { cls: 'castaway', name: 'Second Wind', kind: 'buff', unlock: 7, mp: () => 10, dur: () => 60,
+  desc: lv => `For 60s: defence +${3 + lv} and walking speed +${4 + Math.floor(lv / 2)}.`, buff: lv => ({ def: 3 + lv, speed: 4 + Math.floor(lv / 2) }) });
+NS('thrifty', { cls: 'castaway', name: 'Thrifty', kind: 'passive', unlock: 7, desc: lv => `Potions restore ${4 * lv}% more.`, passive: lv => ({ potPct: 4 * lv }) });
+// one more buff and passive for each first-job class, at level 15
+NS('war_cry', { cls: 'vanguard', name: 'War Cry', kind: 'buff', unlock: 15, mp: () => 14, dur: () => 90, desc: lv => `Damage +${8 + lv}% for 90s.`, buff: lv => ({ dmgPct: 8 + lv }) });
+NS('brace', { cls: 'vanguard', name: 'Brace', kind: 'passive', unlock: 15, desc: lv => `Defence +${2 * lv}%, and ${lv}% more HP.`, passive: lv => ({ defPct: 2 * lv, hpPct: lv }) });
+NS('arcane_focus', { cls: 'arcanist', name: 'Arcane Focus', kind: 'buff', unlock: 15, mp: () => 16, dur: () => 90, desc: lv => `Damage +${8 + lv}% for 90s.`, buff: lv => ({ dmgPct: 8 + lv }) });
+NS('spell_mastery', { cls: 'arcanist', name: 'Spell Mastery', kind: 'passive', unlock: 15, desc: lv => `Critical chance +${lv}%, critical damage +${5 * lv}%.`, passive: lv => ({ crit: lv, critDmg: 0.05 * lv }) });
+NS('quickdraw', { cls: 'ranger', name: 'Quickdraw', kind: 'buff', unlock: 15, mp: () => 14, dur: () => 90, desc: lv => `Damage +${8 + lv}% for 90s.`, buff: lv => ({ dmgPct: 8 + lv }) });
+NS('fleet', { cls: 'ranger', name: 'Fleet', kind: 'passive', unlock: 15, desc: lv => `Walking speed +${lv}, dodge +${Math.ceil(lv / 2)}%.`, passive: lv => ({ speed: lv, dodge: Math.ceil(lv / 2) }) });
+NS('killing_spree', { cls: 'shade', name: 'Killing Spree', kind: 'buff', unlock: 15, mp: () => 14, dur: () => 90, desc: lv => `Critical chance +${5 + lv}% and critical damage +${10 + 2 * lv}% for 90s.`, buff: lv => ({ crit: 5 + lv, critDmg: 0.1 + 0.02 * lv }) });
+NS('venom', { cls: 'shade', name: 'Venom', kind: 'passive', unlock: 15, desc: lv => `Damage +${2 * lv}%.`, passive: lv => ({ dmgPct: 2 * lv }) });
+
+// ---------------------------------------------------------------- no cooldowns on actives
+// Attacks and movement skills are limited by MP and by how long they take to perform, as in the old games.
+const HEAVY = ['ground_slam', 'arrow_rain', 'bulwark_slam', 'whirlwind', 'flame_wall', 'meteor', 'sanctuary', 'arrow_storm', 'assassinate', 'starfall', 'blast_trap', 'snare_net', 'heal', 'chain_spark', 'mark'];
+for (const id in SKILLS) {
+  const sk = SKILLS[id];
+  if (sk.kind === 'attack' || sk.kind === 'move' || (sk.kind === 'buff' && sk.fx && !sk.buff)) {
+    delete sk.cd;
+    if (HEAVY.includes(id)) {
+      sk.cast = 0.8;
+      const base = sk.mp; if (base) sk.mp = lv => Math.round(base(lv) * 1.4);
+    }
+  }
+}
+
+// ---------------------------------------------------------------- training
+// Rank 1 costs a little glim. Every rank after that costs more glim and a stack of materials;
+// from rank 5 a second, rarer material too. Materials depend on the skill's class.
+const TRAIN_MATS = {
+  castaway: [['slime_gel', 'crab_claw'], ['seed_husk', 'moth_wing'], ['crab_claw', 'thorn_barb'], ['shroom_cap', 'pond_gel'], ['moth_wing', 'hush_ash'], ['seed_husk', 'spore_sac']],
+  vanguard: [['beetle_shell', 'golem_core'], ['golem_core', 'ember_shell'], ['beetle_shell', 'ember_shell'], ['ember_shell', 'root_knot'], ['golem_core', 'bark_plate'], ['beetle_shell', 'hush_ash'], ['ember_shell', 'thorn_barb'], ['golem_core', 'root_knot']],
+  arcanist: [['wisp_essence', 'torn_page'], ['torn_page', 'moon_dust'], ['wisp_essence', 'moon_dust'], ['moon_dust', 'hush_ash'], ['torn_page', 'root_knot'], ['wisp_essence', 'spore_sac'], ['moon_dust', 'bark_plate'], ['torn_page', 'hush_ash']],
+  ranger: [['shroom_cap', 'boar_tusk'], ['boar_tusk', 'thorn_barb'], ['shroom_cap', 'thorn_barb'], ['boar_tusk', 'root_knot'], ['seed_husk', 'pond_gel'], ['shroom_cap', 'bark_plate'], ['boar_tusk', 'hush_ash'], ['thorn_barb', 'spore_sac']],
+  shade: [['rat_tail', 'bilge_claw'], ['bilge_claw', 'barnacle'], ['rat_tail', 'brine_tail'], ['brine_tail', 'barnacle'], ['rat_tail', 'root_knot'], ['bilge_claw', 'hush_ash'], ['brine_tail', 'bark_plate'], ['barnacle', 'spore_sac']],
+  f2: [['gloom_gel', 'night_hide'], ['night_spore', 'gloam_essence'], ['night_hide', 'hound_fang'], ['gloam_essence', 'candle_wax'], ['hound_fang', 'bark_heart'], ['candle_wax', 'thorn_ink'], ['bark_heart', 'owl_feather'], ['thorn_ink', 'mossy_core'], ['owl_feather', 'mossy_core'], ['gloom_gel', 'thorn_ink']]
+};
+const TRAIN_BASE = { castaway: 10, first: 25, spec: 80 };
+function skillTier(id) { const c = SKILLS[id].cls; return c === 'castaway' ? 'castaway' : SPECS[c] ? 'spec' : 'first'; }
+function trainCost(id, to) {
+  const sk = SKILLS[id], tier = skillTier(id);
+  const group = tier === 'spec' ? 'f2' : sk.cls;
+  const list = Object.keys(SKILLS).filter(k => tier === 'spec' ? skillTier(k) === 'spec' && SPECS[SKILLS[k].cls].cls === SPECS[sk.cls].cls : SKILLS[k].cls === sk.cls);
+  const pair = TRAIN_MATS[group][(list.indexOf(id) + (tier === 'spec' && SPECS[sk.cls].cls !== sk.cls ? 0 : 0)) % TRAIN_MATS[group].length];
+  const glim = Math.round(TRAIN_BASE[tier] * Math.pow(to, 1.8) / 5) * 5;
+  const mats = [];
+  if (to >= 2) mats.push([pair[0], 1 + to]);
+  if (to >= 5) mats.push([pair[1], to - 3]);
+  return { glim, mats };
+}
+function canTrain(id) {
+  const sk = SKILLS[id], lv = skLv(id);
+  if (lv >= sk.max || S.lvl < (sk.unlock || 0)) return false;
+  const c = trainCost(id, lv + 1);
+  return S.glim >= c.glim && c.mats.every(([m, n]) => countItem(m) >= n);
+}
+function trainSkill(id) {
+  if (!canTrain(id)) return false;
+  const lv = skLv(id), c = trainCost(id, lv + 1);
+  S.glim -= c.glim; for (const [m, n] of c.mats) removeItem(m, n);
+  S.sp[id] = lv + 1;
+  if (lv === 0 && SKILLS[id].kind !== 'passive') bindAuto(id);
+  recalc(); sfx.buff(); save();
+  return true;
+}
+function trainableCount() { return S ? skillsOf(S.cls).filter(id => canTrain(id)).length : 0; }
+function newSkillsAt(L) { return skillsOf(S.cls).some(id => SKILLS[id].unlock === L); }
+
+// ---------------------------------------------------------------- shortcuts
+// Nine shortcuts: the attack button, three skill buttons on the right, two on the left, three on the hotbar.
+// Each holds 'basic', 'sk:<skill>' or 'it:<item>', or nothing.
+const KEY_SLOTS = ['atk', 'sk1', 'sk2', 'sk3', 'sk4', 'sk5', 'it1', 'it2', 'it3'];
+const KEY_NAMES = { atk: ['Attack button', 'Z'], sk1: ['Right 1', 'A'], sk2: ['Right 2', 'S'], sk3: ['Right 3', 'D'], sk4: ['Left 1', 'F'], sk5: ['Left 2', 'G'], it1: ['Hotbar 1', '1'], it2: ['Hotbar 2', '2'], it3: ['Hotbar 3', '3'] };
+function bindAuto(id) {
+  const v = 'sk:' + id; if (KEY_SLOTS.some(k => S.binds[k] === v)) return;
+  const k = ['sk1', 'sk2', 'sk3', 'sk4', 'sk5'].find(k => !S.binds[k]); if (k) S.binds[k] = v;
+}
+function setBind(slot, v) {
+  if (v) for (const k of KEY_SLOTS) if (S.binds[k] === v && v !== 'basic') S.binds[k] = null;
+  S.binds[slot] = v || null;
+  if (slot === 'atk' && !v) S.binds.atk = 'basic';
+}
+function bindLabel(v) { if (!v) return ''; if (v === 'basic') return 'Basic attack'; const id = v.slice(3); return v.startsWith('sk:') ? (SKILLS[id] ? SKILLS[id].name : '') : idef(id) ? idef(id).name : ''; }
+function migrateBinds() {
+  if (S.binds) { for (const k of KEY_SLOTS) if (!(k in S.binds)) S.binds[k] = k === 'atk' ? 'basic' : null; return; }
+  const ss = S.slotsSkill || [], si = S.slotsItem || [];
+  S.binds = { atk: 'basic', sk1: ss[0] ? 'sk:' + ss[0] : null, sk2: ss[1] ? 'sk:' + ss[1] : null, sk3: ss[2] ? 'sk:' + ss[2] : null, sk4: null, sk5: null,
+    it1: si[0] ? 'it:' + si[0] : null, it2: si[1] ? 'it:' + si[1] : null, it3: si[2] ? 'it:' + si[2] : null };
+  delete S.slotsSkill; delete S.slotsItem; delete S.spFree;
+}
+
+// =====================================================================
 //  persistent state: character, stats, inventory, quests, saving
 // =====================================================================
 const need = L => Math.round(16 * Math.pow(L, 2.37));
@@ -1315,11 +1545,12 @@ function newGame() {
   S = {
     v: 1, cls: 'castaway', lvl: 1, xp: 0,
     ap: { str: 12, dex: 5, int: 4, luk: 4 }, apFree: 0, autoAP: true,
-    sp: {}, spFree: 0,
+    sp: {},
     hp: 50, mp: 20, glim: 0,
     inv: { equip: [], use: { red_potion: 3 }, etc: {} },
     worn: { weapon: mkEquip('driftwood_stick') },
-    slotsSkill: [null, null, null], slotsItem: ['red_potion', 'blue_potion', null],
+    binds: { atk: 'basic', sk1: null, sk2: null, sk3: null, sk4: null, sk5: null, it1: 'it:red_potion', it2: 'it:blue_potion', it3: null },
+    look: { skin: 0, hair: 0, hairCol: 0, eyes: 0 },
     quests: {}, flags: {}, kills: {}, travel: {},
     map: 'd1', town: 'd3', playTime: 0, bazaar: null, deaths: 0, oil: 0, companions: [], spec: null
   };
@@ -1338,8 +1569,8 @@ const className = () => S.spec ? SPECS[S.spec].name : cls().name;
 const mainStat = () => S.ap[cls().main], secStat = () => S.ap[cls().sec];
 const skLv = id => S.sp[id] || 0;
 function autoStats(c, L) { const C = CLASSES[c]; const a = { str: 4, dex: 4, int: 4, luk: 4 }; a[C.main] = 12 + 4 * (L - 1); a[C.sec] = 5 + (L - 1); return a; }
-function baseHP(L, c) { const C = CLASSES[c]; const pre = Math.min(L, 10) - 1, post = Math.max(0, L - 10); return 50 + 11 * pre + Math.round(post * (C.hp[0] + C.hp[1]) / 2); }
-function baseMP(L, c) { const C = CLASSES[c]; const pre = Math.min(L, 10) - 1, post = Math.max(0, L - 10); return 20 + 4 * pre + Math.round(post * (C.mp[0] + C.mp[1]) / 2); }
+function baseHP(L, c) { const C = CLASSES[c]; const pre = Math.min(L, 8) - 1, post = Math.max(0, L - 8); return 50 + 11 * pre + Math.round(post * (C.hp[0] + C.hp[1]) / 2); }
+function baseMP(L, c) { const C = CLASSES[c]; const pre = Math.min(L, 8) - 1, post = Math.max(0, L - 8); return 20 + 4 * pre + Math.round(post * (C.mp[0] + C.mp[1]) / 2); }
 
 // everything that depends on gear, skills and buffs, worked out in one place
 function stats() {
@@ -1405,8 +1636,9 @@ function useItem(id) {
   if (d.recall) { removeItem(id); loadMap(S.town, 'town'); return true; }
   if (d.oil) { if (!S.worn.lantern) { toast('NO LANTERN EQUIPPED', '#ff77a8'); return false; } if (S.oil >= oilMax() - 1) return false; S.oil = oilMax(); removeItem(id); sfx.pot(); num(P.x, P.y - 30, 'OIL FULL', 'heal'); return true; }
   const st = ST; let used = false;
-  if (d.heal && S.hp < st.mhp) { S.hp = Math.min(st.mhp, S.hp + d.heal); num(P.x, P.y - 30, '+' + d.heal, 'heal'); used = true; }
-  if (d.mp && S.mp < st.mmp) { S.mp = Math.min(st.mmp, S.mp + d.mp); num(P.x + 8, P.y - 22, '+' + d.mp, 'mana'); used = true; }
+  const pb = 1 + (st.potPct || 0) / 100, hh = Math.round((d.heal || 0) * pb), mm = Math.round((d.mp || 0) * pb);
+  if (d.heal && S.hp < st.mhp) { S.hp = Math.min(st.mhp, S.hp + hh); num(P.x, P.y - 30, '+' + hh, 'heal'); used = true; }
+  if (d.mp && S.mp < st.mmp) { S.mp = Math.min(st.mmp, S.mp + mm); num(P.x + 8, P.y - 22, '+' + mm, 'mana'); used = true; }
   if (d.healPct) { S.hp = Math.min(st.mhp, S.hp + st.mhp * d.healPct); S.mp = Math.min(st.mmp, S.mp + st.mmp * d.mpPct); used = true; }
   if (used) { removeItem(id); P.potCd = 0.4; sfx.pot(); }
   return used;
@@ -1516,7 +1748,7 @@ function npcMarker(npcId) {
     if (q.giver === npcId && questAvailable(q)) mark = '!';
   }
   const n = NPCS[npcId];
-  if (!mark && n.master && S.cls === 'castaway' && S.lvl >= 10) mark = '!';
+  if (!mark && n.master && S.cls === 'castaway' && S.lvl >= 8) mark = '!';
   return mark;
 }
 
@@ -1527,14 +1759,12 @@ function gainXP(n) {
   while (S.xp >= need(S.lvl)) {
     S.xp -= need(S.lvl); S.lvl++;
     if (S.autoAP) { const a = autoStats(S.cls, S.lvl); S.ap = a; } else S.apFree += 5;
-    if (S.cls !== 'castaway') S.spFree += 3;
     recalc(); S.hp = ST.mhp; S.mp = ST.mmp;
     sfx.level();
-    toast('LEVEL UP!', '#ffcd75', 'LEVEL ' + S.lvl + (S.cls !== 'castaway' ? '  -  +3 SKILL POINTS' : ''));
+    toast('LEVEL UP!', '#ffcd75', 'LEVEL ' + S.lvl + (newSkillsAt(S.lvl) ? '  -  NEW SKILL TO LEARN' : ''));
     levelBurst();
-    if (S.lvl === 3 && !S.sp.power_swing) { S.sp.power_swing = 1; if (!S.slotsSkill.includes('power_swing')) S.slotsSkill[0] = 'power_swing'; setTimeout(() => toast('NEW SKILL: POWER SWING', '#73eff7', isTouch ? 'ON SKILL BUTTON 1' : 'PRESS A'), 1500); }
-    if (S.lvl === 10 && S.cls === 'castaway') setTimeout(() => toast('CHOOSE A CLASS', '#73eff7', 'VISIT A CLASS MASTER IN THEIR TOWN'), 1500);
-    if (S.lvl === 20 && S.cls !== 'castaway') setTimeout(() => toast('NEW SKILL AVAILABLE', '#73eff7', 'OPEN SKILLS TO LEARN IT'), 1500);
+    if (S.lvl === 3 && !S.sp.power_swing) { S.sp.power_swing = 1; bindAuto('power_swing'); setTimeout(() => toast('NEW SKILL: POWER SWING', '#73eff7', isTouch ? 'ON SKILL BUTTON 1' : 'PRESS A'), 1500); }
+    if (S.lvl === FIRST_JOB && S.cls === 'castaway') setTimeout(() => toast('CHOOSE A CLASS', '#73eff7', 'VISIT A CLASS MASTER IN THEIR TOWN'), 1500);
   }
   questDirty = true;
   save();
@@ -1542,20 +1772,15 @@ function gainXP(n) {
 function advanceClass(c) {
   P.buffs = {};
   S.cls = c; S.ap = autoStats(c, S.lvl); S.autoAP = true; S.apFree = 0;
-  S.sp = { power_swing: S.sp.power_swing || 0 }; S.spFree = 3 + 3 * (S.lvl - 10);
-  S.slotsSkill = [null, null, S.sp.power_swing ? 'power_swing' : null];
-  addItem(c + '_w0', 1);
-  const w = S.inv.equip.find(e => e.id === c + '_w0'); if (w) wear(w.uid);
+  addItem(c + '_wt', 1);
+  const w = S.inv.equip.find(e => e.id === c + '_wt'); if (w) wear(w.uid);
   recalc(); S.hp = ST.mhp; S.mp = ST.mmp;
-  sfx.lantern(); toast('YOU ARE NOW A ' + CLASSES[c].name.toUpperCase(), '#ffcd75', 'OPEN SKILLS TO SPEND ' + S.spFree + ' SKILL POINTS');
+  sfx.lantern(); toast('YOU ARE NOW A ' + CLASSES[c].name.toUpperCase(), '#ffcd75', 'OPEN SKILLS TO LEARN YOUR CLASS SKILLS');
   levelBurst(); questDirty = true; save();
 }
 function resetBuild() {
   S.ap = autoStats(S.cls, S.lvl); S.autoAP = true; S.apFree = 0;
-  const ps = S.sp.power_swing; S.sp = ps ? { power_swing: ps } : {};
-  S.spFree = S.cls === 'castaway' ? 0 : 3 + 3 * (S.lvl - 10) + (S.spec ? 3 : 0);
-  S.slotsSkill = S.slotsSkill.map(k => k === 'power_swing' ? k : null);
-  recalc(); save(); toast('STATS AND SKILLS RESET', '#a7f070');
+  recalc(); save(); toast('STATS RESET', '#a7f070');
 }
 
 // ---------------------------------------------------------------- saving
@@ -1633,7 +1858,7 @@ const KEYMAP = {
   ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down',
   Space: 'jump', KeyX: 'jump', AltLeft: 'jump', AltRight: 'jump',
   KeyZ: 'atk', ControlLeft: 'atk', ControlRight: 'atk',
-  KeyA: 'sk1', KeyS: 'sk2', KeyD: 'sk3', Digit1: 'it1', Digit2: 'it2', Digit3: 'it3',
+  KeyA: 'sk1', KeyS: 'sk2', KeyD: 'sk3', KeyF: 'sk4', KeyG: 'sk5', Digit1: 'it1', Digit2: 'it2', Digit3: 'it3',
   KeyI: 'p_inventory', KeyK: 'p_skills', KeyQ: 'p_quests', KeyC: 'p_stats', KeyB: 'p_bestiary', Escape: 'p_menu', KeyM: 'p_menu', KeyH: 'p_help'
 };
 const kHeld = {}, tHeld = {}, press = {};
@@ -1716,20 +1941,33 @@ function burst(x, y, n, col, sp = 60, life = 0.5, g = 200) { for (let i = 0; i <
 function levelBurst() { for (let i = 0; i < 40; i++) parts.push({ x: P.x + rnd(-8, 8), y: P.y - rnd(0, 6), vx: rnd(-10, 10), vy: rnd(-120, -40), t: 0, life: rnd(0.6, 1.2), col: i % 3 ? '#ffcd75' : '#fff6c9', g: -20 }); }
 
 // ---------------------------------------------------------------- geometry on the current map
-function segAt(x, y) { for (const s of M.segs) if (Math.abs(s.y - y) < 1.5 && x >= s.x1 - 2 && x <= s.x2 + 2) return s; return null; }
+// surface height of a platform at x (sloped platforms have y1 at x1 and y2 at x2)
+function sy(s, x) { return s.slope ? s.y1 + (s.y2 - s.y1) * clamp((x - s.x1) / (s.x2 - s.x1), 0, 1) : s.y; }
+function segAt(x, y) { for (const s of M.segs) if (Math.abs(sy(s, x) - y) < 1.5 && x >= s.x1 - 2 && x <= s.x2 + 2) return s; return null; }
+// while standing, step onto whichever surface continues under your feet (ramps, rolling ground)
+function followGround(e, skip) {
+  let best = null, by = 0;
+  for (const s of M.segs) {
+    if (s === skip || e.x < s.x1 - 1 || e.x > s.x2 + 1) continue;
+    const y = sy(s, e.x);
+    if (Math.abs(y - e.y) <= 5 && (!best || y < by)) { best = s; by = y; }
+  }
+  return best ? { s: best, y: by } : null;
+}
 function landCheck(x, py, ny, skip) {
   let best = null;
   for (const s of M.segs) {
     if (s === skip) continue;
     if (x < s.x1 - 2 || x > s.x2 + 2) continue;
-    if (py <= s.y + 0.01 && ny >= s.y && (!best || s.y < best.y)) best = s;
+    const y = sy(s, x);
+    if (py <= y + (s.slope ? 3 : 0.01) && ny >= y && (!best || y < sy(best, x))) best = s;
   }
   return best;
 }
 function ropeNear(x, y, mode) {
   for (const r of M.ropes) {
     if (Math.abs(r.x - x) > 6) continue;
-    if (mode === 'up' && y > r.top + 2 && y <= r.bottom + 1) return r;
+    if (mode === 'up' && !P.onGround && y > r.top + 2 && y <= r.bottom + 12) return r;
     if (mode === 'down' && Math.abs(y - r.top) < 1.5) return r;
   }
   return null;
@@ -1738,7 +1976,7 @@ function ropeNear(x, y, mode) {
 // ---------------------------------------------------------------- loading a map
 function loadMap(id, how) {
   const fromMap = S.map;
-  S.map = id; M = layoutMap(id);
+  S.map = id; M = layoutMap(id); prepRopes(M);
   mobs = []; items = []; projs = []; parts = []; nums = []; spawners = []; rareMob = null;
   toasts = toasts.filter(t => /LEVEL|QUEST|SKILL|CLASS|YOU ARE/.test(t.msg));
   rareT = M.rare ? rnd(90, 180) : 0;
@@ -1750,7 +1988,7 @@ function loadMap(id, how) {
   else if (how === 'town') { px = M.travel || M.w / 2; }
   else if (how && how.x !== undefined) { px = how.x; py = how.y; }
   P.x = px; P.y = py; P.vx = P.vy = 0; P.state = 'normal'; P.rope = null; P.dash = null; P.vaultT = 0;
-  const s = landCheck(P.x, P.y - 1, P.y + 1, null) || M.segs[0]; P.y = s.y; land(s);
+  const s = landCheck(P.x, P.y - 1, P.y + 1, null) || M.segs[0]; P.y = sy(s, P.x); land(s);
   // spawners
   const ground = M.segs.filter(sg => !sg.bridge && sg.x2 - sg.x1 >= 70);
   const total = ground.reduce((a, sg) => a + sg.x2 - sg.x1, 0);
@@ -1800,7 +2038,7 @@ function mapLevelText(m) {
 function spawnMob(type, seg, x, fy, quiet) {
   const d = MON[type];
   const m = {
-    type, d, seg, x, y: seg ? seg.y : fy, homeX: x, homeY: fy, dir: Math.random() < 0.5 ? -1 : 1, hp: Math.round(mobHP(d.lvl) * d.hpMult), lvl: d.lvl,
+    type, d, seg, x, y: seg ? sy(seg, x) : fy, homeX: x, homeY: fy, dir: Math.random() < 0.5 ? -1 : 1, hp: Math.round(mobHP(d.lvl) * d.hpMult), lvl: d.lvl,
     w: d.w, h: d.h, t: rnd(0, 2), moving: false, state: 'wander', flash: 0, aggro: 0, kb: 0, kbv: 0, cool: rnd(0, 2), anim: Math.random() * 3,
     dead: 0, appear: quiet ? 0 : 0.4, hop: 0, shotT: rnd(0.5, 2), mark: null
   };
@@ -1989,9 +2227,11 @@ function hurt(dmg, fromX, src) {
   if (st.ward && S.mp > 0) { const w = Math.min(S.mp, Math.round(d * st.ward)); S.mp -= w; d -= w; }
   S.hp -= d; num(P.x, P.y - 30, d, 'hurt');
   if (st.reflect && src && !src.dead && !src.immune) { const r = Math.max(1, Math.round(d * st.reflect / 100)); src.hp -= r; src.flash = 0.1; num(src.x, src.y - src.h - 6, r, 'hit'); if (src.hp <= 0) killMob(src); }
-  P.invuln = 1.2; P.stun = 0.18; P.sinceHit = 0;
-  P.vx = (P.x < fromX ? -1 : 1) * 65; P.vy = -120; P.dash = null;
-  P.onGround = false; P.ground = null; P.state = 'normal'; P.atkT = 0;
+  P.invuln = 1.2; P.sinceHit = 0;
+  if (P.state !== 'climb') {
+    P.stun = 0.18; P.vx = (P.x < fromX ? -1 : 1) * 65; P.vy = -100; P.dash = null;
+    P.onGround = false; P.ground = null; P.atkT = 0;
+  }
   sfx.hurt(); shake = 2;
   if (S.hp <= 0) {
     S.hp = 0; P.ko = 2.2; sfx.ko(); S.deaths++;
@@ -2002,7 +2242,7 @@ function hurt(dmg, fromX, src) {
 function respawn() { recalc(); S.hp = ST.mhp; S.mp = ST.mmp; P.ko = 0; P.invuln = 2; loadMap(S.town, 'town'); }
 
 function startAtk(kind) {
-  P.atkKind = kind; P.atkDur = kind === 'basic' ? (basicKind() === 'melee' ? 0.4 : 0.45) : 0.5;
+  P.atkKind = kind; P.atkDur = kind === 'basic' ? (basicKind() === 'melee' ? 0.4 : 0.45) : ((SKILLS[kind] && SKILLS[kind].cast) || 0.5);
   P.atkT = P.atkDur; P.atkHit = false;
   if (basicKind() === 'melee' || kind === 'power_swing' || kind === 'cleave' || kind === 'ground_slam') sfx.swing();
 }
@@ -2025,7 +2265,7 @@ function castSkill(id) {
   const dist = sk.dist(lv);
   if (id === 'charge') { P.dash = { t: 0.24, v: P.face * dist / 0.24, hit: new Set(), mult: sk.mult(lv), max: 4 }; P.invuln = Math.max(P.invuln, 0.3); sfx.swing(); }
   if (id === 'blink') { const nx = clamp(P.x + P.face * dist, 8, M.w - 8); burst(P.x, P.y - 12, 14, '#b26ef0', 40, 0.5, 0); P.x = nx; P.invuln = Math.max(P.invuln, 0.25); sfx.blink(); burst(P.x, P.y - 12, 14, '#73eff7', 40, 0.5, 0); if (P.onGround && P.ground && (P.x < P.ground.x1 - 2 || P.x > P.ground.x2 + 2)) { P.onGround = false; P.ground = null; } }
-  if (id === 'vault') { P.vx = -P.face * dist / 0.5; P.vy = -320; P.onGround = false; P.ground = null; P.vaultT = 0.5; sfx.jump(); }
+  if (id === 'vault') { P.vx = -P.face * dist / 0.5; P.vy = -230; P.onGround = false; P.ground = null; P.vaultT = 0.5; sfx.jump(); }
 }
 function nearestMob(x, y, range, exclude) {
   let best = null, bd = range;
@@ -2034,8 +2274,8 @@ function nearestMob(x, y, range, exclude) {
 }
 function shoot(kind, mult, opts = {}, copy) {
   const y = P.y - 13 + (opts.dy || 0);
-  const speeds = { arrow: 330, knife: 300, bolt: 220, ember: 200, chain: 260, star: 320 };
-  const ranges = { arrow: 210, knife: 160, bolt: 110, ember: 180, chain: 160, star: 190 };
+  const speeds = { stone: 260, arrow: 330, knife: 300, bolt: 220, ember: 200, chain: 260, star: 320 };
+  const ranges = { stone: 150, arrow: 210, knife: 160, bolt: 110, ember: 180, chain: 160, star: 190 };
   const sp = speeds[kind];
   projs.push({ owner: 'p', kind, x: P.x + P.face * 8, y: y + (copy ? -6 : 0), vx: P.face * sp, vy: opts.vy || 0, life: (opts.range || ranges[kind]) / sp, mult, home: opts.home !== undefined ? opts.home : (kind === 'bolt' || kind === 'ember' || kind === 'chain'), hits: new Set(), chain: opts.chain || 0, pierce: !!opts.pierce, explode: opts.explode, knock: opts.knock, ghost: !!copy });
   if (!copy && ST.partner && (kind === 'star' || kind === 'knife')) after(0.08, () => shoot(kind, mult * ST.partner, opts, true));
@@ -2159,7 +2399,6 @@ function dropItem(id, x, y, val = 0, grade) { items.push({ id, x, y, vx: rnd(-50
 // ---------------------------------------------------------------- interaction
 function nearInteract() {
   if (!P.onGround || P.ko > 0) return null;
-  if (M.ropes.some(r => Math.abs(r.x - P.x) < 5 && P.y > r.top + 2 && P.y <= r.bottom + 1)) return null;   // standing at a rope: up means climb
   for (const n of npcsHere) if (Math.abs(P.x - n.x) < 20 && Math.abs(P.y - n.y) < 4) return { kind: 'npc', n, label: 'TALK' };
   for (const p of portals) if (Math.abs(P.x - p.x) < 16 && Math.abs(P.y - p.y) < 4) return { kind: 'portal', p, label: p.label.toUpperCase() };
   if (M.travel && Math.abs(P.x - M.travel) < 16 && Math.abs(P.y - M.segs[0].y) < 4) return { kind: 'travel', label: 'TRAVEL' };
@@ -2219,7 +2458,7 @@ function updatePlayer(dt) {
   if (buffChanged) recalc();
   p.sinceHit += dt; p.anim += dt;
   if (press.jump) p.jumpBuf = 0.12;
-  for (let i = 1; i <= 3; i++) { if (press['it' + i] && S.slotsItem[i - 1]) useItem(S.slotsItem[i - 1]); }
+  for (const k of KEY_SLOTS) { const b = S.binds[k]; if (press[k] && b && b.startsWith('it:')) useItem(b.slice(3)); }
   const L = held('left'), R = held('right'), U = held('up'), D = held('down');
   const dir = p.stun > 0 || p.vaultT > 0 ? 0 : (R ? 1 : 0) - (L ? 1 : 0);
   const st = ST;
@@ -2239,8 +2478,8 @@ function updatePlayer(dt) {
     const r = p.rope, v = (D ? 1 : 0) - (U ? 1 : 0);
     p.y += v * CLIMB * dt; if (v) p.climbAnim += dt;
     if (p.y <= r.top) { p.y = r.top; p.state = 'normal'; const s = segAt(r.x, r.top); if (s) land(s); }
-    else if (p.y >= r.bottom) { p.y = r.bottom; p.state = 'normal'; const s = segAt(r.x, r.bottom); if (s) land(s); }
-    else if (p.jumpBuf > 0) { if (dir) { p.state = 'normal'; p.vx = dir * SPEED; p.vy = -250; p.face = dir; sfx.jump(); } p.jumpBuf = 0; }
+    else if (p.y >= r.bottom) { p.y = r.bottom; p.state = 'normal'; p.vy = 0; const s = segAt(r.x, r.bottom); if (s) land(s); }
+    else if (p.jumpBuf > 0) { if (dir) { p.state = 'normal'; p.vx = dir * SPEED; p.vy = -190; p.face = dir; sfx.jump(); } p.jumpBuf = 0; }
     return;
   }
   if (p.dash) {
@@ -2249,14 +2488,18 @@ function updatePlayer(dt) {
     burst(p.x - p.face * 6, p.y - 10, 1, '#c9ccd6', 20, 0.3, 0);
     if (p.dash.t <= 0) p.dash = null;
     if (p.onGround && p.ground && (p.x < p.ground.x1 - 2 || p.x > p.ground.x2 + 2)) { p.onGround = false; p.ground = null; p.coyote = 0.08; }
-    if (!p.onGround) { const py = p.y; p.vy = Math.min(MAXFALL, p.vy + GRAV * dt); p.y += p.vy * dt; if (p.vy >= 0) { const s = landCheck(p.x, py, p.y, null); if (s) { p.y = s.y; land(s); } } }
+    if (!p.onGround) { const py = p.y; p.vy = Math.min(MAXFALL, p.vy + GRAV * dt); p.y += p.vy * dt; if (p.vy >= 0) { const s = landCheck(p.x, py, p.y, null); if (s) { p.y = sy(s, p.x); land(s); } } }
     return;
   }
-  for (let i = 1; i <= 3; i++) if (press['sk' + i] && !S.slotsSkill[i - 1]) { openPanel('skills'); return; }
+  for (const k of KEY_SLOTS) if (press[k] && !S.binds[k]) { openPanel('keys', { slot: k }); return; }
   if (p.atkT <= 0 && p.stun <= 0) {
-    let fired = false;
-    for (let i = 1; i <= 3; i++) if ((press['sk' + i] || held('sk' + i)) && S.slotsSkill[i - 1] && !fired) { const id = S.slotsSkill[i - 1]; if (SKILLS[id].kind === 'attack' || press['sk' + i]) { castSkill(id); fired = p.atkT > 0 || true; } }
-    if (!fired && p.atkT <= 0 && (press.atk || held('atk'))) startAtk('basic');
+    for (const k of KEY_SLOTS) {
+      const b = S.binds[k]; if (!b || b.startsWith('it:')) continue;
+      const pr = press[k], hd = held(k);
+      if (b === 'basic') { if (pr || hd) { startAtk('basic'); break; } continue; }
+      const id = b.slice(3); if (!SKILLS[id]) continue;
+      if (pr || (hd && SKILLS[id].kind === 'attack')) { castSkill(id); break; }
+    }
   }
   if (p.stun <= 0 && p.atkT <= 0) {
     if (U) { const r = ropeNear(p.x, p.y, 'up'); if (r) { grab(r); return; } }
@@ -2274,14 +2517,15 @@ function updatePlayer(dt) {
     else { p.vy = -(JUMPV + st.jump * 6); p.onGround = false; p.ground = null; sfx.jump(); }
     p.jumpBuf = 0; p.coyote = 0;
   } else if (p.jumpBuf > 0 && !p.onGround && !p.doubleUsed && skLv('shadow_hop') && p.stun <= 0) {
-    p.doubleUsed = true; p.jumpBuf = 0; p.vy = -330; p.vx = p.face * (spd + 30 + 4 * skLv('shadow_hop')); sfx.jump();
+    p.doubleUsed = true; p.jumpBuf = 0; p.vy = -240; p.vx = p.face * (spd + 30 + 4 * skLv('shadow_hop')); sfx.jump();
     burst(p.x, p.y, 10, '#566c86', 40, 0.4, 0);
   }
   if (p.vaultT > 0) p.vaultT -= dt;
   if (!p.onGround) p.vy = Math.min(MAXFALL, p.vy + GRAV * (p.vy > 0 ? FALLX : 1) * dt);
   const py = p.y; p.y += p.vy * dt;
-  if (!p.onGround && p.vy >= 0) { const s = landCheck(p.x, py, p.y, p.dropT > 0 ? p.dropSeg : null); if (s) { p.y = s.y; land(s); } }
+  if (!p.onGround && p.vy >= 0) { const s = landCheck(p.x, py, p.y, p.dropT > 0 ? p.dropSeg : null); if (s) { p.y = sy(s, p.x); land(s); } }
   p.x = clamp(p.x + p.vx * dt, 6, M.w - 6);
+  if (p.onGround && p.ground) { const g = followGround(p, p.dropT > 0 ? p.dropSeg : null); if (g && (g.s.slope || p.ground.slope || g.s !== p.ground)) { p.ground = g.s; p.y = g.y; } }
   if (p.onGround && p.ground && (p.x < p.ground.x1 - 2 || p.x > p.ground.x2 + 2)) { p.onGround = false; p.ground = null; p.coyote = 0.08; }
   if (p.onGround && p.ground && p.ground.temp && !M.segs.includes(p.ground)) { p.onGround = false; p.ground = null; }
   if (p.y > M.h + 40) { p.y = M.segs[0].y; land(M.segs[0]); }
@@ -2327,7 +2571,7 @@ function updateItems(dt) {
     if (!it.settled) {
       it.vy = Math.min(400, it.vy + GRAV * dt);
       const py = it.y; it.y += it.vy * dt; it.x = clamp(it.x + it.vx * dt, 4, M.w - 4);
-      if (it.vy >= 0) { const s = landCheck(it.x, py, it.y, null); if (s) { it.y = s.y; it.vy = 0; it.vx = 0; it.settled = true; } }
+      if (it.vy >= 0) { const s = landCheck(it.x, py, it.y, null); if (s) { it.y = sy(s, it.x); it.vy = 0; it.vx = 0; it.settled = true; } }
     }
     if (it.t > 0.35 && P.ko <= 0 && Math.abs(it.x - P.x) < 12 && it.y > P.y - 28 && it.y < P.y + 4) {
       it.gone = true;
@@ -2356,13 +2600,78 @@ function updateFx(dt) {
 let saveT = 0;
 function update(dt) {
   T += dt; S.playTime += dt;
-  updatePlayer(dt); updateMobs(dt); updateProjs(dt); updateItems(dt); updateFx(dt); f2Update(dt);
+  updatePlayer(dt); updateMobs(dt); for (const m of mobs) if (m.seg && m.seg.slope && !m.boss) m.y = sy(m.seg, m.x); updateProjs(dt); updateItems(dt); updateFx(dt); f2Update(dt);
   const vw = Math.min(VW, M.w), vh = Math.min(VH, M.h);
   const tx = clamp(P.x - VW / 2 + P.face * 24, 0, Math.max(0, M.w - VW)) - (VW > M.w ? (VW - M.w) / 2 : 0);
   const ty = clamp(P.y - VH * 0.62, 0, Math.max(0, M.h - VH)) - (VH > M.h ? (VH - M.h) / 2 : 0);
   cam.x += (tx - cam.x) * Math.min(1, dt * 5); cam.y += (ty - cam.y) * Math.min(1, dt * 6);
   for (const k in press) press[k] = false;
   saveT += dt; if (saveT > 10) { saveT = 0; save(); }
+}
+
+// =====================================================================
+//  how your character looks: skin, hair, eyes, plus whatever you wear.
+//  Tops, trousers, boots, gloves and hats each tint their part of the
+//  sprite in the item's colour; hats swap the hair for your class's headgear.
+// =====================================================================
+const LOOK_OPTS = {
+  skin: [['Fair', '#f2c39b', '#d08f6b'], ['Warm', '#e0a878', '#b87850'], ['Tan', '#b0784a', '#8a5530'], ['Deep', '#7a4a2a', '#5a321c'], ['Pale', '#ffe0c8', '#e0b090']],
+  hair: ['Tousled', 'Long', 'Spiky', 'Shaved'],
+  hairCol: [['Chestnut', '#8a4b2a'], ['Black', '#1a1c2c'], ['Gold', '#ffcd75'], ['Red', '#e43b44'], ['Ash', '#94b0c2'], ['White', '#f4f4f4'], ['Violet', '#5f3c8a'], ['Moss', '#38b764']],
+  eyes: [['Dark', '#1a1c2c'], ['Blue', '#41a6f6'], ['Green', '#38b764'], ['Amber', '#ef7d57'], ['Grey', '#94b0c2']]
+};
+function shade(hex, f) { const n = parseInt(hex.slice(1), 16); const c = [n >> 16, (n >> 8) & 255, n & 255].map(v => Math.max(0, Math.min(255, Math.round(v * f)))); return '#' + c.map(v => v.toString(16).padStart(2, '0')).join(''); }
+const setCh = (r, i, ch) => r.slice(0, i) + ch + r.slice(i + 1);
+function lookSpec(s) {
+  s = s || S;
+  const L = s.look || {}, base = LOOKS[s.cls] || LOOKS.castaway, worn = s.worn || {};
+  const col = sl => worn[sl] && !(sl === 'hat' && L.hideHat) ? (EQUIP[worn[sl].id].col || null) : null;
+  const sk = LOOK_OPTS.skin[L.skin || 0], hc = LOOK_OPTS.hairCol[L.hairCol || 0][1], ey = LOOK_OPTS.eyes[L.eyes || 0][1];
+  const p = Object.assign({}, base.pal, { s: sk[1], S: sk[2], h: hc, q: ey });
+  const top = col('top'), bot = col('bottom'), shoe = col('shoes'), glove = col('gloves'), hat = col('hat');
+  if (top) { p.b = top; p.B = shade(top, 0.6); }
+  if (bot) p.p = shade(bot, 0.75);
+  if (shoe) { p.n = shade(shoe, 0.7); }
+  p.x = glove || sk[1];
+  let gear = null;
+  if (hat) {
+    gear = base.helmet ? 'helmet' : base.hat ? 'hat' : base.hood ? 'hood' : base.mask ? 'mask' : 'cap';
+    if (gear === 'helmet') { p.a = hat; p.h = shade(hat, 0.8); }
+    else if (gear === 'hat') { p.m = hat; p.M = shade(hat, 0.6); }
+    else if (gear === 'hood' || gear === 'mask') p.h = hat;
+    else { p.m = hat; }
+  }
+  return { pal: p, robe: base.robe, gear, hair: L.hair || 0, key: [s.cls, L.skin, L.hair, L.hairCol, L.eyes, top, bot, shoe, glove, hat, gear].join('|') };
+}
+function lookRows(spec, legKey) {
+  let head = HEAD.slice();
+  head[5] = setCh(head[5], 8, 'q');
+  if (!spec.gear) {
+    if (spec.hair === 1) for (let i = 6; i <= 12; i++) { head[i] = setCh(setCh(head[i], 3, 'h'), 2, 'k'); }
+    if (spec.hair === 2) { head[0] = '...k.kk.kk......'; head[1] = '..khkhhkhhkk....'; }
+    if (spec.hair === 3) for (let i = 1; i <= 4; i++) head[i] = head[i].replace(/h/g, 'S');
+  } else if (spec.gear === 'helmet') head = head.map((r, i) => i === 5 ? setCh('..khsssskssk....'.replace(/h/g, 'a'), 8, 'q') : r);
+  else if (spec.gear === 'hat') head = ['......kk........', '.....kmmk.......', '....kmmmmk......', '..kkmmmmmmkk....'].concat(head.slice(3));
+  else if (spec.gear === 'mask') head = head.map((r, i) => (i === 7 || i === 8) ? r.replace(/[sS]/g, 'h') : r);
+  else if (spec.gear === 'cap') { head[0] = '....kkkkkk......'; head[1] = '...kmmmmmmkk....'; head[2] = '..kmmmmmmmmmkk..'; }
+  // gloves: the hand pixels
+  head[12] = head[12].replace(/s(?=k)/, 'x'); head[13] = head[13].replace(/s(?=k)/, 'x');
+  return head.concat((spec.robe ? ROBE : LEGS)[legKey]);
+}
+const LOOK_TX = {};
+function playerTex(s) {
+  const spec = lookSpec(s);
+  if (!LOOK_TX[spec.key]) {
+    const p = pal(spec.pal), out = {};
+    for (const k of ['idle', 'walk', 'jump']) { const c = sprite(lookRows(spec, k), p); out[k] = [TEX(c), TEX(flip(c))]; }
+    LOOK_TX[spec.key] = out;
+  }
+  return LOOK_TX[spec.key];
+}
+function lookPreviewURL(s) {
+  const spec = lookSpec(s), c = sprite(lookRows(spec, 'idle'), pal(spec.pal));
+  const b = mkCanvas(c.width * 5, c.height * 5), x = b.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(c, 0, 0, b.width, b.height);
+  return b.toDataURL();
 }
 
 // =====================================================================
@@ -2501,6 +2810,17 @@ function paintLevel(M) {
       for (let x = 0; x < M.w; x += 40) for (let y = s.y - 16; y < s.y; y++) px(x, y, '#8f563b');
       continue;
     }
+    if (s.slope) {
+      for (let x = s.x1; x <= s.x2; x++) {
+        const y0 = Math.round(sy(s, x)), rows = s.wood ? 5 : 10;
+        for (let r = 0; r < rows; r++) {
+          let cc = s.wood ? (r === 0 ? '#c28569' : r === rows - 1 ? '#5d3a26' : ((x - s.x1) % 10 === 0 ? '#5d3a26' : '#8f563b')) : soil(r);
+          if (!s.wood && r === rows - 1) cc = so.speck;
+          px(x, y0 + r, cc);
+        }
+      }
+      continue;
+    }
     if (s.floor) {
       if (th.wood) { for (let x = 0; x < M.w; x++) for (let y = s.y; y < M.h; y++) { const rel = y - s.y; px(x, y, rel === 0 ? '#a0a7b8' : rel < 3 ? '#6b7182' : ((x + (Math.floor(rel / 8) % 2) * 8) % 16 === 0 || rel % 8 === 0) ? '#2a2f42' : srand() < 0.05 ? '#566c86' : '#4a4f5e'); } for (let x = 30; x < M.w; x += 120) for (let y = s.y + 6; y < M.h; y++) px(x, y, '#3a2a20'); }
       else for (let x = 0; x < M.w; x++) for (let y = s.y; y < M.h; y++) px(x, y, soil(y - s.y));
@@ -2535,7 +2855,7 @@ function paintLevel(M) {
   }
   // grass tufts and flowers
   for (const s of M.segs) {
-    if (s.wood || s.bridge || th.wood && s.floor) continue;
+    if (s.wood || s.bridge || s.slope || th.wood && s.floor) continue;
     for (let x = s.x1 + 3; x < s.x2 - 3; x++) {
       const q = srand();
       if (q < 0.12) { const h = 1 + Math.floor(srand() * 3); lx.fillStyle = srand() < 0.5 ? so.grass : so.top; lx.fillRect(x, s.y - h, 1, h); }
@@ -2937,7 +3257,7 @@ function drawBoss(m) {
 }
 const WEAPON_COL = { castaway: [0x8f563b, 0xc28569], vanguard: [0xa0a7b8, 0xf4f4f4], arcanist: [0x8f563b, 0x73eff7], ranger: [0x8f563b, 0xc28569], shade: [0xa0a7b8, 0xf4f4f4] };
 function drawPlayerPixi() {
-  const p = P, s = L.player, g = L.fx, look = TX['pc_' + S.cls];
+  const p = P, s = L.player, g = L.fx, look = playerTex();
   if (p.ko > 0) { s.visible = true; s.texture = look.idle[p.face > 0 ? 0 : 1]; s.alpha = Math.min(1, p.ko); s.anchor.set(0.5, 0.5); s.position.set(Math.round(p.x), Math.round(p.y - 8)); s.rotation = -Math.PI / 2 * p.face; return; }
   s.rotation = 0; s.alpha = 1; s.anchor.set(0.5, 1);
   s.visible = !(p.invuln > 0 && Math.floor(p.invuln * 14) % 2 === 0);
@@ -2959,7 +3279,7 @@ function drawPlayerPixi() {
     glow(p.x, p.y - 28, 10, 0xff77a8, 0.25 + 0.1 * Math.sin(T * 4));
   }
   if (!s.visible || p.state === 'climb') return;
-  const hx = p.x + 3 * p.face, hy = p.y - 11 + bob, [cA, cB] = WEAPON_COL[S.cls], basic = cls().basic;
+  const hx = p.x + 3 * p.face, hy = p.y - 11 + bob, [cA, cB0] = WEAPON_COL[S.cls], wc = S.worn.weapon && EQUIP[S.worn.weapon.id].col, cB = wc ? parseInt(wc.slice(1), 16) : cB0, basic = cls().basic;
   const line = (ang, len, colA, colB, target, w = 2) => { for (let i = 0; i <= len; i++) target.rect(Math.round(hx + Math.cos(ang) * i * p.face), Math.round(hy + Math.sin(ang) * i), w, w).fill(i > len - 3 ? colB : colA); };
   const meleeKind = p.atkKind === 'basic' ? basic === 'melee' : ['power_swing', 'cleave', 'ground_slam'].includes(p.atkKind);
   if (p.atkT > 0 && meleeKind) {
@@ -3031,7 +3351,7 @@ function drawHUD() {
   if (S.worn.lantern) { const om = oilMax(); ctx.fillStyle = '#1a1c2c'; ctx.fillRect(50, 37, 38, 6); ctx.fillStyle = S.oil > om * 0.25 ? '#ffcd75' : '#ef7d57'; ctx.fillRect(51, 38, Math.round(36 * S.oil / Math.max(1, om)), 4); text(ctx, 'OIL', 92, 38, S.oil > 0 ? '#ffcd75' : '#ef7d57'); }
   ctx.drawImage(SPR.coin, 6, 46); text(ctx, fmt(S.glim), 14, 46, '#ffcd75');
   // menu button and alerts
-  const alerts = (S.spFree > 0 ? 1 : 0) + (S.apFree > 0 ? 1 : 0);
+  const alerts = (trainableCount() > 0 ? 1 : 0) + (S.apFree > 0 ? 1 : 0);
   box(6, 56, 34, 12); text(ctx, 'MENU', 9, 60, '#f4f4f4', 1, 'left', null);
   if (alerts) { ctx.fillStyle = '#e43b44'; ctx.fillRect(36, 54, 6, 6); }
   HUD_HITS.push({ x: 4, y: 52, w: 40, h: 18, fn: () => openPanel('menu') });
@@ -3070,30 +3390,23 @@ function drawHUD() {
     text(ctx, boss.d.name + (boss.immune ? '  -  IMMUNE' : ''), VW / 2, 7, boss.immune ? '#94b0c2' : '#ff77a8', 1, 'center');
     bar(bxx, 15, bw, 4, boss.hp / boss.mhp, '#e43b44');
   }
-  // hotbar: three skills, then three items
-  const sz = 18, gap = 3, hbw = 6 * sz + 5 * gap + 8, hx = Math.round(VW / 2 - hbw / 2), hy = VH - sz - 5;
-  for (let i = 0; i < 6; i++) {
-    const x = hx + i * (sz + gap) + (i >= 3 ? 8 : 0), y = hy;
-    box(x, y, sz, sz, 'rgba(26,28,44,0.78)', i < 3 ? '#41a6f6' : '#ffcd75');
-    if (i < 3) {
-      const id = S.slotsSkill[i];
-      if (id) {
-        const sk = SKILLS[id], lv = skLv(id);
-        ctx.fillStyle = lv ? SKILL_COL[sk.kind] : '#333c57'; ctx.fillRect(x + 2, y + 2, sz - 4, sz - 4);
-        text(ctx, skillAbbr(id), x + sz / 2, y + 5, '#f4f4f4', 1, 'center');
-        const cd = P.cd[id] || 0, full = typeof sk.cd === 'function' ? sk.cd(lv) : sk.cd || 0;
-        if (cd > 0 && full) { ctx.fillStyle = 'rgba(10,10,20,0.65)'; ctx.fillRect(x + 1, y + 1, sz - 2, Math.round((sz - 2) * cd / full)); }
-        if (sk.mp && S.mp < sk.mp(lv || 1)) { ctx.fillStyle = 'rgba(10,10,40,0.5)'; ctx.fillRect(x + 1, y + 1, sz - 2, sz - 2); }
-      }
-      if (!isTouch) text(ctx, 'ASD'[i], x + 2, y + sz - 6, '#94b0c2', 1, 'left', null);
-      HUD_HITS.push({ x, y, w: sz, h: sz, fn: () => { if (S.slotsSkill[i]) castSkill(S.slotsSkill[i]); else openPanel('skills'); } });
-    } else {
-      const id = S.slotsItem[i - 3];
-      if (id) { ctx.drawImage(itemIcon(idef(id)), x + 4, y + 3); const c = countItem(id); text(ctx, String(c), x + sz - 2, y + sz - 6, c ? '#f4f4f4' : '#e43b44', 1, 'right'); }
-      if (!isTouch) text(ctx, String(i - 2), x + 2, y + 2, '#94b0c2', 1, 'left', null);
-      HUD_HITS.push({ x, y, w: sz, h: sz, fn: () => { if (S.slotsItem[i - 3]) useItem(S.slotsItem[i - 3]); else openPanel('inventory'); } });
+  // hotbar: the five skill shortcuts, then the three hotbar shortcuts; any of them can hold a skill or an item
+  const HB = ['sk4', 'sk5', 'sk1', 'sk2', 'sk3', 'it1', 'it2', 'it3'];
+  const sz = 18, gap = 3, hbw = HB.length * sz + (HB.length - 1) * gap + 8, hx = Math.round(VW / 2 - hbw / 2), hy = VH - sz - 5;
+  HB.forEach((k, i) => {
+    const x = hx + i * (sz + gap) + (i >= 5 ? 8 : 0), y = hy, v = S.binds[k];
+    box(x, y, sz, sz, 'rgba(26,28,44,0.78)', i < 5 ? '#41a6f6' : '#ffcd75');
+    if (v && v.startsWith('sk:') && SKILLS[v.slice(3)]) {
+      const id = v.slice(3), sk = SKILLS[id], lv = skLv(id);
+      ctx.fillStyle = lv ? SKILL_COL[sk.kind] : '#333c57'; ctx.fillRect(x + 2, y + 2, sz - 4, sz - 4);
+      text(ctx, skillAbbr(id), x + sz / 2, y + 5, '#f4f4f4', 1, 'center');
+      if (sk.mp && S.mp < sk.mp(lv || 1)) { ctx.fillStyle = 'rgba(10,10,40,0.5)'; ctx.fillRect(x + 1, y + 1, sz - 2, sz - 2); }
+    } else if (v && v.startsWith('it:')) {
+      const id = v.slice(3); ctx.drawImage(itemIcon(idef(id)), x + 4, y + 3); const c = countItem(id); text(ctx, String(c), x + sz - 2, y + sz - 6, c ? '#f4f4f4' : '#e43b44', 1, 'right');
     }
-  }
+    if (!isTouch) text(ctx, KEY_NAMES[k][1], x + 2, y + 2, '#94b0c2', 1, 'left', null);
+    HUD_HITS.push({ x, y, w: sz, h: sz, fn: () => { if (S.binds[k]) press[k] = true; else openPanel('keys', { slot: k }); } });
+  });
   // log, above the hotbar
   let ly = hy - 10;
   for (let i = logs.length - 1; i >= 0; i--) { const l = logs[i]; ctx.globalAlpha = l.t > 5 ? 6 - l.t : 1; text(ctx, l.msg, VW / 2, ly, l.col, 1, 'center'); ly -= 8; }
@@ -3229,7 +3542,7 @@ PANELS.dialog = o => {
   for (const id in QUESTS) { const q = QUESTS[id]; if ((q.giver === o.npc || q.to === o.npc) && questActive(id) && !questComplete(q)) opts.push(btn('… ' + q.name, 'qview|' + id)); }
   if (n.master) {
     const C = CLASSES[n.master];
-    if (S.cls === 'castaway' && S.lvl >= 10) opts.push(btn('Become a ' + C.name, 'askclass|' + n.master, 'go'));
+    if (S.cls === 'castaway' && S.lvl >= FIRST_JOB) opts.push(btn('Become a ' + C.name, 'askclass|' + n.master, 'go'));
     else if (S.cls === 'castaway') opts.push(btn('About the ' + C.name + 's', 'aboutclass|' + n.master));
     if (S.cls === n.master && S.lvl < 30) opts.push(btn('Reset my stats and skills (free until level 30)', 'reset'));
   }
@@ -3274,10 +3587,10 @@ ACTIONS.qview = id => { panelOpts = { npc: panelOpts.npc, quest: id, mode: 'view
 ACTIONS.qdone = id => { panelOpts = { npc: panelOpts.npc, quest: id, mode: 'done' }; renderPanel(); };
 ACTIONS.accept = id => { acceptQuest(id); panelOpts = { npc: panelOpts.npc }; renderPanel(); };
 ACTIONS.turnin = id => { turnIn(id); panelOpts = { npc: panelOpts.npc }; renderPanel(); };
-ACTIONS.aboutclass = c => { panelOpts = { npc: panelOpts.npc, say: CLASSES[c].blurb + ' Come back at level 10 if you want to train with me.' }; renderPanel(); };
+ACTIONS.aboutclass = c => { panelOpts = { npc: panelOpts.npc, say: CLASSES[c].blurb + ' Come back at level 8 if you want to train with me.' }; renderPanel(); };
 ACTIONS.askclass = c => { const C = CLASSES[c]; UIBODY.innerHTML = h('p', 'class="say"', esc(C.blurb)) + h('p', 'class="note"', esc('Becoming a ' + C.name + ' is permanent. You keep your level and items, and your stats are rebuilt for the class. You get a starter weapon and skill points to spend.')) + h('div', 'class="row"', btn('Become a ' + C.name, 'doclass|' + c, 'go') + btn('Not yet', 'talk|' + panelOpts.npc)); };
 ACTIONS.doclass = c => { advanceClass(c); panelOpts = { npc: panelOpts.npc, say: 'Welcome. Spend your skill points, then put your favourite skills on the three shortcuts.' }; renderPanel(); };
-ACTIONS.reset = () => { resetBuild(); panelOpts = { npc: panelOpts.npc, say: 'Done. Spend your points again, wisely this time.' }; renderPanel(); };
+ACTIONS.reset = () => { resetBuild(); panelOpts = { npc: panelOpts.npc, say: 'Done. Your stat points are back. Spend them wisely this time.' }; renderPanel(); };
 ACTIONS.mend = () => { if (S.glim >= 300) { S.glim -= 300; S.flags.bridgeMended = true; panelOpts = { npc: 'odile', say: 'Three hundred glim and a crew of rope-makers. The bridge is mended: you can cross back to Driftwood Isle whenever you like.' }; } else panelOpts = { npc: 'odile', say: 'I can have it mended, but rope-makers cost 300 glim. Come back when you have it.' }; renderPanel(); };
 ACTIONS.shop = id => openPanel('shop', { npc: id, tab: 'buy' });
 
@@ -3356,12 +3669,12 @@ PANELS.inventory = o => {
   if (tab === 'equip') {
     for (const it of S.inv.equip) { const d = EQUIP[it.id], ok = canWear(it); rows.push(h('div', 'class="it ' + it.grade + '"', iconImg(it.id) + h('div', 'class="nm"', h('b', '', esc((it.grade === 'relic' ? '✦ ' : it.grade === 'rare' ? 'Rare ' : it.grade === 'fine' ? 'Fine ' : '') + d.name)) + h('small', '', esc(equipLine(it, d) + compareLine(it)))) + btn('Equip', 'wear|' + it.uid, ok ? 'go' : 'off'))); }
   } else if (tab === 'use') {
-    for (const id in S.inv.use) { const d = ITEMS[id]; rows.push(h('div', 'class="it"', iconImg(id) + h('div', 'class="nm"', h('b', '', esc(d.name + ' × ' + S.inv.use[id])) + h('small', '', esc(d.desc || ''))) + btn(d.scroll || d.slate ? 'Inscribe' : 'Use', 'use|' + id) + (d.scroll || d.slate || d.recall ? '' : h('span', 'class="hk"', [1, 2, 3].map(k => btn(String(k), 'hot|' + id + '|' + (k - 1), S.slotsItem[k - 1] === id ? 'on' : '')).join(''))))); }
+    for (const id in S.inv.use) { const d = ITEMS[id]; rows.push(h('div', 'class="it"', iconImg(id) + h('div', 'class="nm"', h('b', '', esc(d.name + ' × ' + S.inv.use[id])) + h('small', '', esc(d.desc || ''))) + btn(d.scroll || d.slate ? 'Inscribe' : 'Use', 'use|' + id) + (d.scroll || d.slate ? '' : btn('Shortcut', 'p|keys|it:' + id)))); }
   } else {
     for (const id in S.inv.etc) { const d = ITEMS[id]; rows.push(h('div', 'class="it"', iconImg(id) + h('div', 'class="nm"', h('b', '', esc(d.name + ' × ' + S.inv.etc[id])) + h('small', '', d.quest ? 'Quest item' : 'Sells for ' + sellValue(id) + 'g at any shop')))); }
   }
   body += h('div', 'class="list"', rows.join('') || h('p', 'class="note"', 'Empty.'));
-  if (tab === 'use') body += h('p', 'class="note"', 'Tap 1, 2 or 3 to put a potion on the hotbar.');
+  if (tab === 'use') body += h('p', 'class="note"', 'Tap Shortcut to put an item on any button or the hotbar.');
   return { title: 'Bag · ' + fmt(S.glim) + ' glim', body };
 };
 function compareLine(it) {
@@ -3374,30 +3687,68 @@ ACTIONS.invtab = t => { panelOpts = { tab: t }; renderPanel(); };
 ACTIONS.wear = uid => { wear(uid); rerender(); };
 ACTIONS.unwear = sl => { unwear(sl); rerender(); };
 ACTIONS.use = id => { const d = ITEMS[id]; if (d.scroll || d.slate) { panelOpts = { scroll: id }; renderPanel(); return; } if (d.recall) { closePanel(); useItem(id); return; } useItem(id); rerender(); };
-ACTIONS.hot = (id, k) => { k = +k; S.slotsItem = S.slotsItem.map(x => x === id ? null : x); S.slotsItem[k] = id; rerender(); };
 ACTIONS.inscribe = (sc, uid) => { applyScroll(sc, uid); panelOpts = countItem(sc) ? { scroll: sc } : { tab: 'use' }; renderPanel(); };
 
 // ---------------------------------------------------------------- skills
 PANELS.skills = () => {
   const list = skillsOf(S.cls);
-  let body = h('p', 'class="money"', esc((S.cls === 'castaway' ? 'Choose a class at level 10 to learn class skills.' : 'Skill points to spend: ' + S.spFree)));
-  body += h('div', 'class="slots"', [0, 1, 2].map(i => { const id = S.slotsSkill[i]; return h('div', 'class="slot"', h('small', '', 'Shortcut ' + (i + 1) + (isTouch ? '' : ' (' + 'ASD'[i] + ')')) + h('span', '', id ? esc(SKILLS[id].name) : '<i>empty</i>') + (id ? btn('Clear', 'skclear|' + i) : '')); }).join(''));
+  let body = h('p', 'class="money"', esc(fmt(S.glim) + ' glim. Train skills with glim and materials. ' + (S.cls === 'castaway' ? 'Choose a class at level ' + FIRST_JOB + ' for class skills.' : '')));
   body += h('div', 'class="list"', list.map(id => {
-    const sk = SKILLS[id], lv = skLv(id), locked = S.lvl < sk.unlock;
-    const can = !sk.free && S.spFree > 0 && lv < sk.max && !locked;
-    const assign = sk.kind !== 'passive' && lv ? h('span', 'class="hk"', [0, 1, 2].map(i => btn(String(i + 1), 'skslot|' + id + '|' + i, S.slotsSkill[i] === id ? 'on' : '')).join('')) : '';
-    return h('div', 'class="it sk"', h('span', 'class="kind" style="background:' + SKILL_COL[sk.kind] + '"', skillAbbr(id)) + h('div', 'class="nm"', h('b', '', esc(sk.name) + ' <em>' + lv + '/' + sk.max + '</em> ' + h('em', 'class="tag"', sk.kind)) + h('small', '', esc(locked ? 'Unlocks at level ' + sk.unlock + '. ' + sk.desc(1) : sk.desc(Math.max(1, lv)) + (sk.mp ? ' MP ' + sk.mp(Math.max(1, lv)) + '.' : '')))) + (can ? btn('+', 'learn|' + id, 'go') : '') + assign);
+    const sk = SKILLS[id], lv = skLv(id), locked = S.lvl < (sk.unlock || 0), maxed = lv >= sk.max;
+    let cost = '';
+    if (!locked && !maxed) {
+      const c = trainCost(id, lv + 1);
+      cost = h('small', 'class="needs"', esc((lv ? 'Rank ' + (lv + 1) + ': ' : 'Learn: ') + fmt(c.glim) + 'g') + c.mats.map(([m, n]) => ' · ' + h('span', countItem(m) >= n ? '' : 'class="short"', esc(n + ' ' + idef(m).name + ' (' + countItem(m) + ')'))).join(''));
+    }
+    const can = canTrain(id);
+    const sc = sk.kind !== 'passive' && lv ? btn('Shortcut', 'p|keys|sk:' + id) : '';
+    return h('div', 'class="it sk"', h('span', 'class="kind" style="background:' + SKILL_COL[sk.kind] + '"', skillAbbr(id)) +
+      h('div', 'class="nm"', h('b', '', esc(sk.name) + ' <em>' + lv + '/' + sk.max + '</em> ' + h('em', 'class="tag"', sk.kind)) +
+        h('small', '', esc(locked ? 'Unlocks at level ' + sk.unlock + '. ' + sk.desc(1) : sk.desc(Math.max(1, lv)) + (sk.mp ? ' MP ' + sk.mp(Math.max(1, lv)) + '.' : ''))) + cost) +
+      (!locked && !maxed ? btn(lv ? 'Train' : 'Learn', 'train|' + id, can ? 'go' : 'off') : '') + sc);
   }).join(''));
-  body += h('p', 'class="note"', 'Tap 1, 2 or 3 to put a skill on a shortcut. Attack skills repeat while you hold their button.');
+  body += h('p', 'class="note"', 'Attack skills repeat while you hold their button. Skills have no cooldowns: MP is the limit.');
   return { title: 'Skills · ' + className(), body };
 };
-ACTIONS.learn = id => { if (S.spFree <= 0) return; S.sp[id] = (S.sp[id] || 0) + 1; S.spFree--; if (S.sp[id] === 1 && SKILLS[id].kind !== 'passive') { const k = S.slotsSkill.indexOf(null); if (k >= 0 && !S.slotsSkill.includes(id)) S.slotsSkill[k] = id; } recalc(); rerender(); };
-ACTIONS.skslot = (id, i) => { S.slotsSkill = S.slotsSkill.map(x => x === id ? null : x); S.slotsSkill[+i] = id; rerender(); };
-ACTIONS.skclear = i => { S.slotsSkill[+i] = null; rerender(); };
+ACTIONS.train = id => { if (!trainSkill(id)) { const c = trainCost(id, skLv(id) + 1); toast(S.glim < c.glim ? 'NOT ENOUGH GLIM' : 'NOT ENOUGH MATERIALS', '#ff77a8'); return; } toast(SKILLS[id].name.toUpperCase() + ' RANK ' + skLv(id), '#73eff7'); rerender(); };
+// the shortcuts panel: tap a shortcut to change it, or arrive with something to place
+PANELS.keys = () => {
+  const pick = panelOpts.pick, slot = panelOpts.slot;
+  let body = '';
+  if (pick) body += h('p', 'class="say"', esc('Where should ' + bindLabel(pick) + ' go? Tap a shortcut.'));
+  else if (slot) body += h('p', 'class="say"', esc('Choose what goes on ' + KEY_NAMES[slot][0] + '.'));
+  else body += h('p', 'class="note"', 'Every shortcut can hold a skill or an item. The attack button can hold a skill too.');
+  body += h('div', 'class="list"', KEY_SLOTS.map(k => {
+    const v = S.binds[k], nm = KEY_NAMES[k];
+    const ok = !(pick && k === 'atk' && pick.startsWith('it:'));
+    return h('div', 'class="it' + (slot === k ? ' sel' : '') + '"', h('div', 'class="nm"', h('b', '', esc(nm[0]) + (isTouch ? '' : ' <em>' + nm[1] + '</em>')) + h('small', '', esc(bindLabel(v) || 'Empty'))) +
+      (pick ? (ok ? btn('Put here', 'bindset|' + k + '|' + pick, 'go') : '') : btn('Change', 'bindpick|' + k) + (v && k !== 'atk' ? btn('Clear', 'bindset|' + k + '|') : ''))
+    );
+  }).join(''));
+  if (slot && !pick) {
+    const opts = [];
+    opts.push('basic');
+    for (const id of skillsOf(S.cls)) if (skLv(id) && SKILLS[id].kind !== 'passive') opts.push('sk:' + id);
+    if (slot !== 'atk') for (const id in S.inv.use) { const d = ITEMS[id]; if (!d.scroll && !d.slate) opts.push('it:' + id); }
+    body += h('p', 'class="note"', 'Choose:');
+    body += h('div', 'class="list"', opts.map(o => h('div', 'class="it"', (o.startsWith('it:') ? iconImg(o.slice(3)) : o.startsWith('sk:') ? h('span', 'class="kind" style="background:' + SKILL_COL[SKILLS[o.slice(3)].kind] + '"', skillAbbr(o.slice(3))) : '') + h('div', 'class="nm"', h('b', '', esc(bindLabel(o)))) + btn('Use', 'bindset|' + slot + '|' + o, 'go'))).join('') || h('p', 'class="note"', 'Nothing to put here yet.'));
+  }
+  return { title: 'Shortcuts', body };
+};
+ACTIONS.bindpick = k => { panelOpts = { slot: k }; renderPanel(); };
+ACTIONS.bindset = (k, v) => { setBind(k, v || null); panelOpts = {}; refreshTouchSkills(); renderPanel(); };
+function iconURL(id) { return itemIconURL(idef(id)); }
 function refreshTouchSkills() {
-  for (let i = 0; i < 3; i++) {
-    const b = document.getElementById('b-sk' + (i + 1)), id = S && S.slotsSkill[i];
-    if (!b) continue; b.textContent = id ? skillAbbr(id) : '+'; b.style.borderColor = id ? SKILL_COL[SKILLS[id].kind] : '';
+  for (const k of ['atk', 'sk1', 'sk2', 'sk3', 'sk4', 'sk5']) {
+    const b = document.getElementById('b-' + k), v = S && S.binds && S.binds[k];
+    if (!b) continue;
+    const key = v || '';
+    if (b.dataset.v === key + '|' + (v && v.startsWith('it:') ? countItem(v.slice(3)) : '')) continue;
+    b.dataset.v = key + '|' + (v && v.startsWith('it:') ? countItem(v.slice(3)) : '');
+    if (!v) { b.textContent = '+'; b.style.borderColor = ''; }
+    else if (v === 'basic') { b.textContent = 'ATK'; b.style.borderColor = ''; }
+    else if (v.startsWith('sk:')) { const id = v.slice(3); b.textContent = SKILLS[id] ? skillAbbr(id) : '?'; b.style.borderColor = SKILLS[id] ? SKILL_COL[SKILLS[id].kind] : ''; }
+    else { const id = v.slice(3); b.innerHTML = '<img src="' + iconURL(id) + '" style="width:60%;image-rendering:pixelated"><small>' + countItem(id) + '</small>'; b.style.borderColor = '#ffcd75'; }
   }
 }
 
@@ -3456,13 +3807,13 @@ ACTIONS.go = id => { const f = MAPS[id].area === MAPS[S.map].area ? 0 : 20 + S.l
 PANELS.menu = () => {
   const alert = (n) => n ? ' •' : '';
   let body = h('div', 'class="menu"', [
-    btn('Bag', 'p|inventory'), btn('Skills' + alert(S.spFree), 'p|skills'), btn('Stats' + alert(S.apFree), 'p|stats'), btn('Quests', 'p|quests'),
-    btn('Bestiary', 'p|bestiary'), btn('Controls', 'p|help'), btn(muted ? 'Sound: off' : 'Sound: on', 'mute'), btn('Save code', 'p|saves')
+    btn('Bag', 'p|inventory'), btn('Skills' + alert(trainableCount()), 'p|skills'), btn('Shortcuts', 'p|keys'), btn('Stats' + alert(S.apFree), 'p|stats'), btn('Quests', 'p|quests'),
+    btn('Bestiary', 'p|bestiary'), btn('Appearance', 'p|look'), btn('Controls', 'p|help'), btn(muted ? 'Sound: off' : 'Sound: on', 'mute'), btn('Save code', 'p|saves')
   ].join(''));
   body += h('p', 'class="note"', esc('Progress saves automatically in this browser or app. Use a save code to back it up or move it to another device.'));
   return { title: 'Menu', body };
 };
-ACTIONS.p = name => openPanel(name);
+ACTIONS.p = (name, pick) => openPanel(name, pick ? { pick } : undefined);
 ACTIONS.mute = () => { muted = !muted; rerender(); };
 PANELS.help = () => ({ title: 'Controls', body: h('div', 'class="list"', (isTouch ? [
   ['Move', 'Left pad'], ['Climb, talk, doors', 'Push the pad up'], ['Drop through a platform', 'Pad down + Jump'], ['Attack', 'ATK (hold to keep attacking)'], ['Skills', 'The three round buttons above ATK'], ['Items', 'Tap the hotbar at the bottom'], ['Menu', 'MENU, top left']
@@ -3519,6 +3870,21 @@ PANELS.spec = () => {
 };
 ACTIONS.dospec = k => { advanceSpec(k); openPanel('skills'); };
 
+// ---------------------------------------------------------------- appearance
+PANELS.look = () => {
+  const L = S.look;
+  const row = (k, label, names) => h('div', 'class="it"', h('div', 'class="nm"', h('b', '', label) + h('small', '', esc(names[L[k] || 0]))) + btn('◀', 'lk|' + k + '|-1') + btn('▶', 'lk|' + k + '|1'));
+  let body = h('div', 'style="text-align:center"', '<img src="' + lookPreviewURL() + '" style="image-rendering:pixelated;height:120px">');
+  body += h('div', 'class="list"', [
+    row('skin', 'Skin', LOOK_OPTS.skin.map(x => x[0])), row('hair', 'Hair', LOOK_OPTS.hair), row('hairCol', 'Hair colour', LOOK_OPTS.hairCol.map(x => x[0])), row('eyes', 'Eyes', LOOK_OPTS.eyes.map(x => x[0])),
+    h('div', 'class="it"', h('div', 'class="nm"', h('b', '', 'Headgear') + h('small', '', S.look.hideHat ? 'Hidden: your hair shows' : 'Shown when you wear a hat')) + btn(S.look.hideHat ? 'Show' : 'Hide', 'lkhat'))
+  ].join(''));
+  body += h('p', 'class="note"', 'What you wear shows too: tops, trousers, boots, gloves and hats take on the colour of the item, and your weapon glows in its colour. Change your look here any time.');
+  return { title: 'Appearance', body };
+};
+ACTIONS.lk = (k, d) => { const n = { skin: LOOK_OPTS.skin.length, hair: LOOK_OPTS.hair.length, hairCol: LOOK_OPTS.hairCol.length, eyes: LOOK_OPTS.eyes.length }[k]; S.look[k] = ((S.look[k] || 0) + (+d) + n) % n; rerender(); };
+ACTIONS.lkhat = () => { S.look.hideHat = !S.look.hideHat; rerender(); };
+
 // =====================================================================
 //  start-up and main loop
 // =====================================================================
@@ -3526,19 +3892,20 @@ function startGame() {
   if (screen !== 'start') return;
   screen = 'play'; audioInit();
   for (const k in press) press[k] = false;
+  if (!S.look.chosen) { S.look.chosen = true; openPanel('look'); }
 }
 async function boot() {
   if (!window.PIXI) throw new Error('The graphics library did not load. Check your connection and reload.');
   if (!load()) newGame();
   // older saves may lack newer fields
-  S.flags = S.flags || {}; S.kills = S.kills || {}; S.travel = S.travel || {}; S.slotsSkill = S.slotsSkill || [null, null, null]; S.slotsItem = S.slotsItem || [null, null, null];
+  S.flags = S.flags || {}; S.kills = S.kills || {}; S.travel = S.travel || {}; migrateBinds(); S.look = S.look || { skin: 0, hair: 0, hairCol: 0, eyes: 0 };
   recalc();
   app = new PIXI.Application();
   await app.init({ width: 320, height: 180, background: '#120e1f', antialias: false, resolution: 1, autoDensity: false, preference: 'webgl', powerPreference: 'high-performance' });
   app.ticker.stop();
   document.getElementById('wrap').insertBefore(app.canvas, cv);
   texturesInit();
-  M = layoutMap(S.map);
+  M = layoutMap(S.map); prepRopes(M);
   buildScene();
   loadMap(S.map, S.map === 'd1' && S.lvl === 1 && !S.quests.m1 ? { x: 80, y: 0 } : 'town');
   refreshTouchSkills();
@@ -3581,7 +3948,7 @@ function healPct(p) { const amt = Math.round(ST.mhp * p); S.hp = Math.min(ST.mhp
 function addZone(x1, x2, y, dur, mult, max, col) { zones.push({ x1: Math.min(x1, x2), x2: Math.max(x1, x2), y, t: dur, tick: 0, mult, max, col }); }
 function addTrap(x, y, kind, lv) {
   if (traps.length >= 3) traps.shift();
-  const s = landCheck(x, y - 30, y + 200, null); traps.push({ x, y: s ? s.y : y, kind, lv, t: 30 }); sfx.equip();
+  const s = landCheck(x, y - 30, y + 200, null); traps.push({ x, y: s ? sy(s, x) : y, kind, lv, t: 30 }); sfx.equip();
 }
 function updateTrapsZones(dt) {
   for (const tp of traps) {
@@ -3738,7 +4105,7 @@ function updateJobTrial(dt) {
   if (jobTrial.t <= 0) { jobTrial = null; removeItem('dark_marble', countItem('dark_marble')); toast('TIME\'S UP', '#ff77a8', 'TALK TO MAEL TO TRY AGAIN'); after(1.5, () => loadMap('w1', 'town')); }
 }
 function advanceSpec(sp) {
-  S.spec = sp; S.spFree += 3;
+  S.spec = sp;
   const w = S.cls + '_w5'; if (!countItem(w) && !(S.worn.weapon && S.worn.weapon.id === w)) addItem(w, 1);
   recalc(); sfx.lantern(); levelBurst();
   toast('YOU ARE NOW A ' + SPECS[sp].name.toUpperCase(), '#ffcd75', 'NEW SKILLS ARE WAITING IN THE SKILLS MENU'); save();

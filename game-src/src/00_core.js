@@ -7,7 +7,8 @@ window.addEventListener('error', e => { const d = document.getElementById('err')
 
 let VW = 432; const VH = 243;          // internal pixel-art units; VW follows the screen's shape
 const STEP = 1 / 120;
-const SPEED = 85, JUMPV = 405, GRAV = 1700, FALLX = 1.35, MAXFALL = 520, CLIMB = 55;
+const FIRST_JOB = 8;
+const SPEED = 85, JUMPV = 290, GRAV = 1700, FALLX = 1.35, MAXFALL = 520, CLIMB = 55;
 const isTouch = ('ontouchstart' in window) || navigator.maxTouchPoints > 0;
 if (isTouch) document.body.classList.add('touch');
 

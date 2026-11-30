@@ -134,6 +134,17 @@ function paintLevel(M) {
       for (let x = 0; x < M.w; x += 40) for (let y = s.y - 16; y < s.y; y++) px(x, y, '#8f563b');
       continue;
     }
+    if (s.slope) {
+      for (let x = s.x1; x <= s.x2; x++) {
+        const y0 = Math.round(sy(s, x)), rows = s.wood ? 5 : 10;
+        for (let r = 0; r < rows; r++) {
+          let cc = s.wood ? (r === 0 ? '#c28569' : r === rows - 1 ? '#5d3a26' : ((x - s.x1) % 10 === 0 ? '#5d3a26' : '#8f563b')) : soil(r);
+          if (!s.wood && r === rows - 1) cc = so.speck;
+          px(x, y0 + r, cc);
+        }
+      }
+      continue;
+    }
     if (s.floor) {
       if (th.wood) { for (let x = 0; x < M.w; x++) for (let y = s.y; y < M.h; y++) { const rel = y - s.y; px(x, y, rel === 0 ? '#a0a7b8' : rel < 3 ? '#6b7182' : ((x + (Math.floor(rel / 8) % 2) * 8) % 16 === 0 || rel % 8 === 0) ? '#2a2f42' : srand() < 0.05 ? '#566c86' : '#4a4f5e'); } for (let x = 30; x < M.w; x += 120) for (let y = s.y + 6; y < M.h; y++) px(x, y, '#3a2a20'); }
       else for (let x = 0; x < M.w; x++) for (let y = s.y; y < M.h; y++) px(x, y, soil(y - s.y));
@@ -168,7 +179,7 @@ function paintLevel(M) {
   }
   // grass tufts and flowers
   for (const s of M.segs) {
-    if (s.wood || s.bridge || th.wood && s.floor) continue;
+    if (s.wood || s.bridge || s.slope || th.wood && s.floor) continue;
     for (let x = s.x1 + 3; x < s.x2 - 3; x++) {
       const q = srand();
       if (q < 0.12) { const h = 1 + Math.floor(srand() * 3); lx.fillStyle = srand() < 0.5 ? so.grass : so.top; lx.fillRect(x, s.y - h, 1, h); }
@@ -570,7 +581,7 @@ function drawBoss(m) {
 }
 const WEAPON_COL = { castaway: [0x8f563b, 0xc28569], vanguard: [0xa0a7b8, 0xf4f4f4], arcanist: [0x8f563b, 0x73eff7], ranger: [0x8f563b, 0xc28569], shade: [0xa0a7b8, 0xf4f4f4] };
 function drawPlayerPixi() {
-  const p = P, s = L.player, g = L.fx, look = TX['pc_' + S.cls];
+  const p = P, s = L.player, g = L.fx, look = playerTex();
   if (p.ko > 0) { s.visible = true; s.texture = look.idle[p.face > 0 ? 0 : 1]; s.alpha = Math.min(1, p.ko); s.anchor.set(0.5, 0.5); s.position.set(Math.round(p.x), Math.round(p.y - 8)); s.rotation = -Math.PI / 2 * p.face; return; }
   s.rotation = 0; s.alpha = 1; s.anchor.set(0.5, 1);
   s.visible = !(p.invuln > 0 && Math.floor(p.invuln * 14) % 2 === 0);
@@ -592,7 +603,7 @@ function drawPlayerPixi() {
     glow(p.x, p.y - 28, 10, 0xff77a8, 0.25 + 0.1 * Math.sin(T * 4));
   }
   if (!s.visible || p.state === 'climb') return;
-  const hx = p.x + 3 * p.face, hy = p.y - 11 + bob, [cA, cB] = WEAPON_COL[S.cls], basic = cls().basic;
+  const hx = p.x + 3 * p.face, hy = p.y - 11 + bob, [cA, cB0] = WEAPON_COL[S.cls], wc = S.worn.weapon && EQUIP[S.worn.weapon.id].col, cB = wc ? parseInt(wc.slice(1), 16) : cB0, basic = cls().basic;
   const line = (ang, len, colA, colB, target, w = 2) => { for (let i = 0; i <= len; i++) target.rect(Math.round(hx + Math.cos(ang) * i * p.face), Math.round(hy + Math.sin(ang) * i), w, w).fill(i > len - 3 ? colB : colA); };
   const meleeKind = p.atkKind === 'basic' ? basic === 'melee' : ['power_swing', 'cleave', 'ground_slam'].includes(p.atkKind);
   if (p.atkT > 0 && meleeKind) {

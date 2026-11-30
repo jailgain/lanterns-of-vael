@@ -10,11 +10,12 @@ function newGame() {
   S = {
     v: 1, cls: 'castaway', lvl: 1, xp: 0,
     ap: { str: 12, dex: 5, int: 4, luk: 4 }, apFree: 0, autoAP: true,
-    sp: {}, spFree: 0,
+    sp: {},
     hp: 50, mp: 20, glim: 0,
     inv: { equip: [], use: { red_potion: 3 }, etc: {} },
     worn: { weapon: mkEquip('driftwood_stick') },
-    slotsSkill: [null, null, null], slotsItem: ['red_potion', 'blue_potion', null],
+    binds: { atk: 'basic', sk1: null, sk2: null, sk3: null, sk4: null, sk5: null, it1: 'it:red_potion', it2: 'it:blue_potion', it3: null },
+    look: { skin: 0, hair: 0, hairCol: 0, eyes: 0 },
     quests: {}, flags: {}, kills: {}, travel: {},
     map: 'd1', town: 'd3', playTime: 0, bazaar: null, deaths: 0, oil: 0, companions: [], spec: null
   };
@@ -33,8 +34,8 @@ const className = () => S.spec ? SPECS[S.spec].name : cls().name;
 const mainStat = () => S.ap[cls().main], secStat = () => S.ap[cls().sec];
 const skLv = id => S.sp[id] || 0;
 function autoStats(c, L) { const C = CLASSES[c]; const a = { str: 4, dex: 4, int: 4, luk: 4 }; a[C.main] = 12 + 4 * (L - 1); a[C.sec] = 5 + (L - 1); return a; }
-function baseHP(L, c) { const C = CLASSES[c]; const pre = Math.min(L, 10) - 1, post = Math.max(0, L - 10); return 50 + 11 * pre + Math.round(post * (C.hp[0] + C.hp[1]) / 2); }
-function baseMP(L, c) { const C = CLASSES[c]; const pre = Math.min(L, 10) - 1, post = Math.max(0, L - 10); return 20 + 4 * pre + Math.round(post * (C.mp[0] + C.mp[1]) / 2); }
+function baseHP(L, c) { const C = CLASSES[c]; const pre = Math.min(L, 8) - 1, post = Math.max(0, L - 8); return 50 + 11 * pre + Math.round(post * (C.hp[0] + C.hp[1]) / 2); }
+function baseMP(L, c) { const C = CLASSES[c]; const pre = Math.min(L, 8) - 1, post = Math.max(0, L - 8); return 20 + 4 * pre + Math.round(post * (C.mp[0] + C.mp[1]) / 2); }
 
 // everything that depends on gear, skills and buffs, worked out in one place
 function stats() {
@@ -100,8 +101,9 @@ function useItem(id) {
   if (d.recall) { removeItem(id); loadMap(S.town, 'town'); return true; }
   if (d.oil) { if (!S.worn.lantern) { toast('NO LANTERN EQUIPPED', '#ff77a8'); return false; } if (S.oil >= oilMax() - 1) return false; S.oil = oilMax(); removeItem(id); sfx.pot(); num(P.x, P.y - 30, 'OIL FULL', 'heal'); return true; }
   const st = ST; let used = false;
-  if (d.heal && S.hp < st.mhp) { S.hp = Math.min(st.mhp, S.hp + d.heal); num(P.x, P.y - 30, '+' + d.heal, 'heal'); used = true; }
-  if (d.mp && S.mp < st.mmp) { S.mp = Math.min(st.mmp, S.mp + d.mp); num(P.x + 8, P.y - 22, '+' + d.mp, 'mana'); used = true; }
+  const pb = 1 + (st.potPct || 0) / 100, hh = Math.round((d.heal || 0) * pb), mm = Math.round((d.mp || 0) * pb);
+  if (d.heal && S.hp < st.mhp) { S.hp = Math.min(st.mhp, S.hp + hh); num(P.x, P.y - 30, '+' + hh, 'heal'); used = true; }
+  if (d.mp && S.mp < st.mmp) { S.mp = Math.min(st.mmp, S.mp + mm); num(P.x + 8, P.y - 22, '+' + mm, 'mana'); used = true; }
   if (d.healPct) { S.hp = Math.min(st.mhp, S.hp + st.mhp * d.healPct); S.mp = Math.min(st.mmp, S.mp + st.mmp * d.mpPct); used = true; }
   if (used) { removeItem(id); P.potCd = 0.4; sfx.pot(); }
   return used;
@@ -211,7 +213,7 @@ function npcMarker(npcId) {
     if (q.giver === npcId && questAvailable(q)) mark = '!';
   }
   const n = NPCS[npcId];
-  if (!mark && n.master && S.cls === 'castaway' && S.lvl >= 10) mark = '!';
+  if (!mark && n.master && S.cls === 'castaway' && S.lvl >= 8) mark = '!';
   return mark;
 }
 
@@ -222,14 +224,12 @@ function gainXP(n) {
   while (S.xp >= need(S.lvl)) {
     S.xp -= need(S.lvl); S.lvl++;
     if (S.autoAP) { const a = autoStats(S.cls, S.lvl); S.ap = a; } else S.apFree += 5;
-    if (S.cls !== 'castaway') S.spFree += 3;
     recalc(); S.hp = ST.mhp; S.mp = ST.mmp;
     sfx.level();
-    toast('LEVEL UP!', '#ffcd75', 'LEVEL ' + S.lvl + (S.cls !== 'castaway' ? '  -  +3 SKILL POINTS' : ''));
+    toast('LEVEL UP!', '#ffcd75', 'LEVEL ' + S.lvl + (newSkillsAt(S.lvl) ? '  -  NEW SKILL TO LEARN' : ''));
     levelBurst();
-    if (S.lvl === 3 && !S.sp.power_swing) { S.sp.power_swing = 1; if (!S.slotsSkill.includes('power_swing')) S.slotsSkill[0] = 'power_swing'; setTimeout(() => toast('NEW SKILL: POWER SWING', '#73eff7', isTouch ? 'ON SKILL BUTTON 1' : 'PRESS A'), 1500); }
-    if (S.lvl === 10 && S.cls === 'castaway') setTimeout(() => toast('CHOOSE A CLASS', '#73eff7', 'VISIT A CLASS MASTER IN THEIR TOWN'), 1500);
-    if (S.lvl === 20 && S.cls !== 'castaway') setTimeout(() => toast('NEW SKILL AVAILABLE', '#73eff7', 'OPEN SKILLS TO LEARN IT'), 1500);
+    if (S.lvl === 3 && !S.sp.power_swing) { S.sp.power_swing = 1; bindAuto('power_swing'); setTimeout(() => toast('NEW SKILL: POWER SWING', '#73eff7', isTouch ? 'ON SKILL BUTTON 1' : 'PRESS A'), 1500); }
+    if (S.lvl === FIRST_JOB && S.cls === 'castaway') setTimeout(() => toast('CHOOSE A CLASS', '#73eff7', 'VISIT A CLASS MASTER IN THEIR TOWN'), 1500);
   }
   questDirty = true;
   save();
@@ -237,20 +237,15 @@ function gainXP(n) {
 function advanceClass(c) {
   P.buffs = {};
   S.cls = c; S.ap = autoStats(c, S.lvl); S.autoAP = true; S.apFree = 0;
-  S.sp = { power_swing: S.sp.power_swing || 0 }; S.spFree = 3 + 3 * (S.lvl - 10);
-  S.slotsSkill = [null, null, S.sp.power_swing ? 'power_swing' : null];
-  addItem(c + '_w0', 1);
-  const w = S.inv.equip.find(e => e.id === c + '_w0'); if (w) wear(w.uid);
+  addItem(c + '_wt', 1);
+  const w = S.inv.equip.find(e => e.id === c + '_wt'); if (w) wear(w.uid);
   recalc(); S.hp = ST.mhp; S.mp = ST.mmp;
-  sfx.lantern(); toast('YOU ARE NOW A ' + CLASSES[c].name.toUpperCase(), '#ffcd75', 'OPEN SKILLS TO SPEND ' + S.spFree + ' SKILL POINTS');
+  sfx.lantern(); toast('YOU ARE NOW A ' + CLASSES[c].name.toUpperCase(), '#ffcd75', 'OPEN SKILLS TO LEARN YOUR CLASS SKILLS');
   levelBurst(); questDirty = true; save();
 }
 function resetBuild() {
   S.ap = autoStats(S.cls, S.lvl); S.autoAP = true; S.apFree = 0;
-  const ps = S.sp.power_swing; S.sp = ps ? { power_swing: ps } : {};
-  S.spFree = S.cls === 'castaway' ? 0 : 3 + 3 * (S.lvl - 10) + (S.spec ? 3 : 0);
-  S.slotsSkill = S.slotsSkill.map(k => k === 'power_swing' ? k : null);
-  recalc(); save(); toast('STATS AND SKILLS RESET', '#a7f070');
+  recalc(); save(); toast('STATS RESET', '#a7f070');
 }
 
 // ---------------------------------------------------------------- saving

@@ -19,20 +19,33 @@ function burst(x, y, n, col, sp = 60, life = 0.5, g = 200) { for (let i = 0; i <
 function levelBurst() { for (let i = 0; i < 40; i++) parts.push({ x: P.x + rnd(-8, 8), y: P.y - rnd(0, 6), vx: rnd(-10, 10), vy: rnd(-120, -40), t: 0, life: rnd(0.6, 1.2), col: i % 3 ? '#ffcd75' : '#fff6c9', g: -20 }); }
 
 // ---------------------------------------------------------------- geometry on the current map
-function segAt(x, y) { for (const s of M.segs) if (Math.abs(s.y - y) < 1.5 && x >= s.x1 - 2 && x <= s.x2 + 2) return s; return null; }
+// surface height of a platform at x (sloped platforms have y1 at x1 and y2 at x2)
+function sy(s, x) { return s.slope ? s.y1 + (s.y2 - s.y1) * clamp((x - s.x1) / (s.x2 - s.x1), 0, 1) : s.y; }
+function segAt(x, y) { for (const s of M.segs) if (Math.abs(sy(s, x) - y) < 1.5 && x >= s.x1 - 2 && x <= s.x2 + 2) return s; return null; }
+// while standing, step onto whichever surface continues under your feet (ramps, rolling ground)
+function followGround(e, skip) {
+  let best = null, by = 0;
+  for (const s of M.segs) {
+    if (s === skip || e.x < s.x1 - 1 || e.x > s.x2 + 1) continue;
+    const y = sy(s, e.x);
+    if (Math.abs(y - e.y) <= 5 && (!best || y < by)) { best = s; by = y; }
+  }
+  return best ? { s: best, y: by } : null;
+}
 function landCheck(x, py, ny, skip) {
   let best = null;
   for (const s of M.segs) {
     if (s === skip) continue;
     if (x < s.x1 - 2 || x > s.x2 + 2) continue;
-    if (py <= s.y + 0.01 && ny >= s.y && (!best || s.y < best.y)) best = s;
+    const y = sy(s, x);
+    if (py <= y + (s.slope ? 3 : 0.01) && ny >= y && (!best || y < sy(best, x))) best = s;
   }
   return best;
 }
 function ropeNear(x, y, mode) {
   for (const r of M.ropes) {
     if (Math.abs(r.x - x) > 6) continue;
-    if (mode === 'up' && y > r.top + 2 && y <= r.bottom + 1) return r;
+    if (mode === 'up' && !P.onGround && y > r.top + 2 && y <= r.bottom + 12) return r;
     if (mode === 'down' && Math.abs(y - r.top) < 1.5) return r;
   }
   return null;
@@ -41,7 +54,7 @@ function ropeNear(x, y, mode) {
 // ---------------------------------------------------------------- loading a map
 function loadMap(id, how) {
   const fromMap = S.map;
-  S.map = id; M = layoutMap(id);
+  S.map = id; M = layoutMap(id); prepRopes(M);
   mobs = []; items = []; projs = []; parts = []; nums = []; spawners = []; rareMob = null;
   toasts = toasts.filter(t => /LEVEL|QUEST|SKILL|CLASS|YOU ARE/.test(t.msg));
   rareT = M.rare ? rnd(90, 180) : 0;
@@ -53,7 +66,7 @@ function loadMap(id, how) {
   else if (how === 'town') { px = M.travel || M.w / 2; }
   else if (how && how.x !== undefined) { px = how.x; py = how.y; }
   P.x = px; P.y = py; P.vx = P.vy = 0; P.state = 'normal'; P.rope = null; P.dash = null; P.vaultT = 0;
-  const s = landCheck(P.x, P.y - 1, P.y + 1, null) || M.segs[0]; P.y = s.y; land(s);
+  const s = landCheck(P.x, P.y - 1, P.y + 1, null) || M.segs[0]; P.y = sy(s, P.x); land(s);
   // spawners
   const ground = M.segs.filter(sg => !sg.bridge && sg.x2 - sg.x1 >= 70);
   const total = ground.reduce((a, sg) => a + sg.x2 - sg.x1, 0);
@@ -103,7 +116,7 @@ function mapLevelText(m) {
 function spawnMob(type, seg, x, fy, quiet) {
   const d = MON[type];
   const m = {
-    type, d, seg, x, y: seg ? seg.y : fy, homeX: x, homeY: fy, dir: Math.random() < 0.5 ? -1 : 1, hp: Math.round(mobHP(d.lvl) * d.hpMult), lvl: d.lvl,
+    type, d, seg, x, y: seg ? sy(seg, x) : fy, homeX: x, homeY: fy, dir: Math.random() < 0.5 ? -1 : 1, hp: Math.round(mobHP(d.lvl) * d.hpMult), lvl: d.lvl,
     w: d.w, h: d.h, t: rnd(0, 2), moving: false, state: 'wander', flash: 0, aggro: 0, kb: 0, kbv: 0, cool: rnd(0, 2), anim: Math.random() * 3,
     dead: 0, appear: quiet ? 0 : 0.4, hop: 0, shotT: rnd(0.5, 2), mark: null
   };
@@ -292,9 +305,11 @@ function hurt(dmg, fromX, src) {
   if (st.ward && S.mp > 0) { const w = Math.min(S.mp, Math.round(d * st.ward)); S.mp -= w; d -= w; }
   S.hp -= d; num(P.x, P.y - 30, d, 'hurt');
   if (st.reflect && src && !src.dead && !src.immune) { const r = Math.max(1, Math.round(d * st.reflect / 100)); src.hp -= r; src.flash = 0.1; num(src.x, src.y - src.h - 6, r, 'hit'); if (src.hp <= 0) killMob(src); }
-  P.invuln = 1.2; P.stun = 0.18; P.sinceHit = 0;
-  P.vx = (P.x < fromX ? -1 : 1) * 65; P.vy = -120; P.dash = null;
-  P.onGround = false; P.ground = null; P.state = 'normal'; P.atkT = 0;
+  P.invuln = 1.2; P.sinceHit = 0;
+  if (P.state !== 'climb') {
+    P.stun = 0.18; P.vx = (P.x < fromX ? -1 : 1) * 65; P.vy = -100; P.dash = null;
+    P.onGround = false; P.ground = null; P.atkT = 0;
+  }
   sfx.hurt(); shake = 2;
   if (S.hp <= 0) {
     S.hp = 0; P.ko = 2.2; sfx.ko(); S.deaths++;
@@ -305,7 +320,7 @@ function hurt(dmg, fromX, src) {
 function respawn() { recalc(); S.hp = ST.mhp; S.mp = ST.mmp; P.ko = 0; P.invuln = 2; loadMap(S.town, 'town'); }
 
 function startAtk(kind) {
-  P.atkKind = kind; P.atkDur = kind === 'basic' ? (basicKind() === 'melee' ? 0.4 : 0.45) : 0.5;
+  P.atkKind = kind; P.atkDur = kind === 'basic' ? (basicKind() === 'melee' ? 0.4 : 0.45) : ((SKILLS[kind] && SKILLS[kind].cast) || 0.5);
   P.atkT = P.atkDur; P.atkHit = false;
   if (basicKind() === 'melee' || kind === 'power_swing' || kind === 'cleave' || kind === 'ground_slam') sfx.swing();
 }
@@ -328,7 +343,7 @@ function castSkill(id) {
   const dist = sk.dist(lv);
   if (id === 'charge') { P.dash = { t: 0.24, v: P.face * dist / 0.24, hit: new Set(), mult: sk.mult(lv), max: 4 }; P.invuln = Math.max(P.invuln, 0.3); sfx.swing(); }
   if (id === 'blink') { const nx = clamp(P.x + P.face * dist, 8, M.w - 8); burst(P.x, P.y - 12, 14, '#b26ef0', 40, 0.5, 0); P.x = nx; P.invuln = Math.max(P.invuln, 0.25); sfx.blink(); burst(P.x, P.y - 12, 14, '#73eff7', 40, 0.5, 0); if (P.onGround && P.ground && (P.x < P.ground.x1 - 2 || P.x > P.ground.x2 + 2)) { P.onGround = false; P.ground = null; } }
-  if (id === 'vault') { P.vx = -P.face * dist / 0.5; P.vy = -320; P.onGround = false; P.ground = null; P.vaultT = 0.5; sfx.jump(); }
+  if (id === 'vault') { P.vx = -P.face * dist / 0.5; P.vy = -230; P.onGround = false; P.ground = null; P.vaultT = 0.5; sfx.jump(); }
 }
 function nearestMob(x, y, range, exclude) {
   let best = null, bd = range;
@@ -337,8 +352,8 @@ function nearestMob(x, y, range, exclude) {
 }
 function shoot(kind, mult, opts = {}, copy) {
   const y = P.y - 13 + (opts.dy || 0);
-  const speeds = { arrow: 330, knife: 300, bolt: 220, ember: 200, chain: 260, star: 320 };
-  const ranges = { arrow: 210, knife: 160, bolt: 110, ember: 180, chain: 160, star: 190 };
+  const speeds = { stone: 260, arrow: 330, knife: 300, bolt: 220, ember: 200, chain: 260, star: 320 };
+  const ranges = { stone: 150, arrow: 210, knife: 160, bolt: 110, ember: 180, chain: 160, star: 190 };
   const sp = speeds[kind];
   projs.push({ owner: 'p', kind, x: P.x + P.face * 8, y: y + (copy ? -6 : 0), vx: P.face * sp, vy: opts.vy || 0, life: (opts.range || ranges[kind]) / sp, mult, home: opts.home !== undefined ? opts.home : (kind === 'bolt' || kind === 'ember' || kind === 'chain'), hits: new Set(), chain: opts.chain || 0, pierce: !!opts.pierce, explode: opts.explode, knock: opts.knock, ghost: !!copy });
   if (!copy && ST.partner && (kind === 'star' || kind === 'knife')) after(0.08, () => shoot(kind, mult * ST.partner, opts, true));
@@ -462,7 +477,6 @@ function dropItem(id, x, y, val = 0, grade) { items.push({ id, x, y, vx: rnd(-50
 // ---------------------------------------------------------------- interaction
 function nearInteract() {
   if (!P.onGround || P.ko > 0) return null;
-  if (M.ropes.some(r => Math.abs(r.x - P.x) < 5 && P.y > r.top + 2 && P.y <= r.bottom + 1)) return null;   // standing at a rope: up means climb
   for (const n of npcsHere) if (Math.abs(P.x - n.x) < 20 && Math.abs(P.y - n.y) < 4) return { kind: 'npc', n, label: 'TALK' };
   for (const p of portals) if (Math.abs(P.x - p.x) < 16 && Math.abs(P.y - p.y) < 4) return { kind: 'portal', p, label: p.label.toUpperCase() };
   if (M.travel && Math.abs(P.x - M.travel) < 16 && Math.abs(P.y - M.segs[0].y) < 4) return { kind: 'travel', label: 'TRAVEL' };
@@ -522,7 +536,7 @@ function updatePlayer(dt) {
   if (buffChanged) recalc();
   p.sinceHit += dt; p.anim += dt;
   if (press.jump) p.jumpBuf = 0.12;
-  for (let i = 1; i <= 3; i++) { if (press['it' + i] && S.slotsItem[i - 1]) useItem(S.slotsItem[i - 1]); }
+  for (const k of KEY_SLOTS) { const b = S.binds[k]; if (press[k] && b && b.startsWith('it:')) useItem(b.slice(3)); }
   const L = held('left'), R = held('right'), U = held('up'), D = held('down');
   const dir = p.stun > 0 || p.vaultT > 0 ? 0 : (R ? 1 : 0) - (L ? 1 : 0);
   const st = ST;
@@ -542,8 +556,8 @@ function updatePlayer(dt) {
     const r = p.rope, v = (D ? 1 : 0) - (U ? 1 : 0);
     p.y += v * CLIMB * dt; if (v) p.climbAnim += dt;
     if (p.y <= r.top) { p.y = r.top; p.state = 'normal'; const s = segAt(r.x, r.top); if (s) land(s); }
-    else if (p.y >= r.bottom) { p.y = r.bottom; p.state = 'normal'; const s = segAt(r.x, r.bottom); if (s) land(s); }
-    else if (p.jumpBuf > 0) { if (dir) { p.state = 'normal'; p.vx = dir * SPEED; p.vy = -250; p.face = dir; sfx.jump(); } p.jumpBuf = 0; }
+    else if (p.y >= r.bottom) { p.y = r.bottom; p.state = 'normal'; p.vy = 0; const s = segAt(r.x, r.bottom); if (s) land(s); }
+    else if (p.jumpBuf > 0) { if (dir) { p.state = 'normal'; p.vx = dir * SPEED; p.vy = -190; p.face = dir; sfx.jump(); } p.jumpBuf = 0; }
     return;
   }
   if (p.dash) {
@@ -552,14 +566,18 @@ function updatePlayer(dt) {
     burst(p.x - p.face * 6, p.y - 10, 1, '#c9ccd6', 20, 0.3, 0);
     if (p.dash.t <= 0) p.dash = null;
     if (p.onGround && p.ground && (p.x < p.ground.x1 - 2 || p.x > p.ground.x2 + 2)) { p.onGround = false; p.ground = null; p.coyote = 0.08; }
-    if (!p.onGround) { const py = p.y; p.vy = Math.min(MAXFALL, p.vy + GRAV * dt); p.y += p.vy * dt; if (p.vy >= 0) { const s = landCheck(p.x, py, p.y, null); if (s) { p.y = s.y; land(s); } } }
+    if (!p.onGround) { const py = p.y; p.vy = Math.min(MAXFALL, p.vy + GRAV * dt); p.y += p.vy * dt; if (p.vy >= 0) { const s = landCheck(p.x, py, p.y, null); if (s) { p.y = sy(s, p.x); land(s); } } }
     return;
   }
-  for (let i = 1; i <= 3; i++) if (press['sk' + i] && !S.slotsSkill[i - 1]) { openPanel('skills'); return; }
+  for (const k of KEY_SLOTS) if (press[k] && !S.binds[k]) { openPanel('keys', { slot: k }); return; }
   if (p.atkT <= 0 && p.stun <= 0) {
-    let fired = false;
-    for (let i = 1; i <= 3; i++) if ((press['sk' + i] || held('sk' + i)) && S.slotsSkill[i - 1] && !fired) { const id = S.slotsSkill[i - 1]; if (SKILLS[id].kind === 'attack' || press['sk' + i]) { castSkill(id); fired = p.atkT > 0 || true; } }
-    if (!fired && p.atkT <= 0 && (press.atk || held('atk'))) startAtk('basic');
+    for (const k of KEY_SLOTS) {
+      const b = S.binds[k]; if (!b || b.startsWith('it:')) continue;
+      const pr = press[k], hd = held(k);
+      if (b === 'basic') { if (pr || hd) { startAtk('basic'); break; } continue; }
+      const id = b.slice(3); if (!SKILLS[id]) continue;
+      if (pr || (hd && SKILLS[id].kind === 'attack')) { castSkill(id); break; }
+    }
   }
   if (p.stun <= 0 && p.atkT <= 0) {
     if (U) { const r = ropeNear(p.x, p.y, 'up'); if (r) { grab(r); return; } }
@@ -577,14 +595,15 @@ function updatePlayer(dt) {
     else { p.vy = -(JUMPV + st.jump * 6); p.onGround = false; p.ground = null; sfx.jump(); }
     p.jumpBuf = 0; p.coyote = 0;
   } else if (p.jumpBuf > 0 && !p.onGround && !p.doubleUsed && skLv('shadow_hop') && p.stun <= 0) {
-    p.doubleUsed = true; p.jumpBuf = 0; p.vy = -330; p.vx = p.face * (spd + 30 + 4 * skLv('shadow_hop')); sfx.jump();
+    p.doubleUsed = true; p.jumpBuf = 0; p.vy = -240; p.vx = p.face * (spd + 30 + 4 * skLv('shadow_hop')); sfx.jump();
     burst(p.x, p.y, 10, '#566c86', 40, 0.4, 0);
   }
   if (p.vaultT > 0) p.vaultT -= dt;
   if (!p.onGround) p.vy = Math.min(MAXFALL, p.vy + GRAV * (p.vy > 0 ? FALLX : 1) * dt);
   const py = p.y; p.y += p.vy * dt;
-  if (!p.onGround && p.vy >= 0) { const s = landCheck(p.x, py, p.y, p.dropT > 0 ? p.dropSeg : null); if (s) { p.y = s.y; land(s); } }
+  if (!p.onGround && p.vy >= 0) { const s = landCheck(p.x, py, p.y, p.dropT > 0 ? p.dropSeg : null); if (s) { p.y = sy(s, p.x); land(s); } }
   p.x = clamp(p.x + p.vx * dt, 6, M.w - 6);
+  if (p.onGround && p.ground) { const g = followGround(p, p.dropT > 0 ? p.dropSeg : null); if (g && (g.s.slope || p.ground.slope || g.s !== p.ground)) { p.ground = g.s; p.y = g.y; } }
   if (p.onGround && p.ground && (p.x < p.ground.x1 - 2 || p.x > p.ground.x2 + 2)) { p.onGround = false; p.ground = null; p.coyote = 0.08; }
   if (p.onGround && p.ground && p.ground.temp && !M.segs.includes(p.ground)) { p.onGround = false; p.ground = null; }
   if (p.y > M.h + 40) { p.y = M.segs[0].y; land(M.segs[0]); }
@@ -630,7 +649,7 @@ function updateItems(dt) {
     if (!it.settled) {
       it.vy = Math.min(400, it.vy + GRAV * dt);
       const py = it.y; it.y += it.vy * dt; it.x = clamp(it.x + it.vx * dt, 4, M.w - 4);
-      if (it.vy >= 0) { const s = landCheck(it.x, py, it.y, null); if (s) { it.y = s.y; it.vy = 0; it.vx = 0; it.settled = true; } }
+      if (it.vy >= 0) { const s = landCheck(it.x, py, it.y, null); if (s) { it.y = sy(s, it.x); it.vy = 0; it.vx = 0; it.settled = true; } }
     }
     if (it.t > 0.35 && P.ko <= 0 && Math.abs(it.x - P.x) < 12 && it.y > P.y - 28 && it.y < P.y + 4) {
       it.gone = true;
@@ -659,7 +678,7 @@ function updateFx(dt) {
 let saveT = 0;
 function update(dt) {
   T += dt; S.playTime += dt;
-  updatePlayer(dt); updateMobs(dt); updateProjs(dt); updateItems(dt); updateFx(dt); f2Update(dt);
+  updatePlayer(dt); updateMobs(dt); for (const m of mobs) if (m.seg && m.seg.slope && !m.boss) m.y = sy(m.seg, m.x); updateProjs(dt); updateItems(dt); updateFx(dt); f2Update(dt);
   const vw = Math.min(VW, M.w), vh = Math.min(VH, M.h);
   const tx = clamp(P.x - VW / 2 + P.face * 24, 0, Math.max(0, M.w - VW)) - (VW > M.w ? (VW - M.w) / 2 : 0);
   const ty = clamp(P.y - VH * 0.62, 0, Math.max(0, M.h - VH)) - (VH > M.h ? (VH - M.h) / 2 : 0);

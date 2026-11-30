@@ -44,7 +44,7 @@ function drawHUD() {
   if (S.worn.lantern) { const om = oilMax(); ctx.fillStyle = '#1a1c2c'; ctx.fillRect(50, 37, 38, 6); ctx.fillStyle = S.oil > om * 0.25 ? '#ffcd75' : '#ef7d57'; ctx.fillRect(51, 38, Math.round(36 * S.oil / Math.max(1, om)), 4); text(ctx, 'OIL', 92, 38, S.oil > 0 ? '#ffcd75' : '#ef7d57'); }
   ctx.drawImage(SPR.coin, 6, 46); text(ctx, fmt(S.glim), 14, 46, '#ffcd75');
   // menu button and alerts
-  const alerts = (S.spFree > 0 ? 1 : 0) + (S.apFree > 0 ? 1 : 0);
+  const alerts = (trainableCount() > 0 ? 1 : 0) + (S.apFree > 0 ? 1 : 0);
   box(6, 56, 34, 12); text(ctx, 'MENU', 9, 60, '#f4f4f4', 1, 'left', null);
   if (alerts) { ctx.fillStyle = '#e43b44'; ctx.fillRect(36, 54, 6, 6); }
   HUD_HITS.push({ x: 4, y: 52, w: 40, h: 18, fn: () => openPanel('menu') });
@@ -83,30 +83,23 @@ function drawHUD() {
     text(ctx, boss.d.name + (boss.immune ? '  -  IMMUNE' : ''), VW / 2, 7, boss.immune ? '#94b0c2' : '#ff77a8', 1, 'center');
     bar(bxx, 15, bw, 4, boss.hp / boss.mhp, '#e43b44');
   }
-  // hotbar: three skills, then three items
-  const sz = 18, gap = 3, hbw = 6 * sz + 5 * gap + 8, hx = Math.round(VW / 2 - hbw / 2), hy = VH - sz - 5;
-  for (let i = 0; i < 6; i++) {
-    const x = hx + i * (sz + gap) + (i >= 3 ? 8 : 0), y = hy;
-    box(x, y, sz, sz, 'rgba(26,28,44,0.78)', i < 3 ? '#41a6f6' : '#ffcd75');
-    if (i < 3) {
-      const id = S.slotsSkill[i];
-      if (id) {
-        const sk = SKILLS[id], lv = skLv(id);
-        ctx.fillStyle = lv ? SKILL_COL[sk.kind] : '#333c57'; ctx.fillRect(x + 2, y + 2, sz - 4, sz - 4);
-        text(ctx, skillAbbr(id), x + sz / 2, y + 5, '#f4f4f4', 1, 'center');
-        const cd = P.cd[id] || 0, full = typeof sk.cd === 'function' ? sk.cd(lv) : sk.cd || 0;
-        if (cd > 0 && full) { ctx.fillStyle = 'rgba(10,10,20,0.65)'; ctx.fillRect(x + 1, y + 1, sz - 2, Math.round((sz - 2) * cd / full)); }
-        if (sk.mp && S.mp < sk.mp(lv || 1)) { ctx.fillStyle = 'rgba(10,10,40,0.5)'; ctx.fillRect(x + 1, y + 1, sz - 2, sz - 2); }
-      }
-      if (!isTouch) text(ctx, 'ASD'[i], x + 2, y + sz - 6, '#94b0c2', 1, 'left', null);
-      HUD_HITS.push({ x, y, w: sz, h: sz, fn: () => { if (S.slotsSkill[i]) castSkill(S.slotsSkill[i]); else openPanel('skills'); } });
-    } else {
-      const id = S.slotsItem[i - 3];
-      if (id) { ctx.drawImage(itemIcon(idef(id)), x + 4, y + 3); const c = countItem(id); text(ctx, String(c), x + sz - 2, y + sz - 6, c ? '#f4f4f4' : '#e43b44', 1, 'right'); }
-      if (!isTouch) text(ctx, String(i - 2), x + 2, y + 2, '#94b0c2', 1, 'left', null);
-      HUD_HITS.push({ x, y, w: sz, h: sz, fn: () => { if (S.slotsItem[i - 3]) useItem(S.slotsItem[i - 3]); else openPanel('inventory'); } });
+  // hotbar: the five skill shortcuts, then the three hotbar shortcuts; any of them can hold a skill or an item
+  const HB = ['sk4', 'sk5', 'sk1', 'sk2', 'sk3', 'it1', 'it2', 'it3'];
+  const sz = 18, gap = 3, hbw = HB.length * sz + (HB.length - 1) * gap + 8, hx = Math.round(VW / 2 - hbw / 2), hy = VH - sz - 5;
+  HB.forEach((k, i) => {
+    const x = hx + i * (sz + gap) + (i >= 5 ? 8 : 0), y = hy, v = S.binds[k];
+    box(x, y, sz, sz, 'rgba(26,28,44,0.78)', i < 5 ? '#41a6f6' : '#ffcd75');
+    if (v && v.startsWith('sk:') && SKILLS[v.slice(3)]) {
+      const id = v.slice(3), sk = SKILLS[id], lv = skLv(id);
+      ctx.fillStyle = lv ? SKILL_COL[sk.kind] : '#333c57'; ctx.fillRect(x + 2, y + 2, sz - 4, sz - 4);
+      text(ctx, skillAbbr(id), x + sz / 2, y + 5, '#f4f4f4', 1, 'center');
+      if (sk.mp && S.mp < sk.mp(lv || 1)) { ctx.fillStyle = 'rgba(10,10,40,0.5)'; ctx.fillRect(x + 1, y + 1, sz - 2, sz - 2); }
+    } else if (v && v.startsWith('it:')) {
+      const id = v.slice(3); ctx.drawImage(itemIcon(idef(id)), x + 4, y + 3); const c = countItem(id); text(ctx, String(c), x + sz - 2, y + sz - 6, c ? '#f4f4f4' : '#e43b44', 1, 'right');
     }
-  }
+    if (!isTouch) text(ctx, KEY_NAMES[k][1], x + 2, y + 2, '#94b0c2', 1, 'left', null);
+    HUD_HITS.push({ x, y, w: sz, h: sz, fn: () => { if (S.binds[k]) press[k] = true; else openPanel('keys', { slot: k }); } });
+  });
   // log, above the hotbar
   let ly = hy - 10;
   for (let i = logs.length - 1; i >= 0; i--) { const l = logs[i]; ctx.globalAlpha = l.t > 5 ? 6 - l.t : 1; text(ctx, l.msg, VW / 2, ly, l.col, 1, 'center'); ly -= 8; }

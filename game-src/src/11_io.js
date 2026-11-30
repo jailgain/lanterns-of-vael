@@ -55,7 +55,7 @@ const KEYMAP = {
   ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down',
   Space: 'jump', KeyX: 'jump', AltLeft: 'jump', AltRight: 'jump',
   KeyZ: 'atk', ControlLeft: 'atk', ControlRight: 'atk',
-  KeyA: 'sk1', KeyS: 'sk2', KeyD: 'sk3', Digit1: 'it1', Digit2: 'it2', Digit3: 'it3',
+  KeyA: 'sk1', KeyS: 'sk2', KeyD: 'sk3', KeyF: 'sk4', KeyG: 'sk5', Digit1: 'it1', Digit2: 'it2', Digit3: 'it3',
   KeyI: 'p_inventory', KeyK: 'p_skills', KeyQ: 'p_quests', KeyC: 'p_stats', KeyB: 'p_bestiary', Escape: 'p_menu', KeyM: 'p_menu', KeyH: 'p_help'
 };
 const kHeld = {}, tHeld = {}, press = {};

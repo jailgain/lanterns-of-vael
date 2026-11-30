@@ -53,7 +53,7 @@ Q('m4', { main: true, giver: 'brannoch', to: 'odile', name: 'Across the Bridge',
 Q('m5', { main: true, giver: 'odile', name: 'The Forgetful Guild', lvl: 7, pre: ['m4'],
   text: 'The Guild should know what your spark means. We don\'t. Each of the four class masters remembers a piece of the old story: Ysolde in Cindercrag, Sorrel in Lumen Spire, Rue in Hollowbough, Nell in Saltmarrow. The roads leave from this square. Visit them all, and when you reach level 10, train with one of them.',
   done: 'Four pieces. "The lanterns were lit by the first climbers." "Every floor has a warden." "The Hush is not weather." "Something below is listening." And now you wear a master\'s colours. Good.',
-  goal: [{ talk: 'ysolde' }, { talk: 'sorrel' }, { talk: 'rue' }, { talk: 'nell' }, { cls: true, label: 'Choose a class at level 10' }], reward: { xpf: 0.5, glim: 300, items: [['scroll_steady', 2]] } });
+  goal: [{ talk: 'ysolde' }, { talk: 'sorrel' }, { talk: 'rue' }, { talk: 'nell' }, { cls: true, label: 'Choose a class at level 8' }], reward: { xpf: 0.5, glim: 300, items: [['scroll_steady', 2]] } });
 Q('m7', { main: true, giver: 'odile', name: 'Spores on the Wind', lvl: 14, pre: ['m5'],
   text: 'Hollowbough\'s hunters report spores drifting out of Hollow Pond, past Mossy Deep. Grey spores. Go into the pond caves and bring me 8 Spore Sacs so we can see what they carry.',
   done: 'Grey inside. Hush, grown into the spores like mould. Something in that pond is sick, and it\'s spreading.',
@@ -81,10 +81,10 @@ Q('m12', { main: true, giver: 'root_keeper', to: 'stair_odile', name: 'The Stair
   goal: [{ talk: 'stair_odile' }], reward: { xpf: 0.3, glim: 500 } });
 // class questlines
 const CLASS_QUESTS = {
-  vanguard: { master: 'ysolde', q: [['Stand Your Ground', 10, 'kill', 'beetle', 15], ['Cliffsteel', 13, 'item', 'beetle_shell', 10, 'vanguard_w1'], ['Hold the Shelf', 17, 'kill', 'golem', 12]] },
-  arcanist: { master: 'sorrel', q: [['Lights on the Lake', 10, 'kill', 'wisp', 15], ['Lakeglass', 13, 'item', 'wisp_essence', 10, 'arcanist_w1'], ['Moon over the Mere', 17, 'kill', 'moonmoth', 12]] },
-  ranger: { master: 'rue', q: [['Caps and Hops', 10, 'kill', 'cap', 15], ['A Better Bow', 13, 'item', 'boar_tusk', 8, 'ranger_w1'], ['The Mossback Boars', 16, 'kill', 'mossboar', 12]] },
-  shade: { master: 'nell', q: [['Rats in the Ropes', 10, 'kill', 'rat', 15], ['Saltsteel', 13, 'item', 'bilge_claw', 10, 'shade_w1'], ['Break the Brutes', 17, 'kill', 'brute', 10]] }
+  vanguard: { master: 'ysolde', q: [['Stand Your Ground', 8, 'kill', 'beetle', 15], ['Cliffsteel', 12, 'item', 'beetle_shell', 10, 'vanguard_w1'], ['Hold the Shelf', 17, 'kill', 'golem', 12]] },
+  arcanist: { master: 'sorrel', q: [['Lights on the Lake', 8, 'kill', 'wisp', 15], ['Lakeglass', 12, 'item', 'wisp_essence', 10, 'arcanist_w1'], ['Moon over the Mere', 17, 'kill', 'moonmoth', 12]] },
+  ranger: { master: 'rue', q: [['Caps and Hops', 8, 'kill', 'cap', 15], ['A Better Bow', 12, 'item', 'boar_tusk', 8, 'ranger_w1'], ['The Mossback Boars', 16, 'kill', 'mossboar', 12]] },
+  shade: { master: 'nell', q: [['Rats in the Ropes', 8, 'kill', 'rat', 15], ['Saltsteel', 12, 'item', 'bilge_claw', 10, 'shade_w1'], ['Break the Brutes', 17, 'kill', 'brute', 10]] }
 };
 const CQ_TEXT = [
   'First lesson: practice on something that fights back. The ones nearby will do. Come back when you\'ve beaten a few.',

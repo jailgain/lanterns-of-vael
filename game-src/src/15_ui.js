@@ -61,7 +61,7 @@ PANELS.dialog = o => {
   for (const id in QUESTS) { const q = QUESTS[id]; if ((q.giver === o.npc || q.to === o.npc) && questActive(id) && !questComplete(q)) opts.push(btn('… ' + q.name, 'qview|' + id)); }
   if (n.master) {
     const C = CLASSES[n.master];
-    if (S.cls === 'castaway' && S.lvl >= 10) opts.push(btn('Become a ' + C.name, 'askclass|' + n.master, 'go'));
+    if (S.cls === 'castaway' && S.lvl >= FIRST_JOB) opts.push(btn('Become a ' + C.name, 'askclass|' + n.master, 'go'));
     else if (S.cls === 'castaway') opts.push(btn('About the ' + C.name + 's', 'aboutclass|' + n.master));
     if (S.cls === n.master && S.lvl < 30) opts.push(btn('Reset my stats and skills (free until level 30)', 'reset'));
   }
@@ -106,10 +106,10 @@ ACTIONS.qview = id => { panelOpts = { npc: panelOpts.npc, quest: id, mode: 'view
 ACTIONS.qdone = id => { panelOpts = { npc: panelOpts.npc, quest: id, mode: 'done' }; renderPanel(); };
 ACTIONS.accept = id => { acceptQuest(id); panelOpts = { npc: panelOpts.npc }; renderPanel(); };
 ACTIONS.turnin = id => { turnIn(id); panelOpts = { npc: panelOpts.npc }; renderPanel(); };
-ACTIONS.aboutclass = c => { panelOpts = { npc: panelOpts.npc, say: CLASSES[c].blurb + ' Come back at level 10 if you want to train with me.' }; renderPanel(); };
+ACTIONS.aboutclass = c => { panelOpts = { npc: panelOpts.npc, say: CLASSES[c].blurb + ' Come back at level 8 if you want to train with me.' }; renderPanel(); };
 ACTIONS.askclass = c => { const C = CLASSES[c]; UIBODY.innerHTML = h('p', 'class="say"', esc(C.blurb)) + h('p', 'class="note"', esc('Becoming a ' + C.name + ' is permanent. You keep your level and items, and your stats are rebuilt for the class. You get a starter weapon and skill points to spend.')) + h('div', 'class="row"', btn('Become a ' + C.name, 'doclass|' + c, 'go') + btn('Not yet', 'talk|' + panelOpts.npc)); };
 ACTIONS.doclass = c => { advanceClass(c); panelOpts = { npc: panelOpts.npc, say: 'Welcome. Spend your skill points, then put your favourite skills on the three shortcuts.' }; renderPanel(); };
-ACTIONS.reset = () => { resetBuild(); panelOpts = { npc: panelOpts.npc, say: 'Done. Spend your points again, wisely this time.' }; renderPanel(); };
+ACTIONS.reset = () => { resetBuild(); panelOpts = { npc: panelOpts.npc, say: 'Done. Your stat points are back. Spend them wisely this time.' }; renderPanel(); };
 ACTIONS.mend = () => { if (S.glim >= 300) { S.glim -= 300; S.flags.bridgeMended = true; panelOpts = { npc: 'odile', say: 'Three hundred glim and a crew of rope-makers. The bridge is mended: you can cross back to Driftwood Isle whenever you like.' }; } else panelOpts = { npc: 'odile', say: 'I can have it mended, but rope-makers cost 300 glim. Come back when you have it.' }; renderPanel(); };
 ACTIONS.shop = id => openPanel('shop', { npc: id, tab: 'buy' });
 
@@ -188,12 +188,12 @@ PANELS.inventory = o => {
   if (tab === 'equip') {
     for (const it of S.inv.equip) { const d = EQUIP[it.id], ok = canWear(it); rows.push(h('div', 'class="it ' + it.grade + '"', iconImg(it.id) + h('div', 'class="nm"', h('b', '', esc((it.grade === 'relic' ? '✦ ' : it.grade === 'rare' ? 'Rare ' : it.grade === 'fine' ? 'Fine ' : '') + d.name)) + h('small', '', esc(equipLine(it, d) + compareLine(it)))) + btn('Equip', 'wear|' + it.uid, ok ? 'go' : 'off'))); }
   } else if (tab === 'use') {
-    for (const id in S.inv.use) { const d = ITEMS[id]; rows.push(h('div', 'class="it"', iconImg(id) + h('div', 'class="nm"', h('b', '', esc(d.name + ' × ' + S.inv.use[id])) + h('small', '', esc(d.desc || ''))) + btn(d.scroll || d.slate ? 'Inscribe' : 'Use', 'use|' + id) + (d.scroll || d.slate || d.recall ? '' : h('span', 'class="hk"', [1, 2, 3].map(k => btn(String(k), 'hot|' + id + '|' + (k - 1), S.slotsItem[k - 1] === id ? 'on' : '')).join(''))))); }
+    for (const id in S.inv.use) { const d = ITEMS[id]; rows.push(h('div', 'class="it"', iconImg(id) + h('div', 'class="nm"', h('b', '', esc(d.name + ' × ' + S.inv.use[id])) + h('small', '', esc(d.desc || ''))) + btn(d.scroll || d.slate ? 'Inscribe' : 'Use', 'use|' + id) + (d.scroll || d.slate ? '' : btn('Shortcut', 'p|keys|it:' + id)))); }
   } else {
     for (const id in S.inv.etc) { const d = ITEMS[id]; rows.push(h('div', 'class="it"', iconImg(id) + h('div', 'class="nm"', h('b', '', esc(d.name + ' × ' + S.inv.etc[id])) + h('small', '', d.quest ? 'Quest item' : 'Sells for ' + sellValue(id) + 'g at any shop')))); }
   }
   body += h('div', 'class="list"', rows.join('') || h('p', 'class="note"', 'Empty.'));
-  if (tab === 'use') body += h('p', 'class="note"', 'Tap 1, 2 or 3 to put a potion on the hotbar.');
+  if (tab === 'use') body += h('p', 'class="note"', 'Tap Shortcut to put an item on any button or the hotbar.');
   return { title: 'Bag · ' + fmt(S.glim) + ' glim', body };
 };
 function compareLine(it) {
@@ -206,30 +206,68 @@ ACTIONS.invtab = t => { panelOpts = { tab: t }; renderPanel(); };
 ACTIONS.wear = uid => { wear(uid); rerender(); };
 ACTIONS.unwear = sl => { unwear(sl); rerender(); };
 ACTIONS.use = id => { const d = ITEMS[id]; if (d.scroll || d.slate) { panelOpts = { scroll: id }; renderPanel(); return; } if (d.recall) { closePanel(); useItem(id); return; } useItem(id); rerender(); };
-ACTIONS.hot = (id, k) => { k = +k; S.slotsItem = S.slotsItem.map(x => x === id ? null : x); S.slotsItem[k] = id; rerender(); };
 ACTIONS.inscribe = (sc, uid) => { applyScroll(sc, uid); panelOpts = countItem(sc) ? { scroll: sc } : { tab: 'use' }; renderPanel(); };
 
 // ---------------------------------------------------------------- skills
 PANELS.skills = () => {
   const list = skillsOf(S.cls);
-  let body = h('p', 'class="money"', esc((S.cls === 'castaway' ? 'Choose a class at level 10 to learn class skills.' : 'Skill points to spend: ' + S.spFree)));
-  body += h('div', 'class="slots"', [0, 1, 2].map(i => { const id = S.slotsSkill[i]; return h('div', 'class="slot"', h('small', '', 'Shortcut ' + (i + 1) + (isTouch ? '' : ' (' + 'ASD'[i] + ')')) + h('span', '', id ? esc(SKILLS[id].name) : '<i>empty</i>') + (id ? btn('Clear', 'skclear|' + i) : '')); }).join(''));
+  let body = h('p', 'class="money"', esc(fmt(S.glim) + ' glim. Train skills with glim and materials. ' + (S.cls === 'castaway' ? 'Choose a class at level ' + FIRST_JOB + ' for class skills.' : '')));
   body += h('div', 'class="list"', list.map(id => {
-    const sk = SKILLS[id], lv = skLv(id), locked = S.lvl < sk.unlock;
-    const can = !sk.free && S.spFree > 0 && lv < sk.max && !locked;
-    const assign = sk.kind !== 'passive' && lv ? h('span', 'class="hk"', [0, 1, 2].map(i => btn(String(i + 1), 'skslot|' + id + '|' + i, S.slotsSkill[i] === id ? 'on' : '')).join('')) : '';
-    return h('div', 'class="it sk"', h('span', 'class="kind" style="background:' + SKILL_COL[sk.kind] + '"', skillAbbr(id)) + h('div', 'class="nm"', h('b', '', esc(sk.name) + ' <em>' + lv + '/' + sk.max + '</em> ' + h('em', 'class="tag"', sk.kind)) + h('small', '', esc(locked ? 'Unlocks at level ' + sk.unlock + '. ' + sk.desc(1) : sk.desc(Math.max(1, lv)) + (sk.mp ? ' MP ' + sk.mp(Math.max(1, lv)) + '.' : '')))) + (can ? btn('+', 'learn|' + id, 'go') : '') + assign);
+    const sk = SKILLS[id], lv = skLv(id), locked = S.lvl < (sk.unlock || 0), maxed = lv >= sk.max;
+    let cost = '';
+    if (!locked && !maxed) {
+      const c = trainCost(id, lv + 1);
+      cost = h('small', 'class="needs"', esc((lv ? 'Rank ' + (lv + 1) + ': ' : 'Learn: ') + fmt(c.glim) + 'g') + c.mats.map(([m, n]) => ' · ' + h('span', countItem(m) >= n ? '' : 'class="short"', esc(n + ' ' + idef(m).name + ' (' + countItem(m) + ')'))).join(''));
+    }
+    const can = canTrain(id);
+    const sc = sk.kind !== 'passive' && lv ? btn('Shortcut', 'p|keys|sk:' + id) : '';
+    return h('div', 'class="it sk"', h('span', 'class="kind" style="background:' + SKILL_COL[sk.kind] + '"', skillAbbr(id)) +
+      h('div', 'class="nm"', h('b', '', esc(sk.name) + ' <em>' + lv + '/' + sk.max + '</em> ' + h('em', 'class="tag"', sk.kind)) +
+        h('small', '', esc(locked ? 'Unlocks at level ' + sk.unlock + '. ' + sk.desc(1) : sk.desc(Math.max(1, lv)) + (sk.mp ? ' MP ' + sk.mp(Math.max(1, lv)) + '.' : ''))) + cost) +
+      (!locked && !maxed ? btn(lv ? 'Train' : 'Learn', 'train|' + id, can ? 'go' : 'off') : '') + sc);
   }).join(''));
-  body += h('p', 'class="note"', 'Tap 1, 2 or 3 to put a skill on a shortcut. Attack skills repeat while you hold their button.');
+  body += h('p', 'class="note"', 'Attack skills repeat while you hold their button. Skills have no cooldowns: MP is the limit.');
   return { title: 'Skills · ' + className(), body };
 };
-ACTIONS.learn = id => { if (S.spFree <= 0) return; S.sp[id] = (S.sp[id] || 0) + 1; S.spFree--; if (S.sp[id] === 1 && SKILLS[id].kind !== 'passive') { const k = S.slotsSkill.indexOf(null); if (k >= 0 && !S.slotsSkill.includes(id)) S.slotsSkill[k] = id; } recalc(); rerender(); };
-ACTIONS.skslot = (id, i) => { S.slotsSkill = S.slotsSkill.map(x => x === id ? null : x); S.slotsSkill[+i] = id; rerender(); };
-ACTIONS.skclear = i => { S.slotsSkill[+i] = null; rerender(); };
+ACTIONS.train = id => { if (!trainSkill(id)) { const c = trainCost(id, skLv(id) + 1); toast(S.glim < c.glim ? 'NOT ENOUGH GLIM' : 'NOT ENOUGH MATERIALS', '#ff77a8'); return; } toast(SKILLS[id].name.toUpperCase() + ' RANK ' + skLv(id), '#73eff7'); rerender(); };
+// the shortcuts panel: tap a shortcut to change it, or arrive with something to place
+PANELS.keys = () => {
+  const pick = panelOpts.pick, slot = panelOpts.slot;
+  let body = '';
+  if (pick) body += h('p', 'class="say"', esc('Where should ' + bindLabel(pick) + ' go? Tap a shortcut.'));
+  else if (slot) body += h('p', 'class="say"', esc('Choose what goes on ' + KEY_NAMES[slot][0] + '.'));
+  else body += h('p', 'class="note"', 'Every shortcut can hold a skill or an item. The attack button can hold a skill too.');
+  body += h('div', 'class="list"', KEY_SLOTS.map(k => {
+    const v = S.binds[k], nm = KEY_NAMES[k];
+    const ok = !(pick && k === 'atk' && pick.startsWith('it:'));
+    return h('div', 'class="it' + (slot === k ? ' sel' : '') + '"', h('div', 'class="nm"', h('b', '', esc(nm[0]) + (isTouch ? '' : ' <em>' + nm[1] + '</em>')) + h('small', '', esc(bindLabel(v) || 'Empty'))) +
+      (pick ? (ok ? btn('Put here', 'bindset|' + k + '|' + pick, 'go') : '') : btn('Change', 'bindpick|' + k) + (v && k !== 'atk' ? btn('Clear', 'bindset|' + k + '|') : ''))
+    );
+  }).join(''));
+  if (slot && !pick) {
+    const opts = [];
+    opts.push('basic');
+    for (const id of skillsOf(S.cls)) if (skLv(id) && SKILLS[id].kind !== 'passive') opts.push('sk:' + id);
+    if (slot !== 'atk') for (const id in S.inv.use) { const d = ITEMS[id]; if (!d.scroll && !d.slate) opts.push('it:' + id); }
+    body += h('p', 'class="note"', 'Choose:');
+    body += h('div', 'class="list"', opts.map(o => h('div', 'class="it"', (o.startsWith('it:') ? iconImg(o.slice(3)) : o.startsWith('sk:') ? h('span', 'class="kind" style="background:' + SKILL_COL[SKILLS[o.slice(3)].kind] + '"', skillAbbr(o.slice(3))) : '') + h('div', 'class="nm"', h('b', '', esc(bindLabel(o)))) + btn('Use', 'bindset|' + slot + '|' + o, 'go'))).join('') || h('p', 'class="note"', 'Nothing to put here yet.'));
+  }
+  return { title: 'Shortcuts', body };
+};
+ACTIONS.bindpick = k => { panelOpts = { slot: k }; renderPanel(); };
+ACTIONS.bindset = (k, v) => { setBind(k, v || null); panelOpts = {}; refreshTouchSkills(); renderPanel(); };
+function iconURL(id) { return itemIconURL(idef(id)); }
 function refreshTouchSkills() {
-  for (let i = 0; i < 3; i++) {
-    const b = document.getElementById('b-sk' + (i + 1)), id = S && S.slotsSkill[i];
-    if (!b) continue; b.textContent = id ? skillAbbr(id) : '+'; b.style.borderColor = id ? SKILL_COL[SKILLS[id].kind] : '';
+  for (const k of ['atk', 'sk1', 'sk2', 'sk3', 'sk4', 'sk5']) {
+    const b = document.getElementById('b-' + k), v = S && S.binds && S.binds[k];
+    if (!b) continue;
+    const key = v || '';
+    if (b.dataset.v === key + '|' + (v && v.startsWith('it:') ? countItem(v.slice(3)) : '')) continue;
+    b.dataset.v = key + '|' + (v && v.startsWith('it:') ? countItem(v.slice(3)) : '');
+    if (!v) { b.textContent = '+'; b.style.borderColor = ''; }
+    else if (v === 'basic') { b.textContent = 'ATK'; b.style.borderColor = ''; }
+    else if (v.startsWith('sk:')) { const id = v.slice(3); b.textContent = SKILLS[id] ? skillAbbr(id) : '?'; b.style.borderColor = SKILLS[id] ? SKILL_COL[SKILLS[id].kind] : ''; }
+    else { const id = v.slice(3); b.innerHTML = '<img src="' + iconURL(id) + '" style="width:60%;image-rendering:pixelated"><small>' + countItem(id) + '</small>'; b.style.borderColor = '#ffcd75'; }
   }
 }
 
@@ -288,13 +326,13 @@ ACTIONS.go = id => { const f = MAPS[id].area === MAPS[S.map].area ? 0 : 20 + S.l
 PANELS.menu = () => {
   const alert = (n) => n ? ' •' : '';
   let body = h('div', 'class="menu"', [
-    btn('Bag', 'p|inventory'), btn('Skills' + alert(S.spFree), 'p|skills'), btn('Stats' + alert(S.apFree), 'p|stats'), btn('Quests', 'p|quests'),
-    btn('Bestiary', 'p|bestiary'), btn('Controls', 'p|help'), btn(muted ? 'Sound: off' : 'Sound: on', 'mute'), btn('Save code', 'p|saves')
+    btn('Bag', 'p|inventory'), btn('Skills' + alert(trainableCount()), 'p|skills'), btn('Shortcuts', 'p|keys'), btn('Stats' + alert(S.apFree), 'p|stats'), btn('Quests', 'p|quests'),
+    btn('Bestiary', 'p|bestiary'), btn('Appearance', 'p|look'), btn('Controls', 'p|help'), btn(muted ? 'Sound: off' : 'Sound: on', 'mute'), btn('Save code', 'p|saves')
   ].join(''));
   body += h('p', 'class="note"', esc('Progress saves automatically in this browser or app. Use a save code to back it up or move it to another device.'));
   return { title: 'Menu', body };
 };
-ACTIONS.p = name => openPanel(name);
+ACTIONS.p = (name, pick) => openPanel(name, pick ? { pick } : undefined);
 ACTIONS.mute = () => { muted = !muted; rerender(); };
 PANELS.help = () => ({ title: 'Controls', body: h('div', 'class="list"', (isTouch ? [
   ['Move', 'Left pad'], ['Climb, talk, doors', 'Push the pad up'], ['Drop through a platform', 'Pad down + Jump'], ['Attack', 'ATK (hold to keep attacking)'], ['Skills', 'The three round buttons above ATK'], ['Items', 'Tap the hotbar at the bottom'], ['Menu', 'MENU, top left']
@@ -350,3 +388,18 @@ PANELS.spec = () => {
   return { title: 'The second lantern', body };
 };
 ACTIONS.dospec = k => { advanceSpec(k); openPanel('skills'); };
+
+// ---------------------------------------------------------------- appearance
+PANELS.look = () => {
+  const L = S.look;
+  const row = (k, label, names) => h('div', 'class="it"', h('div', 'class="nm"', h('b', '', label) + h('small', '', esc(names[L[k] || 0]))) + btn('◀', 'lk|' + k + '|-1') + btn('▶', 'lk|' + k + '|1'));
+  let body = h('div', 'style="text-align:center"', '<img src="' + lookPreviewURL() + '" style="image-rendering:pixelated;height:120px">');
+  body += h('div', 'class="list"', [
+    row('skin', 'Skin', LOOK_OPTS.skin.map(x => x[0])), row('hair', 'Hair', LOOK_OPTS.hair), row('hairCol', 'Hair colour', LOOK_OPTS.hairCol.map(x => x[0])), row('eyes', 'Eyes', LOOK_OPTS.eyes.map(x => x[0])),
+    h('div', 'class="it"', h('div', 'class="nm"', h('b', '', 'Headgear') + h('small', '', S.look.hideHat ? 'Hidden: your hair shows' : 'Shown when you wear a hat')) + btn(S.look.hideHat ? 'Show' : 'Hide', 'lkhat'))
+  ].join(''));
+  body += h('p', 'class="note"', 'What you wear shows too: tops, trousers, boots, gloves and hats take on the colour of the item, and your weapon glows in its colour. Change your look here any time.');
+  return { title: 'Appearance', body };
+};
+ACTIONS.lk = (k, d) => { const n = { skin: LOOK_OPTS.skin.length, hair: LOOK_OPTS.hair.length, hairCol: LOOK_OPTS.hairCol.length, eyes: LOOK_OPTS.eyes.length }[k]; S.look[k] = ((S.look[k] || 0) + (+d) + n) % n; rerender(); };
+ACTIONS.lkhat = () => { S.look.hideHat = !S.look.hideHat; rerender(); };

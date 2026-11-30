@@ -81,7 +81,7 @@ Object.assign(MAPS, {
   g4: { name: 'Hushfall Glade', area: 'Gloamwood', floor: 2, theme: 'gloam', w: 1400, h: 640, tiers: 3, mobs: [['gloamwisp', 4], ['hound', 4]], town: 'e1' },
   g5: { name: 'The Black Pines', area: 'Gloamwood', floor: 2, theme: 'gloam', w: 1600, h: 640, tiers: 3, mobs: [['hound', 5], ['candlemoth', 3]], town: 'e1', rare: 'lanternjaw' },
   g6: { name: 'Old Lamp Road', area: 'Gloamwood', floor: 2, theme: 'gloam', w: 1600, h: 560, tiers: 2, mobs: [['candlemoth', 5], ['barkling', 3]], town: 'e1' },
-  g7: { name: 'The Rope Lift', area: 'Gloamwood', floor: 2, theme: 'canopy', w: 900, h: 1000, tiers: 9, mobs: [['barkling', 5], ['candlemoth', 3]], town: 'e1' },
+  g7: { name: 'The Rope Lift', area: 'Gloamwood', floor: 2, theme: 'canopy', w: 760, h: 1500, style: 'vertical', tiers: 9, mobs: [['barkling', 5], ['candlemoth', 3]], town: 'e1' },
   w1: { name: 'Candlewick', area: 'Candlewick', floor: 2, theme: 'ember', w: 1100, h: 520, kind: 'town', tiers: 1, npcs: [['mael', 320], ['aba', 560], ['wick_shop', 800]], travel: 440, town: 'w1' },
   w2: { name: 'Canopy Walk', area: 'Candlewick', floor: 2, theme: 'canopy', w: 1500, h: 640, tiers: 3, wood: true, mobs: [['thornshade', 4], ['barkling', 4]], town: 'w1' },
   w3: { name: 'Owl Hollow', area: 'Candlewick', floor: 2, theme: 'canopy', w: 1500, h: 640, tiers: 3, wood: true, mobs: [['owl', 5], ['thornshade', 3]], town: 'w1' },

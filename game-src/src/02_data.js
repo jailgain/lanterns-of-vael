@@ -59,7 +59,7 @@ const WEAPON_LINES = {
 };
 for (const cls in WEAPON_LINES) {
   const L = WEAPON_LINES[cls];
-  [[10, 30, 400], [15, 40, 1100], [20, 52, 2600], [20, 58, 0]].forEach(([lvl, att, price], i) => {
+  [[8, 30, 400], [15, 40, 1100], [20, 52, 2600], [20, 58, 0]].forEach(([lvl, att, price], i) => {
     eq(cls + '_w' + i, { name: L.names[i], slot: 'weapon', cls, lvl, att, icon: L.icon, col: i === 3 ? '#ffcd75' : L.col, price, rare: i === 3 });
   });
 }

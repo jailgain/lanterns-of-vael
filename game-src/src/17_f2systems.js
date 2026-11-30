@@ -19,7 +19,7 @@ function healPct(p) { const amt = Math.round(ST.mhp * p); S.hp = Math.min(ST.mhp
 function addZone(x1, x2, y, dur, mult, max, col) { zones.push({ x1: Math.min(x1, x2), x2: Math.max(x1, x2), y, t: dur, tick: 0, mult, max, col }); }
 function addTrap(x, y, kind, lv) {
   if (traps.length >= 3) traps.shift();
-  const s = landCheck(x, y - 30, y + 200, null); traps.push({ x, y: s ? s.y : y, kind, lv, t: 30 }); sfx.equip();
+  const s = landCheck(x, y - 30, y + 200, null); traps.push({ x, y: s ? sy(s, x) : y, kind, lv, t: 30 }); sfx.equip();
 }
 function updateTrapsZones(dt) {
   for (const tp of traps) {
@@ -176,7 +176,7 @@ function updateJobTrial(dt) {
   if (jobTrial.t <= 0) { jobTrial = null; removeItem('dark_marble', countItem('dark_marble')); toast('TIME\'S UP', '#ff77a8', 'TALK TO MAEL TO TRY AGAIN'); after(1.5, () => loadMap('w1', 'town')); }
 }
 function advanceSpec(sp) {
-  S.spec = sp; S.spFree += 3;
+  S.spec = sp;
   const w = S.cls + '_w5'; if (!countItem(w) && !(S.worn.weapon && S.worn.weapon.id === w)) addItem(w, 1);
   recalc(); sfx.lantern(); levelBurst();
   toast('YOU ARE NOW A ' + SPECS[sp].name.toUpperCase(), '#ffcd75', 'NEW SKILLS ARE WAITING IN THE SKILLS MENU'); save();
