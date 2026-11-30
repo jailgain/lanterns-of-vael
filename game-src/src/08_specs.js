@@ -45,7 +45,7 @@ SK('holy_light', { cls: 'cleric', name: 'Holy Light', kind: 'attack', mp: lv => 
   fx: lv => { fxArea(P.x, P.y - 12, 60, 1.8 + 0.1 * lv, 5, null, '#fff6c9'); healPct((2 + Math.floor(lv / 3)) / 100); sfx.magic(); } });
 SK('heal', { cls: 'cleric', name: 'Heal', kind: 'buff', mp: lv => 20 + lv, cd: lv => 4 - lv * 0.1, dur: () => 0.1, desc: lv => `Heal ${25 + 2 * lv}% of your HP.`, fx: lv => { healPct((25 + 2 * lv) / 100); sfx.pot(); } });
 SK('blessing', { cls: 'cleric', name: 'Blessing', kind: 'buff', mp: () => 20, cd: 1, dur: () => 120, desc: lv => `Weapon attack +${4 + lv} and defence +${6 + 2 * lv} for 120s.`, buff: lv => ({ att: 4 + lv, def: 6 + 2 * lv }) });
-SK('lumen_mastery', { cls: 'cleric', name: 'Lumen Mastery', kind: 'passive', desc: lv => `Damage +${2 * lv}%, MP recovery +${10 * lv}%.`, passive: lv => ({ dmgPct: 2 * lv, mpRegen: 0.1 * lv }) });
+SK('lumen_mastery', { cls: 'cleric', name: 'Lumen Mastery', kind: 'passive', desc: lv => `Damage +${2 * lv}%, MP recovery +${(0.2 * lv).toFixed(1)} per second.`, passive: lv => ({ dmgPct: 2 * lv, mpRegen: 0.2 * lv }) });
 SK('sanctuary', { cls: 'cleric', name: 'Sanctuary', kind: 'attack', unlock: 32, mp: lv => 34 + lv, cd: 4, desc: lv => `Holy ground: up to 6 enemies within 80px take ${pct(2.2 + 0.15 * lv)}, and you heal 15%.`,
   fx: lv => { fxArea(P.x, P.y - 12, 80, 2.2 + 0.15 * lv, 6, null, '#fff6c9'); healPct(0.15); sfx.lantern(); } });
 // ---- Warden

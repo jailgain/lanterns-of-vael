@@ -32,14 +32,17 @@ const basicKind = () => (S.spec && SPECS[S.spec].basic) || cls().basic;
 const basicReach = () => (S.spec && SPECS[S.spec].reach) || cls().reach;
 const className = () => S.spec ? SPECS[S.spec].name : cls().name;
 const mainStat = () => S.ap[cls().main], secStat = () => S.ap[cls().sec];
-const skLv = id => S.sp[id] || 0;
+const skRaw = id => S.sp[id] || 0;
+// a skill's usable rank is capped by level: one rank on unlocking, then one more every two levels
+const rankCap = id => { const sk = SKILLS[id]; return Math.max(0, Math.min(sk.max, 1 + Math.floor((S.lvl - (sk.unlock || 0)) / 2))); };
+const skLv = id => Math.min(skRaw(id), rankCap(id));
 function autoStats(c, L) { const C = CLASSES[c]; const a = { str: 4, dex: 4, int: 4, luk: 4 }; a[C.main] = 12 + 4 * (L - 1); a[C.sec] = 5 + (L - 1); return a; }
 function baseHP(L, c) { const C = CLASSES[c]; const pre = Math.min(L, 8) - 1, post = Math.max(0, L - 8); return 50 + 11 * pre + Math.round(post * (C.hp[0] + C.hp[1]) / 2); }
 function baseMP(L, c) { const C = CLASSES[c]; const pre = Math.min(L, 8) - 1, post = Math.max(0, L - 8); return 20 + 4 * pre + Math.round(post * (C.mp[0] + C.mp[1]) / 2); }
 
 // everything that depends on gear, skills and buffs, worked out in one place
 function stats() {
-  const st = { att: 0, def: 0, hp: 0, mp: 0, speed: 0, jump: 0, crit: 5, critDmg: 1.5, dodge: 0, dmgPct: 0, acc: 0, hpPct: 0, mpPct: 0, mpRegen: 1, ward: 0, mainBonus: 0 };
+  const st = { att: 0, def: 0, hp: 0, mp: 0, speed: 0, jump: 0, crit: 5, critDmg: 1.5, dodge: 0, dmgPct: 0, acc: 0, hpPct: 0, mpPct: 0, mpRegen: 0.4 + 0.04 * S.lvl, hpRegen: 0.5 + 0.1 * S.lvl, ward: 0, mainBonus: 0 };
   for (const slot in S.worn) {
     const it = S.worn[slot]; if (!it) continue; const d = EQUIP[it.id];
     st.att += it.att; st.def += it.def; st.hp += d.hp || 0; st.mp += d.mp || 0; st.speed += d.speed || 0; st.jump += d.jump || 0; st.crit += d.crit || 0; st.mainBonus += it.extra || 0;
@@ -47,7 +50,7 @@ function stats() {
   }
   const lv = skLv;
   st.hpPct += 4 * lv('toughness');
-  st.mpPct += 3 * lv('deep_well'); st.mpRegen += 0.1 * lv('deep_well');
+  st.mpPct += 3 * lv('deep_well'); st.mpRegen += 0.15 * lv('deep_well');
   st.dmgPct += 3 * lv('bow_mastery'); st.acc += 2 * lv('bow_mastery');
   st.crit += lv('keen_edge'); st.critDmg += 0.1 * lv('keen_edge');
   if (P && P.buffs) {
@@ -61,7 +64,7 @@ function stats() {
   if (S.flags && S.flags.hallJoined && !(S.companions || []).length) st.dmgPct += 15;
   // every stat does something for every class; damage still comes from the class's main and secondary stat
   const ap = S.ap;
-  st.hp += Math.floor(ap.str * STAT_FX.strHP); st.mp += Math.floor(ap.int * STAT_FX.intMP); st.mpRegen += ap.int * STAT_FX.intRegen;
+  st.hp += Math.floor(ap.str * STAT_FX.strHP); st.hpRegen += ap.str * STAT_FX.strRegen; st.mp += Math.floor(ap.int * STAT_FX.intMP); st.mpRegen += ap.int * STAT_FX.intRegen;
   st.acc += ap.dex * STAT_FX.dexAcc; st.speed += Math.floor(ap.dex / STAT_FX.dexPerSpeed);
   st.crit += ap.luk * STAT_FX.lukCrit; st.dodge += ap.luk * STAT_FX.lukDodge;
   st.def = Math.round(st.def * (1 + (st.defPct || 0) / 100));

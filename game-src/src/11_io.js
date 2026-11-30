@@ -59,7 +59,7 @@ const KEYMAP = {
   KeyI: 'p_inventory', KeyK: 'p_skills', KeyQ: 'p_quests', KeyC: 'p_stats', KeyB: 'p_bestiary', Escape: 'p_menu', KeyM: 'p_menu', KeyH: 'p_help'
 };
 const kHeld = {}, tHeld = {}, press = {};
-const held = k => !!(kHeld[k] || tHeld[k]);
+const held = k => !!(kHeld[k] || tHeld[k] || (typeof gHeld !== 'undefined' && gHeld[k]));
 addEventListener('keydown', e => {
   audioInit();
   if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;

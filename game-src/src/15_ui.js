@@ -6,7 +6,7 @@ let currentPanel = null, panelOpts = {};
 const panelOpen = () => !!currentPanel;
 document.getElementById('ui-x').addEventListener('click', () => closePanel());
 UIROOT.addEventListener('pointerdown', e => { if (e.target === UIROOT) closePanel(); });
-function closePanel() { currentPanel = null; UIROOT.classList.add('hidden'); for (const k in kHeld) kHeld[k] = false; for (const k in tHeld) tHeld[k] = false; refreshTouchSkills(); save(); }
+function closePanel() { currentPanel = null; UIROOT.classList.add('hidden'); for (const k in kHeld) kHeld[k] = false; for (const k in tHeld) tHeld[k] = false; if (typeof gHeld !== 'undefined') for (const k in gHeld) gHeld[k] = false; refreshTouchSkills(); save(); }
 function openPanel(name, opts = {}) {
   if (screen !== 'play') return;
   currentPanel = name; panelOpts = opts; UIROOT.classList.remove('hidden');
@@ -213,23 +213,24 @@ PANELS.skills = () => {
   const list = skillsOf(S.cls);
   let body = h('p', 'class="money"', esc(fmt(S.glim) + ' glim. Train skills with glim and materials. ' + (S.cls === 'castaway' ? 'Choose a class at level ' + FIRST_JOB + ' for class skills.' : '')));
   body += h('div', 'class="list"', list.map(id => {
-    const sk = SKILLS[id], lv = skLv(id), locked = S.lvl < (sk.unlock || 0), maxed = lv >= sk.max;
+    const sk = SKILLS[id], lv = skRaw(id), cap = rankCap(id), locked = S.lvl < (sk.unlock || 0), maxed = lv >= sk.max, capped = !maxed && lv >= cap;
     let cost = '';
-    if (!locked && !maxed) {
+    if (capped) cost = h('small', 'class="needs"', esc('Rank ' + (lv + 1) + ' at level ' + ((sk.unlock || 0) + 2 * lv) + '.'));
+    else if (!locked && !maxed) {
       const c = trainCost(id, lv + 1);
       cost = h('small', 'class="needs"', esc((lv ? 'Rank ' + (lv + 1) + ': ' : 'Learn: ') + fmt(c.glim) + 'g') + c.mats.map(([m, n]) => ' · ' + h('span', countItem(m) >= n ? '' : 'class="short"', esc(n + ' ' + idef(m).name + ' (' + countItem(m) + ')'))).join(''));
     }
     const can = canTrain(id);
     const sc = sk.kind !== 'passive' && lv ? btn('Shortcut', 'p|keys|sk:' + id) : '';
     return h('div', 'class="it sk"', h('span', 'class="kind" style="background:' + SKILL_COL[sk.kind] + '"', skillAbbr(id)) +
-      h('div', 'class="nm"', h('b', '', esc(sk.name) + ' <em>' + lv + '/' + sk.max + '</em> ' + h('em', 'class="tag"', sk.kind)) +
+      h('div', 'class="nm"', h('b', '', esc(sk.name) + ' <em>' + (lv > cap ? cap + ' (' + lv + ')' : lv) + '/' + sk.max + '</em> ' + h('em', 'class="tag"', sk.kind)) +
         h('small', '', esc(locked ? 'Unlocks at level ' + sk.unlock + '. ' + sk.desc(1) : sk.desc(Math.max(1, lv)) + (sk.mp ? ' MP ' + sk.mp(Math.max(1, lv)) + '.' : ''))) + cost) +
-      (!locked && !maxed ? btn(lv ? 'Train' : 'Learn', 'train|' + id, can ? 'go' : 'off') : '') + sc);
+      (!locked && !maxed && !capped ? btn(lv ? 'Train' : 'Learn', 'train|' + id, can ? 'go' : 'off') : '') + sc);
   }).join(''));
-  body += h('p', 'class="note"', 'Attack skills repeat while you hold their button. Skills have no cooldowns: MP is the limit.');
+  body += h('p', 'class="note"', 'Each skill gains a rank on unlocking and can go one rank higher every two levels after that. Each rank costs much more than the last. Attack skills repeat while you hold their button; MP is the only limit.');
   return { title: 'Skills · ' + className(), body };
 };
-ACTIONS.train = id => { if (!trainSkill(id)) { const c = trainCost(id, skLv(id) + 1); toast(S.glim < c.glim ? 'NOT ENOUGH GLIM' : 'NOT ENOUGH MATERIALS', '#ff77a8'); return; } toast(SKILLS[id].name.toUpperCase() + ' RANK ' + skLv(id), '#73eff7'); rerender(); };
+ACTIONS.train = id => { if (!trainSkill(id)) { const c = trainCost(id, skRaw(id) + 1); toast(S.glim < c.glim ? 'NOT ENOUGH GLIM' : 'NOT ENOUGH MATERIALS', '#ff77a8'); return; } toast(SKILLS[id].name.toUpperCase() + ' RANK ' + skRaw(id), '#73eff7'); rerender(); };
 // the shortcuts panel: tap a shortcut to change it, or arrive with something to place
 PANELS.keys = () => {
   const pick = panelOpts.pick, slot = panelOpts.slot;
@@ -278,7 +279,7 @@ PANELS.stats = () => {
   body += h('div', 'class="list"', ['str', 'dex', 'int', 'luk'].map(k => h('div', 'class="it"', h('div', 'class="nm"', h('b', '', STAT_NAMES[k] + ' ' + S.ap[k]) + h('small', '', (k === C.main ? 'Main stat: most of your damage. ' : k === C.sec ? 'Secondary: some damage. ' : '') + statEffect(k, S.ap[k]))) + (S.apFree > 0 ? btn('+', 'ap|' + k, 'go') : ''))).join(''));
   body += h('div', 'class="row"', btn(S.autoAP ? 'Auto-assign: ON' : 'Auto-assign: OFF', 'autoap', S.autoAP ? 'on' : '') + (S.apFree ? h('span', 'class="note"', S.apFree + ' points to place') : ''));
   const lo = Math.round(st.maxHit * 0.8), hi = Math.round(st.maxHit);
-  body += h('div', 'class="grid"', [['Damage', lo + ' – ' + hi], ['Weapon attack', st.att], ['Defence', st.def], ['Max HP', st.mhp], ['Max MP', st.mmp], ['Critical', Math.round(st.crit) + '% for ' + Math.round(st.critDmg * 100) + '%'], ['Speed', '+' + st.speed], ['Dodge', st.dodge.toFixed(1) + '%'], ['Accuracy', Math.round(st.acc)], ['Play time', Math.floor(S.playTime / 3600) + 'h ' + Math.floor(S.playTime / 60 % 60) + 'm'], ['Knock-outs', S.deaths]].map(([a, b]) => h('div', '', h('small', '', a) + h('b', '', esc(String(b))))).join(''));
+  body += h('div', 'class="grid"', [['Damage', lo + ' – ' + hi], ['Weapon attack', st.att], ['Defence', st.def], ['Max HP', st.mhp], ['Max MP', st.mmp], ['Critical', Math.round(st.crit) + '% for ' + Math.round(st.critDmg * 100) + '%'], ['Speed', '+' + st.speed], ['Dodge', st.dodge.toFixed(1) + '%'], ['Accuracy', Math.round(st.acc)], ['HP recovery', st.hpRegen.toFixed(1) + '/s'], ['MP recovery', st.mpRegen.toFixed(1) + '/s'], ['Play time', Math.floor(S.playTime / 3600) + 'h ' + Math.floor(S.playTime / 60 % 60) + 'm'], ['Knock-outs', S.deaths]].map(([a, b]) => h('div', '', h('small', '', a) + h('b', '', esc(String(b))))).join(''));
   return { title: 'Stats', body };
 };
 ACTIONS.ap = k => { if (S.apFree <= 0) return; S.ap[k]++; S.apFree--; recalc(); rerender(); };
@@ -336,7 +337,9 @@ PANELS.menu = () => {
 ACTIONS.p = (name, pick) => openPanel(name, pick ? { pick } : undefined);
 ACTIONS.mute = () => { muted = !muted; rerender(); };
 ACTIONS.overlay = () => { S.opts = S.opts || {}; S.opts.overlay = !S.opts.overlay; save(); rerender(); };
-PANELS.help = () => ({ title: 'Controls', body: h('div', 'class="list"', (isTouch ? [
+PANELS.help = () => ({ title: 'Controls', body: h('div', 'class="list"', (padOn ? [
+  ['Move', 'Left stick or D-pad'], ['Climb, talk, doors', 'Up'], ['Drop through a platform', 'Down + A'], ['Jump', 'A'], ['Attack', 'X (hold to keep attacking)'], ['Skill shortcuts', 'Y, B, LB, RB, LT'], ['Hotbar', 'RT, L3, R3'], ['Menu / Bag', 'Start / Select'], ['In menus', 'D-pad to move, A to press, B to close']
+] : isTouch ? [
   ['Move', 'Left pad'], ['Climb, talk, doors', 'Push the pad up'], ['Drop through a platform', 'Pad down + Jump'], ['Attack', 'ATK (hold to keep attacking)'], ['Skills and items', 'Five round buttons, three on the right and two above the pad; set them in Menu, Shortcuts'], ['Items', 'Tap the hotbar at the bottom'], ['Menu', 'MENU, top left']
 ] : [
   ['Move', 'Arrow keys'], ['Climb, talk, doors', 'Up'], ['Jump / drop through', 'Space (Down + Space to drop)'], ['Attack', 'Z or Ctrl (hold to repeat)'], ['Shortcuts', 'A, S, D, F, G and 1, 2, 3 (set them in Menu, Shortcuts)'], ['Bag / Skills / Stats', 'I / K / C'], ['Quests / Bestiary', 'Q / B'], ['Menu', 'Esc']

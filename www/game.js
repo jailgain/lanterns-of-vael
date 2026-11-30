@@ -556,18 +556,18 @@ const CLASSES = {
 };
 const STAT_NAMES = { str: 'Strength', dex: 'Dexterity', int: 'Intelligence', luk: 'Luck' };
 // what each stat does for everyone, on top of damage for the classes that use it
-const STAT_FX = { strHP: 1.5, intMP: 1.5, intRegen: 0.005, dexAcc: 0.25, dexPerSpeed: 25, lukCrit: 0.1, lukDodge: 0.05 };
+const STAT_FX = { strHP: 1.5, strRegen: 0.01, intMP: 1.5, intRegen: 0.01, dexAcc: 0.25, dexPerSpeed: 25, lukCrit: 0.1, lukDodge: 0.05 };
 function statEffect(k, n) {
-  if (k === 'str') return '+' + Math.floor(n * STAT_FX.strHP) + ' max HP';
+  if (k === 'str') return '+' + Math.floor(n * STAT_FX.strHP) + ' max HP, +' + (n * STAT_FX.strRegen).toFixed(2) + ' HP per second';
   if (k === 'dex') return '+' + (n * STAT_FX.dexAcc).toFixed(0) + ' accuracy, +' + Math.floor(n / STAT_FX.dexPerSpeed) + ' speed';
-  if (k === 'int') return '+' + Math.floor(n * STAT_FX.intMP) + ' max MP, +' + Math.round(n * STAT_FX.intRegen * 100) + '% MP recovery';
+  if (k === 'int') return '+' + Math.floor(n * STAT_FX.intMP) + ' max MP, +' + (n * STAT_FX.intRegen).toFixed(2) + ' MP per second';
   return '+' + (n * STAT_FX.lukCrit).toFixed(1) + '% critical chance, +' + (n * STAT_FX.lukDodge).toFixed(1) + '% dodge';
 }
 
 // lv is the skill's level (1..max). Numbers are written to be readable on a tooltip.
 const SKILLS = {
   power_swing: { cls: 'castaway', name: 'Power Swing', kind: 'attack', max: 10, unlock: 3, mp: lv => 6 + Math.floor(lv / 3),
-    mult: lv => 1.9 + 0.1 * lv, targets: () => 4, reach: 46, desc: lv => `A wide swing that hits up to 4 enemies for ${pc(1.9 + 0.1 * lv)} damage.` },
+    mult: lv => 1.25 + 0.05 * lv, targets: () => 3, reach: 44, desc: lv => `A wide swing that hits up to 3 enemies for ${pc(1.25 + 0.05 * lv)} damage.` },
   // Vanguard
   cleave: { cls: 'vanguard', name: 'Cleave', kind: 'attack', max: 10, unlock: 8, mp: lv => 4 + Math.floor(lv / 3), cd: 0.1,
     mult: lv => 1.4 + 0.1 * lv, targets: () => 3, reach: 42, desc: lv => `Hit up to 3 enemies in front for ${pc(1.4 + 0.1 * lv)} damage.` },
@@ -585,7 +585,7 @@ const SKILLS = {
     dist: lv => 60 + 4 * lv, desc: lv => `Teleport ${60 + 4 * lv}px in the direction you face. Works in the air.` },
   mana_ward: { cls: 'arcanist', name: 'Mana Ward', kind: 'buff', max: 10, unlock: 8, mp: () => 12, cd: 1,
     dur: lv => 120, desc: lv => `For 120 seconds, ${30 + 3 * lv}% of damage taken comes off MP instead of HP.` },
-  deep_well: { cls: 'arcanist', name: 'Deep Well', kind: 'passive', max: 10, unlock: 8, desc: lv => `Maximum MP +${3 * lv}%, MP recovery +${10 * lv}%.` },
+  deep_well: { cls: 'arcanist', name: 'Deep Well', kind: 'passive', max: 10, unlock: 8, desc: lv => `Maximum MP +${3 * lv}%, MP recovery +${(0.15 * lv).toFixed(2)} per second.` },
   chain_spark: { cls: 'arcanist', name: 'Chain Spark', kind: 'attack', max: 10, unlock: 20, mp: lv => 12 + lv, cd: 0.6,
     mult: lv => 1.3 + 0.12 * lv, targets: lv => 3 + Math.floor(lv / 4), desc: lv => `A spark that jumps between up to ${3 + Math.floor(lv / 4)} enemies for ${pc(1.3 + 0.12 * lv)} each.` },
   // Ranger
@@ -1380,7 +1380,7 @@ SK('holy_light', { cls: 'cleric', name: 'Holy Light', kind: 'attack', mp: lv => 
   fx: lv => { fxArea(P.x, P.y - 12, 60, 1.8 + 0.1 * lv, 5, null, '#fff6c9'); healPct((2 + Math.floor(lv / 3)) / 100); sfx.magic(); } });
 SK('heal', { cls: 'cleric', name: 'Heal', kind: 'buff', mp: lv => 20 + lv, cd: lv => 4 - lv * 0.1, dur: () => 0.1, desc: lv => `Heal ${25 + 2 * lv}% of your HP.`, fx: lv => { healPct((25 + 2 * lv) / 100); sfx.pot(); } });
 SK('blessing', { cls: 'cleric', name: 'Blessing', kind: 'buff', mp: () => 20, cd: 1, dur: () => 120, desc: lv => `Weapon attack +${4 + lv} and defence +${6 + 2 * lv} for 120s.`, buff: lv => ({ att: 4 + lv, def: 6 + 2 * lv }) });
-SK('lumen_mastery', { cls: 'cleric', name: 'Lumen Mastery', kind: 'passive', desc: lv => `Damage +${2 * lv}%, MP recovery +${10 * lv}%.`, passive: lv => ({ dmgPct: 2 * lv, mpRegen: 0.1 * lv }) });
+SK('lumen_mastery', { cls: 'cleric', name: 'Lumen Mastery', kind: 'passive', desc: lv => `Damage +${2 * lv}%, MP recovery +${(0.2 * lv).toFixed(1)} per second.`, passive: lv => ({ dmgPct: 2 * lv, mpRegen: 0.2 * lv }) });
 SK('sanctuary', { cls: 'cleric', name: 'Sanctuary', kind: 'attack', unlock: 32, mp: lv => 34 + lv, cd: 4, desc: lv => `Holy ground: up to 6 enemies within 80px take ${pct(2.2 + 0.15 * lv)}, and you heal 15%.`,
   fx: lv => { fxArea(P.x, P.y - 12, 80, 2.2 + 0.15 * lv, 6, null, '#fff6c9'); healPct(0.15); sfx.lantern(); } });
 // ---- Warden
@@ -1457,7 +1457,7 @@ NPCS.pell.craft = 'forge';
 function NS(id, o) { SKILLS[id] = Object.assign({ max: 10 }, o); }
 // Castaway skills: everyone keeps these for good
 NS('stone_toss', { cls: 'castaway', name: 'Stone Toss', kind: 'attack', unlock: 5, mp: lv => 4 + Math.floor(lv / 4),
-  desc: lv => `Throw a stone up to 150px for ${pc(1.3 + 0.08 * lv)} damage.`, fx: lv => { fxShot('stone', 1.3 + 0.08 * lv); sfx.shoot(); } });
+  desc: lv => `Throw a stone up to 150px for ${pc(1.0 + 0.05 * lv)} damage.`, fx: lv => { fxShot('stone', 1.0 + 0.05 * lv); sfx.shoot(); } });
 NS('hardy', { cls: 'castaway', name: 'Hardy', kind: 'passive', unlock: 4, desc: lv => `Maximum HP +${2 * lv}%.`, passive: lv => ({ hpPct: 2 * lv }) });
 NS('quick_feet', { cls: 'castaway', name: 'Quick Feet', kind: 'passive', unlock: 6, desc: lv => `Walking speed +${lv}.`, passive: lv => ({ speed: lv }) });
 NS('second_wind', { cls: 'castaway', name: 'Second Wind', kind: 'buff', unlock: 7, mp: () => 10, dur: () => 60,
@@ -1498,28 +1498,29 @@ const TRAIN_MATS = {
   shade: [['rat_tail', 'bilge_claw'], ['bilge_claw', 'barnacle'], ['rat_tail', 'brine_tail'], ['brine_tail', 'barnacle'], ['rat_tail', 'root_knot'], ['bilge_claw', 'hush_ash'], ['brine_tail', 'bark_plate'], ['barnacle', 'spore_sac']],
   f2: [['gloom_gel', 'night_hide'], ['night_spore', 'gloam_essence'], ['night_hide', 'hound_fang'], ['gloam_essence', 'candle_wax'], ['hound_fang', 'bark_heart'], ['candle_wax', 'thorn_ink'], ['bark_heart', 'owl_feather'], ['thorn_ink', 'mossy_core'], ['owl_feather', 'mossy_core'], ['gloom_gel', 'thorn_ink']]
 };
-const TRAIN_BASE = { castaway: 10, first: 25, spec: 80 };
+// Costs grow exponentially: each rank costs about 1.8 times the glim of the last, and about 1.4 times the materials.
+const TRAIN_BASE = { castaway: 12, first: 30, spec: 100 }, TRAIN_GROW = 1.8, MAT_BASE = 2, MAT_GROW = 1.4;
 function skillTier(id) { const c = SKILLS[id].cls; return c === 'castaway' ? 'castaway' : SPECS[c] ? 'spec' : 'first'; }
 function trainCost(id, to) {
   const sk = SKILLS[id], tier = skillTier(id);
   const group = tier === 'spec' ? 'f2' : sk.cls;
   const list = Object.keys(SKILLS).filter(k => tier === 'spec' ? skillTier(k) === 'spec' && SPECS[SKILLS[k].cls].cls === SPECS[sk.cls].cls : SKILLS[k].cls === sk.cls);
   const pair = TRAIN_MATS[group][(list.indexOf(id) + (tier === 'spec' && SPECS[sk.cls].cls !== sk.cls ? 0 : 0)) % TRAIN_MATS[group].length];
-  const glim = Math.round(TRAIN_BASE[tier] * Math.pow(to, 1.8) / 5) * 5;
+  const glim = Math.round(TRAIN_BASE[tier] * Math.pow(TRAIN_GROW, to - 1) / 5) * 5;
   const mats = [];
-  if (to >= 2) mats.push([pair[0], 1 + to]);
-  if (to >= 5) mats.push([pair[1], to - 3]);
+  if (to >= 2) mats.push([pair[0], Math.round(MAT_BASE * Math.pow(MAT_GROW, to - 1))]);
+  if (to >= 5) mats.push([pair[1], Math.round(Math.pow(1.5, to - 4))]);
   return { glim, mats };
 }
 function canTrain(id) {
-  const sk = SKILLS[id], lv = skLv(id);
-  if (lv >= sk.max || S.lvl < (sk.unlock || 0)) return false;
+  const sk = SKILLS[id], lv = skRaw(id);
+  if (lv >= sk.max || lv >= rankCap(id) || S.lvl < (sk.unlock || 0)) return false;
   const c = trainCost(id, lv + 1);
   return S.glim >= c.glim && c.mats.every(([m, n]) => countItem(m) >= n);
 }
 function trainSkill(id) {
   if (!canTrain(id)) return false;
-  const lv = skLv(id), c = trainCost(id, lv + 1);
+  const lv = skRaw(id), c = trainCost(id, lv + 1);
   S.glim -= c.glim; for (const [m, n] of c.mats) removeItem(m, n);
   S.sp[id] = lv + 1;
   if (lv === 0 && SKILLS[id].kind !== 'passive') bindAuto(id);
@@ -1586,14 +1587,17 @@ const basicKind = () => (S.spec && SPECS[S.spec].basic) || cls().basic;
 const basicReach = () => (S.spec && SPECS[S.spec].reach) || cls().reach;
 const className = () => S.spec ? SPECS[S.spec].name : cls().name;
 const mainStat = () => S.ap[cls().main], secStat = () => S.ap[cls().sec];
-const skLv = id => S.sp[id] || 0;
+const skRaw = id => S.sp[id] || 0;
+// a skill's usable rank is capped by level: one rank on unlocking, then one more every two levels
+const rankCap = id => { const sk = SKILLS[id]; return Math.max(0, Math.min(sk.max, 1 + Math.floor((S.lvl - (sk.unlock || 0)) / 2))); };
+const skLv = id => Math.min(skRaw(id), rankCap(id));
 function autoStats(c, L) { const C = CLASSES[c]; const a = { str: 4, dex: 4, int: 4, luk: 4 }; a[C.main] = 12 + 4 * (L - 1); a[C.sec] = 5 + (L - 1); return a; }
 function baseHP(L, c) { const C = CLASSES[c]; const pre = Math.min(L, 8) - 1, post = Math.max(0, L - 8); return 50 + 11 * pre + Math.round(post * (C.hp[0] + C.hp[1]) / 2); }
 function baseMP(L, c) { const C = CLASSES[c]; const pre = Math.min(L, 8) - 1, post = Math.max(0, L - 8); return 20 + 4 * pre + Math.round(post * (C.mp[0] + C.mp[1]) / 2); }
 
 // everything that depends on gear, skills and buffs, worked out in one place
 function stats() {
-  const st = { att: 0, def: 0, hp: 0, mp: 0, speed: 0, jump: 0, crit: 5, critDmg: 1.5, dodge: 0, dmgPct: 0, acc: 0, hpPct: 0, mpPct: 0, mpRegen: 1, ward: 0, mainBonus: 0 };
+  const st = { att: 0, def: 0, hp: 0, mp: 0, speed: 0, jump: 0, crit: 5, critDmg: 1.5, dodge: 0, dmgPct: 0, acc: 0, hpPct: 0, mpPct: 0, mpRegen: 0.4 + 0.04 * S.lvl, hpRegen: 0.5 + 0.1 * S.lvl, ward: 0, mainBonus: 0 };
   for (const slot in S.worn) {
     const it = S.worn[slot]; if (!it) continue; const d = EQUIP[it.id];
     st.att += it.att; st.def += it.def; st.hp += d.hp || 0; st.mp += d.mp || 0; st.speed += d.speed || 0; st.jump += d.jump || 0; st.crit += d.crit || 0; st.mainBonus += it.extra || 0;
@@ -1601,7 +1605,7 @@ function stats() {
   }
   const lv = skLv;
   st.hpPct += 4 * lv('toughness');
-  st.mpPct += 3 * lv('deep_well'); st.mpRegen += 0.1 * lv('deep_well');
+  st.mpPct += 3 * lv('deep_well'); st.mpRegen += 0.15 * lv('deep_well');
   st.dmgPct += 3 * lv('bow_mastery'); st.acc += 2 * lv('bow_mastery');
   st.crit += lv('keen_edge'); st.critDmg += 0.1 * lv('keen_edge');
   if (P && P.buffs) {
@@ -1615,7 +1619,7 @@ function stats() {
   if (S.flags && S.flags.hallJoined && !(S.companions || []).length) st.dmgPct += 15;
   // every stat does something for every class; damage still comes from the class's main and secondary stat
   const ap = S.ap;
-  st.hp += Math.floor(ap.str * STAT_FX.strHP); st.mp += Math.floor(ap.int * STAT_FX.intMP); st.mpRegen += ap.int * STAT_FX.intRegen;
+  st.hp += Math.floor(ap.str * STAT_FX.strHP); st.hpRegen += ap.str * STAT_FX.strRegen; st.mp += Math.floor(ap.int * STAT_FX.intMP); st.mpRegen += ap.int * STAT_FX.intRegen;
   st.acc += ap.dex * STAT_FX.dexAcc; st.speed += Math.floor(ap.dex / STAT_FX.dexPerSpeed);
   st.crit += ap.luk * STAT_FX.lukCrit; st.dodge += ap.luk * STAT_FX.lukDodge;
   st.def = Math.round(st.def * (1 + (st.defPct || 0) / 100));
@@ -1887,7 +1891,7 @@ const KEYMAP = {
   KeyI: 'p_inventory', KeyK: 'p_skills', KeyQ: 'p_quests', KeyC: 'p_stats', KeyB: 'p_bestiary', Escape: 'p_menu', KeyM: 'p_menu', KeyH: 'p_help'
 };
 const kHeld = {}, tHeld = {}, press = {};
-const held = k => !!(kHeld[k] || tHeld[k]);
+const held = k => !!(kHeld[k] || tHeld[k] || (typeof gHeld !== 'undefined' && gHeld[k]));
 addEventListener('keydown', e => {
   audioInit();
   if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
@@ -1944,6 +1948,67 @@ cv.addEventListener('pointerdown', e => {
   for (const r of HUD_HITS) if (p.x >= r.x && p.x < r.x + r.w && p.y >= r.y && p.y < r.y + r.h) { r.fn(); return; }
 });
 const HUD_HITS = [];
+
+// =====================================================================
+//  game controller (standard layout: Xbox, PlayStation, most Bluetooth pads)
+//  Play: stick or D-pad moves (up climbs or talks, down drops), A jumps, X attacks,
+//        Y / B / LB / RB / LT are the five skill shortcuts, RT / L3 / R3 the hotbar,
+//        Start opens the menu, Select the bag.
+//  Menus: stick or D-pad moves between buttons, A presses, B or Start closes.
+// =====================================================================
+const gHeld = {};
+const PAD_PLAY = { 0: 'jump', 2: 'atk', 3: 'sk1', 1: 'sk2', 4: 'sk3', 5: 'sk4', 6: 'sk5', 7: 'it1', 10: 'it2', 11: 'it3' };
+let padOn = false, padPrev = [], padDirPrev = {}, padFocus = 0, padRepeat = 0, padPanel = null;
+function padButtons() { return [...UIROOT.querySelectorAll('button')].filter(b => b.getClientRects().length > 0); }
+function padShowFocus(list) {
+  list.forEach((b, i) => b.classList.toggle('padfocus', i === padFocus));
+  if (list[padFocus]) list[padFocus].scrollIntoView({ block: 'nearest' });
+}
+function pollPad(dt) {
+  const pads = navigator.getGamepads ? [...navigator.getGamepads()] : [];
+  const g = pads.find(p => p && p.connected && p.buttons.length >= 12);
+  if (!g) {
+    if (padOn) { padOn = false; document.body.classList.remove('pad'); for (const k in gHeld) gHeld[k] = false; }
+    return;
+  }
+  if (!padOn) { padOn = true; document.body.classList.add('pad'); if (screen === 'play') toast('CONTROLLER CONNECTED', '#73eff7'); }
+  const now = g.buttons.map(b => b.pressed || b.value > 0.5);
+  const down = i => now[i] && !padPrev[i];
+  const ax = g.axes[0] || 0, ay = g.axes[1] || 0;
+  const dir = { left: ax < -0.4 || now[14], right: ax > 0.4 || now[15], up: ay < -0.55 || now[12], down: ay > 0.55 || now[13] };
+  if (now.some(Boolean)) audioInit();
+
+  if (screen === 'start') { if (now.some((v, i) => v && !padPrev[i])) startGame(); padPrev = now; return; }
+
+  if (panelOpen()) {
+    for (const k in gHeld) gHeld[k] = false;
+    const list = padButtons();
+    if (padPanel !== currentPanel) { padPanel = currentPanel; padFocus = list.findIndex(b => b.id !== 'ui-x'); if (padFocus < 0) padFocus = 0; }
+    padFocus = clamp(padFocus, 0, Math.max(0, list.length - 1));
+    const step = (dir.up || dir.left) ? -1 : (dir.down || dir.right) ? 1 : 0;
+    const fresh = step && !(padDirPrev.up || padDirPrev.left || padDirPrev.down || padDirPrev.right);
+    padRepeat -= dt;
+    if (step && (fresh || padRepeat <= 0)) { padFocus = (padFocus + step + list.length) % Math.max(1, list.length); padRepeat = fresh ? 0.35 : 0.12; }
+    padShowFocus(list);
+    if (down(0) && list[padFocus]) { list[padFocus].click(); setTimeout(() => padShowFocus(padButtons()), 0); }
+    if (down(1) || down(9)) closePanel();
+    padPrev = now; padDirPrev = dir; return;
+  }
+  padPanel = null;
+
+  for (const d of ['left', 'right', 'up', 'down']) {
+    gHeld[d] = dir[d];
+    if (dir[d] && !padDirPrev[d]) press[d] = true;
+  }
+  for (const i in PAD_PLAY) {
+    const k = PAD_PLAY[i]; gHeld[k] = !!now[i];
+    if (down(+i)) press[k] = true;
+  }
+  if (down(9)) openPanel('menu');
+  if (down(8)) openPanel('inventory');
+  padPrev = now; padDirPrev = dir;
+}
+addEventListener('gamepadconnected', () => audioInit());
 
 // =====================================================================
 //  the world at runtime: current map, player, monsters, loot, combat
@@ -2487,8 +2552,8 @@ function updatePlayer(dt) {
   const L = held('left'), R = held('right'), U = held('up'), D = held('down');
   const dir = p.stun > 0 || p.vaultT > 0 ? 0 : (R ? 1 : 0) - (L ? 1 : 0);
   const st = ST;
-  if (p.sinceHit > 4) S.hp = Math.min(st.mhp, S.hp + st.mhp * 0.012 * dt);
-  S.mp = Math.min(st.mmp, S.mp + st.mmp * 0.03 * st.mpRegen * dt);
+  if (p.sinceHit > 4) S.hp = Math.min(st.mhp, S.hp + st.hpRegen * dt);   // flat HP per second, after 4s without a hit
+  S.mp = Math.min(st.mmp, S.mp + st.mpRegen * dt);   // flat MP per second
 
   if (p.atkT > 0) {
     p.atkT -= dt;
@@ -3528,7 +3593,7 @@ let currentPanel = null, panelOpts = {};
 const panelOpen = () => !!currentPanel;
 document.getElementById('ui-x').addEventListener('click', () => closePanel());
 UIROOT.addEventListener('pointerdown', e => { if (e.target === UIROOT) closePanel(); });
-function closePanel() { currentPanel = null; UIROOT.classList.add('hidden'); for (const k in kHeld) kHeld[k] = false; for (const k in tHeld) tHeld[k] = false; refreshTouchSkills(); save(); }
+function closePanel() { currentPanel = null; UIROOT.classList.add('hidden'); for (const k in kHeld) kHeld[k] = false; for (const k in tHeld) tHeld[k] = false; if (typeof gHeld !== 'undefined') for (const k in gHeld) gHeld[k] = false; refreshTouchSkills(); save(); }
 function openPanel(name, opts = {}) {
   if (screen !== 'play') return;
   currentPanel = name; panelOpts = opts; UIROOT.classList.remove('hidden');
@@ -3735,23 +3800,24 @@ PANELS.skills = () => {
   const list = skillsOf(S.cls);
   let body = h('p', 'class="money"', esc(fmt(S.glim) + ' glim. Train skills with glim and materials. ' + (S.cls === 'castaway' ? 'Choose a class at level ' + FIRST_JOB + ' for class skills.' : '')));
   body += h('div', 'class="list"', list.map(id => {
-    const sk = SKILLS[id], lv = skLv(id), locked = S.lvl < (sk.unlock || 0), maxed = lv >= sk.max;
+    const sk = SKILLS[id], lv = skRaw(id), cap = rankCap(id), locked = S.lvl < (sk.unlock || 0), maxed = lv >= sk.max, capped = !maxed && lv >= cap;
     let cost = '';
-    if (!locked && !maxed) {
+    if (capped) cost = h('small', 'class="needs"', esc('Rank ' + (lv + 1) + ' at level ' + ((sk.unlock || 0) + 2 * lv) + '.'));
+    else if (!locked && !maxed) {
       const c = trainCost(id, lv + 1);
       cost = h('small', 'class="needs"', esc((lv ? 'Rank ' + (lv + 1) + ': ' : 'Learn: ') + fmt(c.glim) + 'g') + c.mats.map(([m, n]) => ' · ' + h('span', countItem(m) >= n ? '' : 'class="short"', esc(n + ' ' + idef(m).name + ' (' + countItem(m) + ')'))).join(''));
     }
     const can = canTrain(id);
     const sc = sk.kind !== 'passive' && lv ? btn('Shortcut', 'p|keys|sk:' + id) : '';
     return h('div', 'class="it sk"', h('span', 'class="kind" style="background:' + SKILL_COL[sk.kind] + '"', skillAbbr(id)) +
-      h('div', 'class="nm"', h('b', '', esc(sk.name) + ' <em>' + lv + '/' + sk.max + '</em> ' + h('em', 'class="tag"', sk.kind)) +
+      h('div', 'class="nm"', h('b', '', esc(sk.name) + ' <em>' + (lv > cap ? cap + ' (' + lv + ')' : lv) + '/' + sk.max + '</em> ' + h('em', 'class="tag"', sk.kind)) +
         h('small', '', esc(locked ? 'Unlocks at level ' + sk.unlock + '. ' + sk.desc(1) : sk.desc(Math.max(1, lv)) + (sk.mp ? ' MP ' + sk.mp(Math.max(1, lv)) + '.' : ''))) + cost) +
-      (!locked && !maxed ? btn(lv ? 'Train' : 'Learn', 'train|' + id, can ? 'go' : 'off') : '') + sc);
+      (!locked && !maxed && !capped ? btn(lv ? 'Train' : 'Learn', 'train|' + id, can ? 'go' : 'off') : '') + sc);
   }).join(''));
-  body += h('p', 'class="note"', 'Attack skills repeat while you hold their button. Skills have no cooldowns: MP is the limit.');
+  body += h('p', 'class="note"', 'Each skill gains a rank on unlocking and can go one rank higher every two levels after that. Each rank costs much more than the last. Attack skills repeat while you hold their button; MP is the only limit.');
   return { title: 'Skills · ' + className(), body };
 };
-ACTIONS.train = id => { if (!trainSkill(id)) { const c = trainCost(id, skLv(id) + 1); toast(S.glim < c.glim ? 'NOT ENOUGH GLIM' : 'NOT ENOUGH MATERIALS', '#ff77a8'); return; } toast(SKILLS[id].name.toUpperCase() + ' RANK ' + skLv(id), '#73eff7'); rerender(); };
+ACTIONS.train = id => { if (!trainSkill(id)) { const c = trainCost(id, skRaw(id) + 1); toast(S.glim < c.glim ? 'NOT ENOUGH GLIM' : 'NOT ENOUGH MATERIALS', '#ff77a8'); return; } toast(SKILLS[id].name.toUpperCase() + ' RANK ' + skRaw(id), '#73eff7'); rerender(); };
 // the shortcuts panel: tap a shortcut to change it, or arrive with something to place
 PANELS.keys = () => {
   const pick = panelOpts.pick, slot = panelOpts.slot;
@@ -3800,7 +3866,7 @@ PANELS.stats = () => {
   body += h('div', 'class="list"', ['str', 'dex', 'int', 'luk'].map(k => h('div', 'class="it"', h('div', 'class="nm"', h('b', '', STAT_NAMES[k] + ' ' + S.ap[k]) + h('small', '', (k === C.main ? 'Main stat: most of your damage. ' : k === C.sec ? 'Secondary: some damage. ' : '') + statEffect(k, S.ap[k]))) + (S.apFree > 0 ? btn('+', 'ap|' + k, 'go') : ''))).join(''));
   body += h('div', 'class="row"', btn(S.autoAP ? 'Auto-assign: ON' : 'Auto-assign: OFF', 'autoap', S.autoAP ? 'on' : '') + (S.apFree ? h('span', 'class="note"', S.apFree + ' points to place') : ''));
   const lo = Math.round(st.maxHit * 0.8), hi = Math.round(st.maxHit);
-  body += h('div', 'class="grid"', [['Damage', lo + ' – ' + hi], ['Weapon attack', st.att], ['Defence', st.def], ['Max HP', st.mhp], ['Max MP', st.mmp], ['Critical', Math.round(st.crit) + '% for ' + Math.round(st.critDmg * 100) + '%'], ['Speed', '+' + st.speed], ['Dodge', st.dodge.toFixed(1) + '%'], ['Accuracy', Math.round(st.acc)], ['Play time', Math.floor(S.playTime / 3600) + 'h ' + Math.floor(S.playTime / 60 % 60) + 'm'], ['Knock-outs', S.deaths]].map(([a, b]) => h('div', '', h('small', '', a) + h('b', '', esc(String(b))))).join(''));
+  body += h('div', 'class="grid"', [['Damage', lo + ' – ' + hi], ['Weapon attack', st.att], ['Defence', st.def], ['Max HP', st.mhp], ['Max MP', st.mmp], ['Critical', Math.round(st.crit) + '% for ' + Math.round(st.critDmg * 100) + '%'], ['Speed', '+' + st.speed], ['Dodge', st.dodge.toFixed(1) + '%'], ['Accuracy', Math.round(st.acc)], ['HP recovery', st.hpRegen.toFixed(1) + '/s'], ['MP recovery', st.mpRegen.toFixed(1) + '/s'], ['Play time', Math.floor(S.playTime / 3600) + 'h ' + Math.floor(S.playTime / 60 % 60) + 'm'], ['Knock-outs', S.deaths]].map(([a, b]) => h('div', '', h('small', '', a) + h('b', '', esc(String(b))))).join(''));
   return { title: 'Stats', body };
 };
 ACTIONS.ap = k => { if (S.apFree <= 0) return; S.ap[k]++; S.apFree--; recalc(); rerender(); };
@@ -3858,7 +3924,9 @@ PANELS.menu = () => {
 ACTIONS.p = (name, pick) => openPanel(name, pick ? { pick } : undefined);
 ACTIONS.mute = () => { muted = !muted; rerender(); };
 ACTIONS.overlay = () => { S.opts = S.opts || {}; S.opts.overlay = !S.opts.overlay; save(); rerender(); };
-PANELS.help = () => ({ title: 'Controls', body: h('div', 'class="list"', (isTouch ? [
+PANELS.help = () => ({ title: 'Controls', body: h('div', 'class="list"', (padOn ? [
+  ['Move', 'Left stick or D-pad'], ['Climb, talk, doors', 'Up'], ['Drop through a platform', 'Down + A'], ['Jump', 'A'], ['Attack', 'X (hold to keep attacking)'], ['Skill shortcuts', 'Y, B, LB, RB, LT'], ['Hotbar', 'RT, L3, R3'], ['Menu / Bag', 'Start / Select'], ['In menus', 'D-pad to move, A to press, B to close']
+] : isTouch ? [
   ['Move', 'Left pad'], ['Climb, talk, doors', 'Push the pad up'], ['Drop through a platform', 'Pad down + Jump'], ['Attack', 'ATK (hold to keep attacking)'], ['Skills and items', 'Five round buttons, three on the right and two above the pad; set them in Menu, Shortcuts'], ['Items', 'Tap the hotbar at the bottom'], ['Menu', 'MENU, top left']
 ] : [
   ['Move', 'Arrow keys'], ['Climb, talk, doors', 'Up'], ['Jump / drop through', 'Space (Down + Space to drop)'], ['Attack', 'Z or Ctrl (hold to repeat)'], ['Shortcuts', 'A, S, D, F, G and 1, 2, 3 (set them in Menu, Shortcuts)'], ['Bag / Skills / Stats', 'I / K / C'], ['Quests / Bestiary', 'Q / B'], ['Menu', 'Esc']
@@ -3958,6 +4026,7 @@ async function boot() {
   let last = performance.now(), acc = 0, touchSync = 0;
   const frame = now => {
     let d = (now - last) / 1000; last = now; if (d > 0.1) d = 0.1;
+    pollPad(d);
     if (screen === 'play' && !panelOpen()) { acc += d; while (acc >= STEP) { update(STEP); acc -= STEP; } }
     else { acc = 0; T += d * 0.5; for (const k in press) press[k] = false; }
     renderScene();

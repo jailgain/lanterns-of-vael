@@ -540,8 +540,8 @@ function updatePlayer(dt) {
   const L = held('left'), R = held('right'), U = held('up'), D = held('down');
   const dir = p.stun > 0 || p.vaultT > 0 ? 0 : (R ? 1 : 0) - (L ? 1 : 0);
   const st = ST;
-  if (p.sinceHit > 4) S.hp = Math.min(st.mhp, S.hp + st.mhp * 0.012 * dt);
-  S.mp = Math.min(st.mmp, S.mp + st.mmp * 0.03 * st.mpRegen * dt);
+  if (p.sinceHit > 4) S.hp = Math.min(st.mhp, S.hp + st.hpRegen * dt);   // flat HP per second, after 4s without a hit
+  S.mp = Math.min(st.mmp, S.mp + st.mpRegen * dt);   // flat MP per second
 
   if (p.atkT > 0) {
     p.atkT -= dt;

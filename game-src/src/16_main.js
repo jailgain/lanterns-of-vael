@@ -28,6 +28,7 @@ async function boot() {
   let last = performance.now(), acc = 0, touchSync = 0;
   const frame = now => {
     let d = (now - last) / 1000; last = now; if (d > 0.1) d = 0.1;
+    pollPad(d);
     if (screen === 'play' && !panelOpen()) { acc += d; while (acc >= STEP) { update(STEP); acc -= STEP; } }
     else { acc = 0; T += d * 0.5; for (const k in press) press[k] = false; }
     renderScene();

@@ -7,7 +7,7 @@
 function NS(id, o) { SKILLS[id] = Object.assign({ max: 10 }, o); }
 // Castaway skills: everyone keeps these for good
 NS('stone_toss', { cls: 'castaway', name: 'Stone Toss', kind: 'attack', unlock: 5, mp: lv => 4 + Math.floor(lv / 4),
-  desc: lv => `Throw a stone up to 150px for ${pc(1.3 + 0.08 * lv)} damage.`, fx: lv => { fxShot('stone', 1.3 + 0.08 * lv); sfx.shoot(); } });
+  desc: lv => `Throw a stone up to 150px for ${pc(1.0 + 0.05 * lv)} damage.`, fx: lv => { fxShot('stone', 1.0 + 0.05 * lv); sfx.shoot(); } });
 NS('hardy', { cls: 'castaway', name: 'Hardy', kind: 'passive', unlock: 4, desc: lv => `Maximum HP +${2 * lv}%.`, passive: lv => ({ hpPct: 2 * lv }) });
 NS('quick_feet', { cls: 'castaway', name: 'Quick Feet', kind: 'passive', unlock: 6, desc: lv => `Walking speed +${lv}.`, passive: lv => ({ speed: lv }) });
 NS('second_wind', { cls: 'castaway', name: 'Second Wind', kind: 'buff', unlock: 7, mp: () => 10, dur: () => 60,
@@ -48,28 +48,29 @@ const TRAIN_MATS = {
   shade: [['rat_tail', 'bilge_claw'], ['bilge_claw', 'barnacle'], ['rat_tail', 'brine_tail'], ['brine_tail', 'barnacle'], ['rat_tail', 'root_knot'], ['bilge_claw', 'hush_ash'], ['brine_tail', 'bark_plate'], ['barnacle', 'spore_sac']],
   f2: [['gloom_gel', 'night_hide'], ['night_spore', 'gloam_essence'], ['night_hide', 'hound_fang'], ['gloam_essence', 'candle_wax'], ['hound_fang', 'bark_heart'], ['candle_wax', 'thorn_ink'], ['bark_heart', 'owl_feather'], ['thorn_ink', 'mossy_core'], ['owl_feather', 'mossy_core'], ['gloom_gel', 'thorn_ink']]
 };
-const TRAIN_BASE = { castaway: 10, first: 25, spec: 80 };
+// Costs grow exponentially: each rank costs about 1.8 times the glim of the last, and about 1.4 times the materials.
+const TRAIN_BASE = { castaway: 12, first: 30, spec: 100 }, TRAIN_GROW = 1.8, MAT_BASE = 2, MAT_GROW = 1.4;
 function skillTier(id) { const c = SKILLS[id].cls; return c === 'castaway' ? 'castaway' : SPECS[c] ? 'spec' : 'first'; }
 function trainCost(id, to) {
   const sk = SKILLS[id], tier = skillTier(id);
   const group = tier === 'spec' ? 'f2' : sk.cls;
   const list = Object.keys(SKILLS).filter(k => tier === 'spec' ? skillTier(k) === 'spec' && SPECS[SKILLS[k].cls].cls === SPECS[sk.cls].cls : SKILLS[k].cls === sk.cls);
   const pair = TRAIN_MATS[group][(list.indexOf(id) + (tier === 'spec' && SPECS[sk.cls].cls !== sk.cls ? 0 : 0)) % TRAIN_MATS[group].length];
-  const glim = Math.round(TRAIN_BASE[tier] * Math.pow(to, 1.8) / 5) * 5;
+  const glim = Math.round(TRAIN_BASE[tier] * Math.pow(TRAIN_GROW, to - 1) / 5) * 5;
   const mats = [];
-  if (to >= 2) mats.push([pair[0], 1 + to]);
-  if (to >= 5) mats.push([pair[1], to - 3]);
+  if (to >= 2) mats.push([pair[0], Math.round(MAT_BASE * Math.pow(MAT_GROW, to - 1))]);
+  if (to >= 5) mats.push([pair[1], Math.round(Math.pow(1.5, to - 4))]);
   return { glim, mats };
 }
 function canTrain(id) {
-  const sk = SKILLS[id], lv = skLv(id);
-  if (lv >= sk.max || S.lvl < (sk.unlock || 0)) return false;
+  const sk = SKILLS[id], lv = skRaw(id);
+  if (lv >= sk.max || lv >= rankCap(id) || S.lvl < (sk.unlock || 0)) return false;
   const c = trainCost(id, lv + 1);
   return S.glim >= c.glim && c.mats.every(([m, n]) => countItem(m) >= n);
 }
 function trainSkill(id) {
   if (!canTrain(id)) return false;
-  const lv = skLv(id), c = trainCost(id, lv + 1);
+  const lv = skRaw(id), c = trainCost(id, lv + 1);
   S.glim -= c.glim; for (const [m, n] of c.mats) removeItem(m, n);
   S.sp[id] = lv + 1;
   if (lv === 0 && SKILLS[id].kind !== 'passive') bindAuto(id);

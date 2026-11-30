@@ -10,18 +10,18 @@ const CLASSES = {
 };
 const STAT_NAMES = { str: 'Strength', dex: 'Dexterity', int: 'Intelligence', luk: 'Luck' };
 // what each stat does for everyone, on top of damage for the classes that use it
-const STAT_FX = { strHP: 1.5, intMP: 1.5, intRegen: 0.005, dexAcc: 0.25, dexPerSpeed: 25, lukCrit: 0.1, lukDodge: 0.05 };
+const STAT_FX = { strHP: 1.5, strRegen: 0.01, intMP: 1.5, intRegen: 0.01, dexAcc: 0.25, dexPerSpeed: 25, lukCrit: 0.1, lukDodge: 0.05 };
 function statEffect(k, n) {
-  if (k === 'str') return '+' + Math.floor(n * STAT_FX.strHP) + ' max HP';
+  if (k === 'str') return '+' + Math.floor(n * STAT_FX.strHP) + ' max HP, +' + (n * STAT_FX.strRegen).toFixed(2) + ' HP per second';
   if (k === 'dex') return '+' + (n * STAT_FX.dexAcc).toFixed(0) + ' accuracy, +' + Math.floor(n / STAT_FX.dexPerSpeed) + ' speed';
-  if (k === 'int') return '+' + Math.floor(n * STAT_FX.intMP) + ' max MP, +' + Math.round(n * STAT_FX.intRegen * 100) + '% MP recovery';
+  if (k === 'int') return '+' + Math.floor(n * STAT_FX.intMP) + ' max MP, +' + (n * STAT_FX.intRegen).toFixed(2) + ' MP per second';
   return '+' + (n * STAT_FX.lukCrit).toFixed(1) + '% critical chance, +' + (n * STAT_FX.lukDodge).toFixed(1) + '% dodge';
 }
 
 // lv is the skill's level (1..max). Numbers are written to be readable on a tooltip.
 const SKILLS = {
   power_swing: { cls: 'castaway', name: 'Power Swing', kind: 'attack', max: 10, unlock: 3, mp: lv => 6 + Math.floor(lv / 3),
-    mult: lv => 1.9 + 0.1 * lv, targets: () => 4, reach: 46, desc: lv => `A wide swing that hits up to 4 enemies for ${pc(1.9 + 0.1 * lv)} damage.` },
+    mult: lv => 1.25 + 0.05 * lv, targets: () => 3, reach: 44, desc: lv => `A wide swing that hits up to 3 enemies for ${pc(1.25 + 0.05 * lv)} damage.` },
   // Vanguard
   cleave: { cls: 'vanguard', name: 'Cleave', kind: 'attack', max: 10, unlock: 8, mp: lv => 4 + Math.floor(lv / 3), cd: 0.1,
     mult: lv => 1.4 + 0.1 * lv, targets: () => 3, reach: 42, desc: lv => `Hit up to 3 enemies in front for ${pc(1.4 + 0.1 * lv)} damage.` },
@@ -39,7 +39,7 @@ const SKILLS = {
     dist: lv => 60 + 4 * lv, desc: lv => `Teleport ${60 + 4 * lv}px in the direction you face. Works in the air.` },
   mana_ward: { cls: 'arcanist', name: 'Mana Ward', kind: 'buff', max: 10, unlock: 8, mp: () => 12, cd: 1,
     dur: lv => 120, desc: lv => `For 120 seconds, ${30 + 3 * lv}% of damage taken comes off MP instead of HP.` },
-  deep_well: { cls: 'arcanist', name: 'Deep Well', kind: 'passive', max: 10, unlock: 8, desc: lv => `Maximum MP +${3 * lv}%, MP recovery +${10 * lv}%.` },
+  deep_well: { cls: 'arcanist', name: 'Deep Well', kind: 'passive', max: 10, unlock: 8, desc: lv => `Maximum MP +${3 * lv}%, MP recovery +${(0.15 * lv).toFixed(2)} per second.` },
   chain_spark: { cls: 'arcanist', name: 'Chain Spark', kind: 'attack', max: 10, unlock: 20, mp: lv => 12 + lv, cd: 0.6,
     mult: lv => 1.3 + 0.12 * lv, targets: lv => 3 + Math.floor(lv / 4), desc: lv => `A spark that jumps between up to ${3 + Math.floor(lv / 4)} enemies for ${pc(1.3 + 0.12 * lv)} each.` },
   // Ranger

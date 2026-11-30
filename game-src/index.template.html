@@ -11,6 +11,8 @@ html,body{margin:0;height:100%;background:#120e1f;overflow:hidden;touch-action:n
 #c{image-rendering:pixelated;image-rendering:crisp-edges}
 #touch{position:fixed;inset:0;pointer-events:none;display:none}
 body.touch #touch{display:block}
+body.pad #touch{display:none!important}
+.b.padfocus,#ui-x.padfocus{outline:2px solid #73eff7;outline-offset:1px}
 #pad{position:absolute;left:calc(16px + env(safe-area-inset-left));bottom:14px;width:140px;height:140px;border-radius:50%;background:rgba(255,255,255,.06);border:2px solid rgba(255,240,210,.2);pointer-events:auto;touch-action:none}
 #knob{position:absolute;left:50%;top:50%;width:52px;height:52px;margin:-26px 0 0 -26px;border-radius:50%;background:rgba(255,240,210,.2);border:2px solid rgba(255,240,210,.3);box-sizing:border-box}
 .btn{position:absolute;border-radius:50%;background:rgba(20,16,36,.35);border:2px solid rgba(255,240,210,.3);color:rgba(255,245,225,.92);font:bold 12px/1 ui-monospace,monospace;letter-spacing:1px;display:flex;align-items:center;justify-content:center;pointer-events:auto;touch-action:none;box-sizing:border-box}
