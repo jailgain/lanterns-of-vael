@@ -42,14 +42,14 @@ function updateTrapsZones(dt) {
 
 // ---------------------------------------------------------------- darkness and oil
 function oilMax() { const l = S.worn.lantern; return l ? EQUIP[l.id].oil : 0; }
-function lightRadius() { const l = S.worn.lantern, plus = ST.lightPlus || 0; if (!l) return 24 + plus; const r = EQUIP[l.id].radius; return (S.oil > 0 ? r : r * 0.4) + plus; }
+function lightRadius() { const l = S.worn.lantern, plus = ST.lightPlus || 0; if (!l) return 24 + plus; const r = EQUIP[l.id].radius; return ((S.oil > 0 ? r : r * 0.4) + plus) * (P.dimT > 0 ? 0.55 : 1); }
 function updateDarkness(dt) {
   if (S.oil === undefined) S.oil = 0;
   S.oil = Math.min(S.oil, oilMax());
   if (!isDark()) return;
   if (S.worn.lantern && S.oil > 0) { S.oil = Math.max(0, S.oil - dt / 3); if (S.oil === 0) { toast('YOUR LANTERN IS OUT', '#94b0c2', 'TOUCH A LIT POST, OR USE LANTERN OIL'); sfx.ko(); } }
   // lit posts refill oil
-  for (const lp of M.lamps) if (Math.abs(P.x - lp.x) < 12 && Math.abs(P.y - lp.y) < 4 && S.oil < oilMax() - 1) { S.oil = oilMax(); sfx.pot(); num(P.x, P.y - 34, 'OIL FULL', 'heal'); }
+  for (const lp of M.lamps) if (!lp.out && Math.abs(P.x - lp.x) < 12 && Math.abs(P.y - lp.y) < 4 && S.oil < oilMax() - 1) { S.oil = oilMax(); sfx.pot(); num(P.x, P.y - 34, 'OIL FULL', 'heal'); }
   // dark posts for "Carry the Light"
   const post = F2_POSTS[M.id];
   if (post && !S.flags[post] && M.dyn.post && Math.abs(P.x - M.dyn.post.x) < 14 && Math.abs(P.y - M.dyn.post.y) < 4) {
@@ -62,7 +62,7 @@ function mobVisibility(m) {
   if (!isDark()) return 1;
   const y = m.d.ai === 'float' ? m.y : m.y - m.h / 2, r = lightRadius();
   let v = 1 - clamp((Math.hypot(m.x - P.x, y - (P.y - 12)) - r * 0.7) / (r * 0.5), 0, 1);
-  for (const lp of M.lamps) { const d = Math.hypot(m.x - lp.x, y - (lp.y - 18)); if (d < 110) v = Math.max(v, 1 - clamp((d - 70) / 40, 0, 1)); }
+  for (const lp of M.lamps) { if (lp.out) continue; const d = Math.hypot(m.x - lp.x, y - (lp.y - 18)); if (d < 110) v = Math.max(v, 1 - clamp((d - 70) / 40, 0, 1)); }
   if (m.d.glow) v = Math.max(v, 0.35);
   if (m.d.ai === 'lurk' && !(m.state === 'tell' || m.state === 'charge' || m.aggro > 0)) v = Math.min(v, 0.15);
   return v;
@@ -190,8 +190,9 @@ function f2OnLoad() {
   if (M.id === 'tr') startTrial();
   if (M.id === 'jt' && questActive('n8') && !S.spec) startJobTrial();
   if (F2_POSTS[M.id] && !S.flags[F2_POSTS[M.id]]) { const t = topSeg(M); M.dyn.post = { x: Math.round((t.x1 + t.x2) / 2), y: t.y }; }
+  f2bOnLoad();
 }
-function f2Update(dt) { updateDarkness(dt); updateTrapsZones(dt); updateCompanions(dt); updateTrial(dt); updateJobTrial(dt); }
+function f2Update(dt) { updateDarkness(dt); updateTrapsZones(dt); updateCompanions(dt); updateTrial(dt); updateJobTrial(dt); f2bUpdate(dt); }
 function f2OnKill(m) {
   trialKill(m);
   if (m.type === 'marblewraith' && jobTrial) { addItem('dark_marble', 1, true); num(m.x, m.y - 12, 'MARBLE ' + countItem('dark_marble') + '/30', 'xp'); }

@@ -102,7 +102,7 @@ const idef = id => ITEMS[id] || EQUIP[id];
 
 // ---------------------------------------------------------------- monsters
 // hp and damage come from level, so every area keeps the same feel: about three basic hits to kill
-const weaponAtLevel = L => L < 5 ? 15 : L < 10 ? 24 : L < 15 ? 30 : L < 20 ? 40 : L < 25 ? 52 : L < 30 ? 64 : 78;
+const weaponAtLevel = L => L < 5 ? 15 : L < 10 ? 24 : L < 15 ? 30 : L < 20 ? 40 : L < 25 ? 52 : L < 30 ? 64 : L < 35 ? 78 : L < 40 ? 92 : 106;
 // Damage from stats: a base that grows with level, plus 3 x main stat and 1 x secondary.
 // The level base means moving points out of your main stat costs less damage than it used to.
 const statPower = (L, main, sec) => (8 * L + 3 * main + sec) / 100;
@@ -113,7 +113,7 @@ const mobXP = L => Math.round(3 + 1.6 * Math.pow(L, 1.35));
 const MON = {};
 function mon(id, o) {
   MON[id] = Object.assign({ id, ai: 'wander', speed: 26, hpMult: 1, dmgMult: 1, xpMult: 1, scale: 1, def: 0, drops: [], family: id, coins: [1, 2] }, o);
-  makeMonster(id, o.base, o.pal);
+  makeMonster(id, o.base, o.pal, o.look);
   const t = monTex[id].frames[0];
   MON[id].w = Math.round(t.width * (o.scale || 1) * 0.85); MON[id].h = Math.round(t.height * (o.scale || 1) * 0.9);
 }

@@ -231,7 +231,11 @@ const MON_ALT = {
   wisp: r => r.map(s => s.replace(/w/g, 'c').replace(/^\.\.k/, '.k.'))
 };
 const monTex = {};    // key -> { frames:[canvas...], white: canvas }
-function makeMonster(key, base, palOver) {
+function makeMonster(key, base, palOver, look) {
+  if (base === 'person') {
+    const pp = personPal(look.pal), frames = [sprite(personRows(look, 'idle'), pp), sprite(personRows(look, 'walk'), pp)];
+    monTex[key] = { frames, white: silhouette(frames[0]) }; return;
+  }
   const rows = MON_ROWS[base], p = pal(palOver);
   const frames = [sprite(rows, p)];
   if (MON_ALT[base]) frames.push(sprite(MON_ALT[base](rows), p));
@@ -478,7 +482,7 @@ const idef = id => ITEMS[id] || EQUIP[id];
 
 // ---------------------------------------------------------------- monsters
 // hp and damage come from level, so every area keeps the same feel: about three basic hits to kill
-const weaponAtLevel = L => L < 5 ? 15 : L < 10 ? 24 : L < 15 ? 30 : L < 20 ? 40 : L < 25 ? 52 : L < 30 ? 64 : 78;
+const weaponAtLevel = L => L < 5 ? 15 : L < 10 ? 24 : L < 15 ? 30 : L < 20 ? 40 : L < 25 ? 52 : L < 30 ? 64 : L < 35 ? 78 : L < 40 ? 92 : 106;
 // Damage from stats: a base that grows with level, plus 3 x main stat and 1 x secondary.
 // The level base means moving points out of your main stat costs less damage than it used to.
 const statPower = (L, main, sec) => (8 * L + 3 * main + sec) / 100;
@@ -489,7 +493,7 @@ const mobXP = L => Math.round(3 + 1.6 * Math.pow(L, 1.35));
 const MON = {};
 function mon(id, o) {
   MON[id] = Object.assign({ id, ai: 'wander', speed: 26, hpMult: 1, dmgMult: 1, xpMult: 1, scale: 1, def: 0, drops: [], family: id, coins: [1, 2] }, o);
-  makeMonster(id, o.base, o.pal);
+  makeMonster(id, o.base, o.pal, o.look);
   const t = monTex[id].frames[0];
   MON[id].w = Math.round(t.width * (o.scale || 1) * 0.85); MON[id].h = Math.round(t.height * (o.scale || 1) * 0.9);
 }
@@ -1334,6 +1338,221 @@ R('kitchen', 'white_potion', 5, [['gloom_gel', 3], ['night_spore', 2]], 120, 21)
 const TOKEN_SHOP = [['oath_hat', 12], ['oath_top', 16], ['oath_bottom', 14], ['oath_shoes', 10], ['oath_gloves', 12], ['scroll_bold', 6], ['clean_slate', 20], ['lantern_tonic', 3]];
 
 // =====================================================================
+//  floor 2, second half: the Gloaming (levels 30-40)
+//  The Long Descent, Mirefold and the Mire, the Weeping Caves and Mother Gloam,
+//  the Ashen Orchard and the Cinder Stag, Deep Gloamwood and Wren,
+//  the Sunken Belfry and the Bellwether. Coloured flames.
+// =====================================================================
+THEMES.mire = Object.assign({}, THEMES.gloam, { decor: 'thorns', sky: [[0, '#050a0c'], [0.5, '#0c1c1e'], [1, '#1e3a36']], ambient: 0x121c1e, mist: 0x70a090,
+  far: { body: '#10201e', cap: '#142a26', rim: '#4a8a7a', haze: 'rgba(40,90,80,0.55)' }, mid: { body: '#081412', cap: '#0c1a18', rim: '#3a7a6a', haze: 'rgba(30,70,60,0.3)' },
+  soil: { top: '#4a6a4a', grass: '#2c4a3a', edge: '#1a2a24', dirt: '#2a2a24', deep: '#1e1e1a', speck: '#121410', stone: '#3a4a4a' } });
+THEMES.weep = Object.assign({}, THEMES.gloam, { sky: [[0, '#040406'], [1, '#0e0c18']], stars: false, ambient: 0x0e0c16, cave: true, mist: 0x6a6090,
+  far: { body: '#0c0a14', cap: '#100e1a', rim: '#3a3460', haze: 'rgba(30,26,60,0.5)' }, mid: { body: '#08060e', cap: '#0a0812', rim: '#2e2a50', haze: 'rgba(20,18,40,0.3)' },
+  soil: { top: '#4a4660', grass: '#34304a', edge: '#221e30', dirt: '#26222e', deep: '#1c1824', speck: '#100e16', stone: '#3a3650' }, decor: 'glowshrooms' });
+THEMES.ash = Object.assign({}, THEMES.gloam, { decor: 'trees', sky: [[0, '#0a0606'], [0.5, '#2a1414'], [1, '#4a2418']], ambient: 0x1e1412, mist: 0xa08070,
+  far: { body: '#241414', cap: '#2e1a18', rim: '#c06040', haze: 'rgba(120,50,30,0.5)' }, mid: { body: '#160c0c', cap: '#1e1010', rim: '#a04a30', haze: 'rgba(90,40,24,0.3)' },
+  soil: { top: '#6a5a50', grass: '#4a3e36', edge: '#2e2420', dirt: '#3a2c24', deep: '#2a1e18', speck: '#160e0a', stone: '#5a4a44' } });
+THEMES.deep = Object.assign({}, THEMES.gloam, { ambient: 0x0c0e1e, sky: [[0, '#020208'], [0.6, '#0a0e22'], [1, '#141a38']] });
+THEMES.belfry = Object.assign({}, THEMES.gloam, { sky: [[0, '#02060a'], [0.5, '#081a24'], [1, '#12303a']], stars: false, ambient: 0x101a20, cave: true, mist: 0x70a0b0, wood: true,
+  far: { body: '#0a1a22', cap: '#0e222a', rim: '#4a8aa0', haze: 'rgba(40,90,110,0.5)' }, mid: { body: '#06121a', cap: '#08161e', rim: '#3a7a90', haze: 'rgba(30,70,90,0.3)' },
+  soil: { top: '#5a6a6a', grass: '#3a4a4a', edge: '#222e30', dirt: '#2a3234', deep: '#1e2628', speck: '#101618', stone: '#4a5a60' }, decor: 'rocks' });
+THEMES.mireTown = Object.assign({}, THEMES.mire, { dark: false, ambient: 0x2a3a3a });
+
+// ---------------------------------------------------------------- items
+Object.assign(ITEMS, {
+  toad_slick: { name: 'Bog Slick', type: 'etc', icon: 'gel', col: '#4a7a4a', price: 52 },
+  leech_oil: { name: 'Leech Oil', type: 'etc', icon: 'oil', col: '#5d3a26', price: 54 },
+  reed_wisp: { name: 'Reedwisp', type: 'etc', icon: 'spark', col: '#a7f070', price: 56 },
+  lurk_scale: { name: 'Lurk Scale', type: 'etc', icon: 'shell', col: '#2c5a50', price: 58 },
+  drip_wing: { name: 'Dripwing', type: 'etc', icon: 'wing', col: '#566c86', price: 58 },
+  glow_silk: { name: 'Glow Silk', type: 'etc', icon: 'wing', col: '#d8ff7a', price: 60 },
+  cave_shell: { name: 'Caveback Shell', type: 'etc', icon: 'shell', col: '#3a3650', price: 60 },
+  cinder: { name: 'Cinder', type: 'etc', icon: 'spark', col: '#ef7d57', price: 62 },
+  ash_wood: { name: 'Ashwood', type: 'etc', icon: 'core', col: '#6a5a50', price: 64 },
+  ember_feather: { name: 'Ember Feather', type: 'etc', icon: 'wing', col: '#e43b44', price: 66 },
+  snuffer_hood: { name: 'Snuffer\'s Hood', type: 'etc', icon: 'hat', col: '#333c57', price: 70 },
+  hush_mote: { name: 'Hush Mote', type: 'etc', icon: 'spark', col: '#b9b4cc', price: 70 },
+  bell_shard: { name: 'Bell Shard', type: 'etc', icon: 'core', col: '#c79a4a', price: 74 },
+  ringer_rope: { name: 'Bell Rope', type: 'etc', icon: 'oil', col: '#8f563b', price: 74 },
+  clapper_core: { name: 'Clapper Core', type: 'etc', icon: 'core', col: '#a0a7b8', price: 80 },
+  gloam_pearl: { name: 'Gloam Pearl', type: 'etc', icon: 'spark', col: '#b26ef0', price: 300, boss: true, desc: 'From Mother Gloam. Used for the blue flame and level 35 weapons.' },
+  stag_ember: { name: 'Stag Ember', type: 'etc', icon: 'spark', col: '#ffcd75', price: 300, boss: true, desc: 'From the Cinder Stag. Used for level 35 armour.' },
+  bell_tongue: { name: 'Bellwether\'s Tongue', type: 'etc', icon: 'core', col: '#c79a4a', price: 800, boss: true, desc: 'From the Bellwether. Ranks 8 to 10 of second-job skills.' },
+  wrens_pack: { name: 'Abandoned Pack', type: 'etc', icon: 'top', col: '#8f563b', quest: true, desc: 'A lamplighter\'s pack. A name is sewn inside the flap: WREN.' },
+  flame_blue: { name: 'Blue Flame', type: 'use', icon: 'spark', col: '#41a6f6', flame: 'blue', price: 0, desc: 'Burn it in your lantern to see hidden doors. Use again to put it out.' },
+  flame_green: { name: 'Green Flame', type: 'use', icon: 'spark', col: '#38b764', flame: 'green', price: 0, desc: 'Burn it in your lantern to see the Mire\'s safe ground: bogs no longer drag or hurt you.' },
+  flame_violet: { name: 'Violet Flame', type: 'use', icon: 'spark', col: '#b26ef0', flame: 'violet', price: 0, desc: 'Burn it in your lantern to see Wren\'s trail marks in Deep Gloamwood.' }
+});
+
+// level 35 (crafted) and level 40 (shop) gear
+ARMOUR_TIERS.push({ lvl: 35, tag: 'Mireweave', col: '#2c5a50' }, { lvl: 40, tag: 'Bellbronze', col: '#c79a4a' });
+[7, 8].forEach(ti => {
+  const t = ARMOUR_TIERS[ti];
+  for (const slot in ARMOUR_SLOTS) {
+    const S_ = ARMOUR_SLOTS[slot], base = S_.def[4], step = { hat: 5, top: 6, bottom: 5, shoes: 3, gloves: 3 }[slot];
+    eq(slot + '_' + ti, { name: t.tag + ' ' + S_.names, slot, cls: null, lvl: t.lvl, def: base + step * (ti - 4), att: S_.att ? 4 + (ti - 4) * 2 : 0, speed: S_.speed ? 4 + (ti - 4) : 0, icon: S_.icon, col: t.col, price: ti === 8 ? 9000 : 0 });
+  }
+});
+const F2B_WEAPONS = { vanguard: ['Mirebrand', 'Bellbronze Greatsword'], arcanist: ['Gloamglass Staff', 'Bellbronze Staff'], ranger: ['Reedstring Bow', 'Bellbronze Bow'], shade: ['Leechfang Knives', 'Bellbronze Knives'] };
+for (const c in F2B_WEAPONS) { eq(c + '_w6', { name: F2B_WEAPONS[c][0], slot: 'weapon', cls: c, lvl: 35, att: 92, icon: WEAPON_LINES[c].icon, col: '#2c5a50', price: 0 }); eq(c + '_w7', { name: F2B_WEAPONS[c][1], slot: 'weapon', cls: c, lvl: 40, att: 106, icon: WEAPON_LINES[c].icon, col: '#c79a4a', price: 14000 }); }
+eq('bell_hood', { name: 'Bellwether\'s Hood', slot: 'hat', cls: null, lvl: 38, def: 58, hp: 120, mp: 40, icon: 'hat', col: '#c79a4a', price: 0, rare: true });
+eq('gloam_mantle', { name: 'Gloam Mantle', slot: 'top', cls: null, lvl: 32, def: 60, hp: 90, icon: 'top', col: '#5f3c8a', price: 0, rare: true });
+
+// ---------------------------------------------------------------- monsters
+// traits add a behaviour on top of the usual movement: inhale (dims your light), drainoil, repel (keeps out of
+// your light, hits harder in the dark), snuff (puts out lantern posts), follow (a harmless light that tags along)
+mon('bogtoad', { name: 'Bogtoad', base: 'slime', pal: { C: '#4a7a4a', G: '#2c4a3a', w: '#ffcd75' }, lvl: 30, ai: 'hop', speed: 30, scale: 1.2, drops: [['toad_slick', 0.5]], trait: 'inhale', family: 'slime' });
+mon('lanternleech', { name: 'Lantern Leech', base: 'rat', pal: { P: '#5d3a26', p: '#8f563b', v: '#ffcd75' }, lvl: 31, speed: 34, drops: [['leech_oil', 0.5]], trait: 'drainoil', family: 'rat' });
+mon('reedwraith', { name: 'Reedwraith', base: 'wisp', pal: { c: '#a7f070', w: '#1a1c2c' }, lvl: 32, ai: 'float', speed: 34, drops: [['reed_wisp', 0.5]], trait: 'repel', family: 'wisp' });
+mon('mirelurk', { name: 'Mirelurk', base: 'boar', pal: { N: '#1a3a3a', n: '#2c5a50', w: '#a7f070' }, lvl: 33, ai: 'lurk', speed: 42, def: 8, drops: [['lurk_scale', 0.5]], family: 'boar' });
+mon('dripblind', { name: 'Dripblind', base: 'moth', pal: { y: '#566c86', Y: '#94b0c2', k: '#1a1c2c' }, lvl: 32, ai: 'float', speed: 38, drops: [['drip_wing', 0.5]], family: 'moth' });
+mon('glowworm', { name: 'Glowworm', base: 'sprout', pal: { y: '#d8ff7a', n: '#1a1c2c', g: '#a7f070', l: '#f2ffb0' }, lvl: 33, speed: 40, dmgMult: 0, xpMult: 0.3, coins: [0, 0], drops: [['glow_silk', 0.5]], glow: 0xd8ff7a, trait: 'follow', family: 'sprout' });
+mon('caveback', { name: 'Caveback', base: 'beetle', pal: { b: '#3a3650', B: '#221e30', y: '#b26ef0' }, lvl: 34, ai: 'charge', speed: 30, def: 10, hpMult: 1.3, drops: [['cave_shell', 0.5]], family: 'beetle' });
+mon('cinderling', { name: 'Cinderling', base: 'sprout', pal: { y: '#3a2c24', n: '#1a1c2c', g: '#ef7d57', l: '#ffcd75' }, lvl: 35, speed: 36, drops: [['cinder', 0.5]], glow: 0xff8040, family: 'sprout' });
+mon('ashbark', { name: 'Ashbark', base: 'golem', pal: { a: '#4a3e36', A: '#2e2420', y: '#ef7d57' }, lvl: 36, speed: 20, hpMult: 1.5, dmgMult: 1.2, def: 11, drops: [['ash_wood', 0.5]], family: 'golem' });
+mon('embercrow', { name: 'Ember Crow', base: 'moth', pal: { y: '#1a1c2c', Y: '#e43b44', k: '#1a1c2c' }, lvl: 36, ai: 'float', speed: 44, drops: [['ember_feather', 0.5]], glow: 0xe43b44, family: 'moth' });
+mon('snuffer', { name: 'Snuffer', base: 'person', look: { pal: { h: '#2a2a40', b: '#333c57', B: '#1a1c2c', y: '#b26ef0', p: '#22263a', m: '#333c57', M: '#1a1c2c' }, hat: true }, lvl: 37, speed: 36, def: 9, drops: [['snuffer_hood', 0.5]], trait: 'snuff', family: 'person' });
+mon('hushling', { name: 'Hushling', base: 'wisp', pal: { c: '#b9b4cc', w: '#333c57' }, lvl: 37, ai: 'float', speed: 36, drops: [['hush_mote', 0.5]], family: 'wisp' });
+mon('bellimp', { name: 'Bell Imp', base: 'cap', pal: { R: '#c79a4a', w: '#1a1c2c', Y: '#8a6a2a' }, lvl: 38, ai: 'hop', speed: 38, def: 10, drops: [['bell_shard', 0.5]], family: 'cap' });
+mon('ringer', { name: 'Drowned Ringer', base: 'person', look: { pal: { h: '#566c86', b: '#29366f', B: '#1a1c2c', y: '#73eff7', p: '#1d2a3a' }, robe: true }, lvl: 39, speed: 24, hpMult: 1.4, def: 10, drops: [['ringer_rope', 0.5]], family: 'person' });
+mon('clapper', { name: 'Clapper Golem', base: 'golem', pal: { a: '#c79a4a', A: '#8a6a2a', y: '#73eff7' }, lvl: 39, speed: 18, hpMult: 1.8, dmgMult: 1.3, xpMult: 1.5, def: 13, drops: [['clapper_core', 0.5]], family: 'golem' });
+// rares
+mon('mireking', { name: 'The Mire King', base: 'slime', pal: { C: '#2c5a50', G: '#1a3a3a', w: '#ffcd75' }, lvl: 33, ai: 'hop', scale: 2.6, hpMult: 12, xpMult: 6, speed: 22, def: 10, rare: 'mire', coins: [18, 18], drops: [['starlight_lantern', 0.3], ['scroll_bold', 0.3], ['flame_green', 0.5]] });
+mon('emberwidow', { name: 'The Ember Widow', base: 'moth', pal: { y: '#1a1c2c', Y: '#ffcd75', k: '#e43b44' }, lvl: 36, ai: 'float', scale: 2.6, hpMult: 12, xpMult: 6, speed: 30, rare: 'orchard', coins: [20, 20], drops: [['scroll_bold', 0.3], ['scroll_reckless', 0.15], ['lantern_tonic', 1]], glow: 0xffcd75 });
+// bosses
+mon('mothergloam', { name: 'Mother Gloam', base: 'slime', lvl: 34, boss: 'mothergloam', hpMult: 60, dmgMult: 1.4, xpMult: 60, def: 10, coins: [44, 44], drops: [['gloam_mantle', 0.6], ['scroll_bold', 0.4], ['white_potion', 1]] });
+mon('cinderstag', { name: 'The Cinder Stag', base: 'boar', lvl: 37, boss: 'cinderstag', hpMult: 40, dmgMult: 1.4, xpMult: 30, def: 12, coins: [30, 30], drops: [['scroll_steady', 0.6], ['lantern_tonic', 1]] });
+mon('bellwether', { name: 'The Bellwether', base: 'golem', lvl: 40, boss: 'bellwether', hpMult: 80, dmgMult: 1.5, xpMult: 90, def: 13, coins: [60, 60], drops: [['bell_hood', 0.7], ['scroll_reckless', 0.3], ['clean_slate', 0.15]] });
+MON.mothergloam.w = 84; MON.mothergloam.h = 56; MON.cinderstag.w = 60; MON.cinderstag.h = 52; MON.bellwether.w = 26; MON.bellwether.h = 78;
+for (const id of ['bogtoad', 'lanternleech', 'reedwraith', 'mirelurk', 'dripblind', 'glowworm', 'caveback', 'cinderling', 'ashbark', 'embercrow', 'snuffer', 'hushling', 'bellimp', 'ringer', 'clapper']) {
+  const d = MON[id];
+  eq('relic_' + id, { name: 'Little ' + d.name, slot: 'relic', cls: null, lvl: Math.max(1, d.lvl - 2), att: 1 + Math.floor(d.lvl / 6), def: 2 + Math.floor(d.lvl / 3), hp: d.lvl * 5, mainStat: 2 + Math.floor(d.lvl / 4), icon: 'mon:' + id, slots: 3, relic: true, rare: true, price: 0 });
+}
+
+// ---------------------------------------------------------------- maps
+const F2B = (o) => Object.assign({ area: 'The Gloaming', floor: 2 }, o);
+Object.assign(MAPS, {
+  ld: F2B({ name: 'The Long Descent', area: 'The Mire', theme: 'canopy', w: 760, h: 1500, style: 'vertical', tiers: 9, mobs: [['reedwraith', 4], ['bogtoad', 4]], town: 'mf' }),
+  mf: F2B({ name: 'Mirefold', area: 'Mirefold', theme: 'mireTown', w: 1300, h: 520, kind: 'town', tiers: 1, wood: true, npcs: [['osric', 300], ['nell', 560], ['ura', 820], ['mire_cook', 1060]], travel: 680, town: 'mf' }),
+  mi1: F2B({ name: 'Mirefold Shallows', area: 'The Mire', theme: 'mire', w: 1500, h: 560, tiers: 2, wood: true, mobs: [['bogtoad', 6], ['lanternleech', 2]], town: 'mf' }),
+  mi2: F2B({ name: 'Reedmarsh', area: 'The Mire', theme: 'mire', w: 1500, h: 640, tiers: 3, mobs: [['bogtoad', 4], ['lanternleech', 4]], town: 'mf', bog: true }),
+  mi3: F2B({ name: 'The Sinking Walk', area: 'The Mire', theme: 'mire', w: 1600, h: 560, tiers: 2, wood: true, mobs: [['lanternleech', 4], ['reedwraith', 4]], town: 'mf', bog: true }),
+  mi4: F2B({ name: 'Foglow Pools', area: 'The Mire', theme: 'mire', w: 1500, h: 640, tiers: 3, mobs: [['reedwraith', 4], ['mirelurk', 4]], town: 'mf', bog: true }),
+  mi5: F2B({ name: 'The Drowned Lamps', area: 'The Mire', theme: 'mire', w: 1600, h: 640, tiers: 3, mobs: [['mirelurk', 5], ['lanternleech', 3]], town: 'mf', rare: 'mireking', bog: true }),
+  mi6: F2B({ name: 'The Weeping Mouth', area: 'The Mire', theme: 'mire', w: 1400, h: 560, tiers: 2, mobs: [['mirelurk', 4], ['reedwraith', 4]], town: 'mf' }),
+  ms: F2B({ name: 'The Sunken Lamp', area: 'The Mire', theme: 'mire', w: 900, h: 480, tiers: 2, mobs: [['glowworm', 6]], town: 'mf', secret: true }),
+  wc1: F2B({ name: 'The Dripping Gallery', area: 'Weeping Caves', theme: 'weep', w: 1400, h: 560, tiers: 2, mobs: [['dripblind', 5], ['glowworm', 3]], town: 'mf' }),
+  wc2: F2B({ name: 'The Long Dark', area: 'Weeping Caves', theme: 'weep', w: 1700, h: 560, tiers: 2, mobs: [['dripblind', 4], ['caveback', 3], ['glowworm', 2]], town: 'mf' }),
+  wc3: F2B({ name: 'Glowworm Grotto', area: 'Weeping Caves', theme: 'weep', w: 1400, h: 720, tiers: 4, mobs: [['glowworm', 5], ['caveback', 4]], town: 'mf' }),
+  wc4: F2B({ name: 'Gloam\'s Larder', area: 'Weeping Caves', theme: 'weep', w: 1500, h: 640, tiers: 3, mobs: [['caveback', 5], ['dripblind', 4]], town: 'mf' }),
+  wc5: F2B({ name: 'Mother Gloam\'s Pool', area: 'Weeping Caves', theme: 'weep', w: 1000, h: 480, kind: 'boss', boss: 'mothergloam', fixed: 'arena', town: 'mf' }),
+  ao1: F2B({ name: 'The Orchard Gate', area: 'The Ashen Orchard', theme: 'ash', w: 1400, h: 560, tiers: 2, mobs: [['cinderling', 6], ['ashbark', 2]], town: 'mf', npcs: [['hesk', 260]] }),
+  ao2: F2B({ name: 'Ashrows', area: 'The Ashen Orchard', theme: 'ash', w: 1500, h: 640, tiers: 3, mobs: [['cinderling', 4], ['ashbark', 4]], town: 'mf' }),
+  ao3: F2B({ name: 'The Burnt Press', area: 'The Ashen Orchard', theme: 'ash', w: 1500, h: 640, tiers: 3, wood: true, mobs: [['ashbark', 4], ['embercrow', 4]], town: 'mf' }),
+  ao4: F2B({ name: 'The Smashed Lamps', area: 'The Ashen Orchard', theme: 'ash', w: 1600, h: 640, tiers: 3, mobs: [['embercrow', 5], ['cinderling', 3]], town: 'mf', rare: 'emberwidow' }),
+  ao5: F2B({ name: 'Stag\'s Run', area: 'The Ashen Orchard', theme: 'ash', w: 1800, h: 520, tiers: 1, mobs: [['cinderling', 3]], town: 'mf', fieldBoss: 'cinderstag', lampsEvery: 260 }),
+  ao6: F2B({ name: 'Orchard\'s End', area: 'The Ashen Orchard', theme: 'ash', w: 1400, h: 640, tiers: 3, mobs: [['ashbark', 4], ['embercrow', 4]], town: 'mf' }),
+  dg1: F2B({ name: 'The Snuffed Trail', area: 'Deep Gloamwood', theme: 'deep', w: 1500, h: 560, tiers: 2, mobs: [['snuffer', 5], ['hushling', 3]], town: 'mf', violet: true }),
+  dg2: F2B({ name: 'Hollow Lights', area: 'Deep Gloamwood', theme: 'deep', w: 1500, h: 640, tiers: 3, mobs: [['hushling', 5], ['snuffer', 3]], town: 'mf', violet: true }),
+  dg3: F2B({ name: 'Wren\'s Camp', area: 'Deep Gloamwood', theme: 'deep', w: 1200, h: 520, tiers: 1, mobs: [], town: 'mf', npcs: [['wren', 760]], violet: true }),
+  dg4: F2B({ name: 'The Quiet', area: 'Deep Gloamwood', theme: 'deep', w: 1600, h: 640, tiers: 3, mobs: [['snuffer', 5], ['hushling', 4]], town: 'mf', violet: true }),
+  dg5: F2B({ name: 'The Belfry Approach', area: 'Deep Gloamwood', theme: 'deep', w: 760, h: 1500, style: 'vertical', tiers: 9, mobs: [['hushling', 5], ['snuffer', 3]], town: 'mf' }),
+  sb1: F2B({ name: 'The Flooded Nave', area: 'The Sunken Belfry', theme: 'belfry', w: 1500, h: 560, tiers: 2, mobs: [['bellimp', 6], ['ringer', 2]], town: 'mf' }),
+  sb2: F2B({ name: 'The Ringing Stair', area: 'The Sunken Belfry', theme: 'belfry', w: 760, h: 1500, style: 'vertical', tiers: 9, mobs: [['bellimp', 4], ['ringer', 4]], town: 'mf' }),
+  sb3: F2B({ name: 'Clapper Hall', area: 'The Sunken Belfry', theme: 'belfry', w: 1500, h: 640, tiers: 3, mobs: [['ringer', 4], ['clapper', 4]], town: 'mf' }),
+  sb4: F2B({ name: 'The Choir Loft', area: 'The Sunken Belfry', theme: 'belfry', w: 1600, h: 720, tiers: 4, mobs: [['clapper', 4], ['bellimp', 4]], town: 'mf' }),
+  sb5: F2B({ name: 'The Bellwether\'s Chamber', area: 'The Sunken Belfry', theme: 'belfry', w: 1100, h: 520, kind: 'boss', boss: 'bellwether', fixed: 'arena', tiers3: true, town: 'mf' }),
+  st2: F2B({ name: 'The Second Stair', area: 'The Sunken Belfry', theme: 'belfry', w: 900, h: 480, kind: 'town', tiers: 1, npcs: [['stair2_odile', 380]], town: 'mf' })
+});
+for (const id in MAPS) MAPS[id].id = id;
+TRAVEL_POINTS.push('mf');
+LINKS.push(['w4', 'r', 'ld', 'tl'], ['ld', 'l', 'mf', 'l'],
+  ['mf', 'r', 'mi1', 'l'], ['mi1', 'r', 'mi2', 'l'], ['mi2', 'r', 'mi3', 'l'], ['mi3', 'r', 'mi4', 'l'], ['mi4', 'r', 'mi5', 'l'], ['mi5', 'r', 'mi6', 'l'],
+  ['mi3', 'd@820', 'ms', 'l', 'A door no one can see'],
+  ['mi6', 'd@1100', 'wc1', 'l', 'The Weeping Caves'], ['wc1', 'r', 'wc2', 'l'], ['wc2', 'r', 'wc3', 'l'], ['wc3', 'r', 'wc4', 'l'], ['wc4', 'r', 'wc5', 'l'],
+  ['mi6', 'r', 'ao1', 'l'], ['ao1', 'r', 'ao2', 'l'], ['ao2', 'r', 'ao3', 'l'], ['ao3', 'r', 'ao4', 'l'], ['ao4', 'r', 'ao5', 'l'], ['ao5', 'r', 'ao6', 'l'],
+  ['ao6', 'r', 'dg1', 'l'], ['dg1', 'r', 'dg2', 'l'], ['dg2', 'r', 'dg3', 'l'], ['dg3', 'r', 'dg4', 'l'], ['dg4', 'r', 'dg5', 'l'],
+  ['dg5', 'tr', 'sb1', 'l'], ['sb1', 'r', 'sb2', 'l'], ['sb2', 'tr', 'sb3', 'l'], ['sb3', 'r', 'sb4', 'l'], ['sb4', 'r', 'sb5', 'l'], ['sb5', 'r', 'st2', 'l']);
+// hidden doors that only a blue flame shows
+const HIDDEN_DOORS = { 'mi3>ms': 'blue' };
+const portalHidden = p => HIDDEN_DOORS[p.key] && S.flame !== HIDDEN_DOORS[p.key];
+Object.assign(GATES, {
+  'w4>ld': () => S.spec ? null : 'Wick-mother Aba: "The way down is for those who have chosen their lantern. Pass Mael\'s trial first."',
+  'mi6>wc1': () => questActiveOrDone('n11') ? null : 'Osric: "Nobody goes in the Weeping Caves. Nobody comes out."',
+  'wc4>wc5': null,
+  'mi6>ao1': () => questActiveOrDone('n13') ? null : 'The orchard road is choked with ash. Odile wanted a word before you go further.',
+  'dg1>dg2': () => S.flame === 'violet' ? null : 'The trail vanishes in the dark. Something marks the way, but you can\'t see it.',
+  'dg2>dg3': () => S.flame === 'violet' ? null : 'The trail vanishes in the dark. Something marks the way, but you can\'t see it.',
+  'dg3>dg4': () => questActiveOrDone('n15') ? null : 'Wren is watching you. "Talk to me first."',
+  'sb4>sb5': () => questActive('n15') || S.flags.bellwether ? null : 'The Bellwether\'s door is shut.',
+  'sb5>st2': () => S.flags.bellwether ? null : 'The Bellwether bars the way up.'
+});
+Object.assign(F2_POSTS, { mi1: 'post_mi1', mi2: 'post_mi2', mi4: 'post_mi4' });
+
+// ---------------------------------------------------------------- people
+Object.assign(NPC_LOOKS, {
+  wren: { pal: { h: '#e8e8e8', b: '#333c57', B: '#1a1c2c', y: '#e43b44', p: '#22263a' } },
+  osric: { pal: { h: '#94b0c2', b: '#2c5a50', B: '#1a3a3a', y: '#ffcd75', p: '#2a2f42' }, beard: true },
+  hesk: { pal: { h: '#e8e8e8', b: '#6a5a50', B: '#3a2c24', y: '#ef7d57', p: '#3a2c24' }, beard: true }
+});
+for (const k of ['wren', 'osric', 'hesk']) SPR['npc_' + k] = makePerson(NPC_LOOKS[k]).idle;
+Object.assign(NPCS, {
+  osric: { name: 'Osric', look: 'osric', role: 'Lamp-keeper of Mirefold', craft: 'lanterns', lines: ['Relight them and the bog takes them again by morning. Why bother.'] },
+  nell: { name: 'Nell', look: 'merchant', role: 'Floating market', shop: ['white_potion', 'mana_draught', 'lantern_oil', 'return_wick', 'orange_potion'], lines: ['Everything floats if you tie it to enough barrels.'] },
+  ura: { name: 'Ura', look: 'smith', role: 'Bog-smith', craft: 'forge', shop: ['vanguard_w7', 'arcanist_w7', 'ranger_w7', 'shade_w7', 'hat_8', 'top_8', 'bottom_8', 'shoes_8', 'gloves_8', 'scroll_steady'], lines: ['Mire iron rusts. Bellbronze doesn\'t. Bring me the right bits and I\'ll make you either.'] },
+  mire_cook: { name: 'Pip', look: 'baker', role: 'Mirefold kitchen', craft: 'kitchen', lines: ['Bog slick soup. It\'s better than it sounds. It would have to be.'] },
+  hesk: { name: 'Old Hesk', look: 'hesk', role: 'Keeper of the Ashen Orchard', lines: ['Someone smashed every lamp in my orchard. The stag\'s been trying to light them again ever since.'] },
+  wren: { name: 'Wren', look: 'wren', role: 'A lamplighter who puts out lamps', lines: ['You\'re the one with the spark. I thought you\'d be taller.'] },
+  stair2_odile: { name: 'Odile', look: 'odile', role: 'Guildmistress', lines: ['The stair goes on up. Wren went first. We\'ll follow, when you\'re ready. (Floor 3 is still being built.)'] }
+});
+Q('n9', { main: true, giver: 'mael', to: 'osric', name: 'The Long Descent', lvl: 30, pre: ['n8'],
+  text: 'The lanterns that went out first were in the Mire, far below the canopy. Past the Hanging Lanterns a long way down is Mirefold. Find its lamp-keeper, Osric.',
+  done: 'Mael sent you? Mael still thinks lanterns matter. Sit down. Mind the floor, it moves.',
+  goal: [{ talk: 'osric' }], reward: { xpf: 0.3, glim: 2000 } });
+Q('n10', { main: true, giver: 'osric', name: 'Mirefold\'s Slow Drowning', lvl: 31, pre: ['n9'],
+  text: 'Fine. If you want to waste your oil, relight the three posts that hold the bog back: Mirefold Shallows, Reedmarsh and Foglow Pools. Watch the leeches. They drink lamp oil.',
+  done: '...The village stopped sinking. I\'d forgotten what that felt like. All right. I\'ll keep them lit.',
+  goal: [{ flag: 'post_mi1', label: 'Relight: Mirefold Shallows' }, { flag: 'post_mi2', label: 'Relight: Reedmarsh' }, { flag: 'post_mi4', label: 'Relight: Foglow Pools' }], reward: { xpf: 0.5, glim: 3000, items: [['flame_green', 1]] } });
+Q('n11', { main: true, giver: 'osric', name: 'The Weeping Caves', lvl: 33, pre: ['n10'],
+  text: 'The lights we lose don\'t just go out. Something drinks them. It lives in the Weeping Caves, past the Weeping Mouth. We call her Mother Gloam. Starve her: keep the lamps in her pool lit when she breathes in.',
+  done: 'You came out. And with a pack. Let me see the flap... W, R, E, N. Take it to your guildmistress.',
+  goal: [{ item: 'wrens_pack', n: 1 }], reward: { xpf: 0.6, glim: 4000 } });
+Q('n12', { main: true, giver: 'osric', to: 'odile2', name: 'A Name Sewn In', lvl: 34, pre: ['n11'],
+  text: 'Your guildmistress is back in Emberwick. Show her the pack.',
+  done: 'Wren. She was my apprentice, years ago, when I still remembered why. She left the Guild the day she found out what the lanterns are for.',
+  goal: [{ talk: 'odile2' }], reward: { xpf: 0.3, glim: 2000 } });
+Q('n13', { main: true, giver: 'odile2', to: 'hesk', name: 'Ashes', lvl: 35, pre: ['n12'],
+  text: 'Wren went through the Ashen Orchard, past Mirefold. She smashed every lamp there. Old Hesk keeps the orchard. And something there is trying to light them again: a stag made of fire. Find out why.',
+  done: 'You beat the stag and it got back up. It always does. It was my wife\'s, you know, before the Hush. Here. Wren dropped this when she ran. It burns violet.',
+  goal: [{ kill: 'cinderstag', n: 1 }], reward: { xpf: 0.6, glim: 5000, items: [['flame_violet', 1]] } });
+Q('n14', { main: true, giver: 'hesk', to: 'wren', name: 'Wren', lvl: 37, pre: ['n13'],
+  text: 'Burn the violet flame and you\'ll see her marks on the trees through Deep Gloamwood. Her Snuffers guard the trail; thin them out on your way. She\'s camped past Hollow Lights.',
+  done: 'Sit. I won\'t hurt you. I know what you carry; I know what you think I am. Listen first.',
+  goal: [{ kill: 'snuffer', n: 12 }, { talk: 'wren' }], reward: { xpf: 0.6, glim: 5000 } });
+Q('n15', { main: true, giver: 'wren', to: 'odile2', name: 'The Sunken Belfry', lvl: 38, pre: ['n14'],
+  text: '"The lanterns don\'t keep the Hush out. They keep something in. Every guardian is a lock. The Bellwether is the next one, at the top of the drowned belfry. I\'m going to open it. Follow me if you like. You won\'t stop me." Go after her.',
+  done: 'The bell. We heard it from Emberwick. Every lantern on two floors flickered. And Wren is already on the stair.',
+  goal: [{ kill: 'bellwether', n: 1 }], reward: { xpf: 0.8, glim: 9000 } });
+SQ('n_osric', 'osric', 'Bog Lights', 31, [{ item: 'toad_slick', n: 10 }], 'Bogtoad slick burns green and smoky. Ten of them and I\'ll light a lamp just for you.', 'Smells awful. Burns beautifully.', { xpf: 0.3, glim: 1500, items: [['lantern_oil', 6]] }, ['n9']);
+SQ('n_nell', 'nell', 'The Floating Market', 32, [{ item: 'leech_oil', n: 8 }, { item: 'lurk_scale', n: 4 }], 'Leech oil sells by the barrel up in Emberwick. Lurk scales too. Get me some stock.', 'Barrels full. Market\'s open.', { xpf: 0.3, glim: 2000, items: [['white_potion', 8]] }, ['n9']);
+SQ('n_ura', 'ura', 'Lurk Scales', 33, [{ item: 'lurk_scale', n: 10 }], 'Mirelurk scales make the best mireweave. Ten.', 'Good scales. I\'ll show you what they make.', { xpf: 0.3, glim: 2500, items: [['scroll_steady', 2]] }, ['n9']);
+SQ('n_king', 'osric', 'The Mire King', 33, [{ kill: 'mireking', n: 1 }], 'A toad the size of a cottage sits in the Drowned Lamps and swallows the posts whole. Get rid of it.', 'The Drowned Lamps can burn again.', { xpf: 0.4, glim: 4000, items: [['scroll_bold', 1]] }, ['n10']);
+SQ('n_glow', 'nell', 'Lights in the Deep', 33, [{ item: 'glow_silk', n: 8 }], 'Glowworm silk glows for years. Eight lengths, please. Let them follow you a while first; they like company.', 'They\'ll light the whole market.', { xpf: 0.3, glim: 2500, items: [['lantern_oil', 10]] }, ['n11']);
+SQ('n_hesk', 'hesk', 'Orchard Memories', 35, [{ item: 'ash_wood', n: 10 }], 'Ashbark is what my trees became. Bring me ten pieces. I\'ll carve something to remember them by.', 'There. A little tree, in ashwood. Thank you.', { xpf: 0.3, glim: 3000, items: [['scroll_steady', 2]] }, ['n13']);
+SQ('n_crows', 'hesk', 'Crows in the Branches', 36, [{ kill: 'embercrow', n: 20 }], 'Ember crows peck the last fruit to cinders. Twenty of them.', 'Quieter already.', { xpf: 0.3, glim: 3500, items: [['white_potion', 8]] }, ['n13']);
+SQ('n_widow', 'hesk', 'The Ember Widow', 36, [{ kill: 'emberwidow', n: 1 }], 'A great moth nests in the Smashed Lamps and lays eggs in the ash. They hatch as crows. Burn her out.', 'No more crows. Not for a while.', { xpf: 0.4, glim: 4500, items: [['scroll_bold', 1]] }, ['n13']);
+SQ('n_ringers', 'osric', 'The Drowned Ringers', 39, [{ kill: 'ringer', n: 15 }], 'The belfry\'s ringers drowned when the bog rose. They still ring. Let them rest: fifteen of them.', 'The bells are quieter. Thank you, for them.', { xpf: 0.4, glim: 5000, items: [['scroll_steady', 3]] }, ['n14']);
+
+// ---------------------------------------------------------------- crafting: floor 2, second half
+R('lanterns', 'flame_blue', 1, [['gloam_pearl', 1], ['gloam_essence', 10], ['glow_silk', 6]], 3000, 33);
+R('lanterns', 'flame_green', 1, [['toad_slick', 12], ['reed_wisp', 8]], 2000, 31);
+R('kitchen', 'white_potion', 6, [['toad_slick', 3], ['leech_oil', 2]], 160, 30);
+const F2B_ARMOUR_MATS = ['lurk_scale', 'drip_wing', 'cave_shell', 'cinder', 'ash_wood'];
+['hat', 'top', 'bottom', 'shoes', 'gloves'].forEach((slot, i) => R('forge', slot + '_7', 1, [[F2B_ARMOUR_MATS[i], 14], [F2B_ARMOUR_MATS[(i + 2) % 5], 9], ['stag_ember', 1]], 4000, 35));
+const F2B_WMATS = { vanguard: 'lurk_scale', arcanist: 'reed_wisp', ranger: 'ember_feather', shade: 'leech_oil' };
+for (const c in F2B_WMATS) R('forge', c + '_w6', 1, [[F2B_WMATS[c], 20], ['cave_shell', 10], ['gloam_pearl', 1]], 7000, 35);
+
+// =====================================================================
 //  second job: two specialisations per class, chosen at level 30
 //  Each has four skills at 30 and a fifth at 32. Effects use the helpers
 //  in the floor 2 systems file (fxMelee, fxShot, fxArea, stunMob, healPct).
@@ -1469,9 +1688,9 @@ for (const id in MON) {
 // boss materials (no limit: fight the boss again for more) and the Lantern Crown
 ITEMS.moss_heartwood = { name: 'Mossback Heartwood', type: 'etc', icon: ITEMS.bark_plate.icon, col: '#38b764', price: 200, boss: true, desc: 'From the Mossback. Ranks 8 to 10 of castaway skills.' };
 ITEMS.warden_sigil = { name: 'Warden\'s Sigil', type: 'etc', icon: ITEMS.golem_core.icon, col: '#ffcd75', price: 400, boss: true, desc: 'From the Gatewarden. Ranks 8 to 10 of first-job skills.' };
-ITEMS.jaw_ember = { name: 'Lanternjaw Ember', type: 'etc', icon: ITEMS.golem_core.icon, col: '#ef7d57', price: 600, boss: true, desc: 'From Old Lanternjaw. Ranks 8 to 10 of second-job skills.' };
+ITEMS.jaw_ember = { name: 'Lanternjaw Ember', type: 'etc', icon: ITEMS.golem_core.icon, col: '#ef7d57', price: 600, boss: true, desc: 'From Old Lanternjaw. Used in level 30 lanterns and sold for a good price.' };
 ITEMS.lantern_crown = { name: 'Lantern Crown', type: 'etc', icon: ITEMS.light_shard ? ITEMS.light_shard.icon : ITEMS.golem_core.icon, col: '#fff6c9', price: 0, boss: true, desc: 'Given for completing a floor. Needed to take any skill to rank 10.' };
-const BOSS_MAT = { mossback: 'moss_heartwood', gatewarden: 'warden_sigil', lanternjaw: 'jaw_ember' };
+const BOSS_MAT = { mossback: 'moss_heartwood', gatewarden: 'warden_sigil', lanternjaw: 'jaw_ember', mothergloam: 'gloam_pearl', cinderstag: 'stag_ember', bellwether: 'bell_tongue' };
 
 // scrolls and Clean Slates can't be crafted; Trial Tokens buy them at a steep price
 for (let i = RECIPES.length - 1; i >= 0; i--) if (/^scroll_|^clean_slate$/.test(RECIPES[i].out)) RECIPES.splice(i, 1);
@@ -1493,6 +1712,7 @@ const RELIC_FX = {
   rat:    { name: 'Scavenger',       text: b => `${10 + 5 * b}% more glim from every drop.`, st: b => ({ glimPct: 10 + 5 * b }) },
   cap:    { name: 'Spore Burst',     text: b => `When you are hit, spores burst out and deal ${40 + 15 * b}% of your top damage to monsters close by.`, st: b => ({ spores: 0.4 + 0.15 * b }) },
   page:   { name: 'Margin Notes',    text: b => `Skills cost ${8 + 3 * b}% less MP.`, st: b => ({ mpCut: 8 + 3 * b }) },
+  person: { name: 'Second Shadow',   text: b => `${4 + 2 * b}% chance to slip any hit completely.`, st: b => ({ dodge: 4 + 2 * b }) },
   thorn:  { name: 'Thornback',       text: b => `Monsters that hurt you take ${25 + 10 * b}% of the damage back.`, st: b => ({ reflect: 25 + 10 * b }) },
 };
 function relicType(id) { return id && id.startsWith('relic_') ? id.slice(6) : null; }
@@ -1601,7 +1821,7 @@ const TRAIN_BASE = { castaway: 12, first: 30, spec: 100 }, TRAIN_GROW = 1.8, MAT
 function skillTier(id) { const c = SKILLS[id].cls; return c === 'castaway' ? 'castaway' : SPECS[c] ? 'spec' : 'first'; }
 // Genshin-style training: glim every rank (growing ~1.8x), the skill's common material every rank (~1.4x),
 // its pristine variant from rank 5, the matching boss material at ranks 8 to 10, and a Lantern Crown for rank 10.
-const BOSS_FOR_TIER = { castaway: 'moss_heartwood', first: 'warden_sigil', spec: 'jaw_ember' };
+const BOSS_FOR_TIER = { castaway: 'moss_heartwood', first: 'warden_sigil', spec: 'bell_tongue' };
 function trainCost(id, to) {
   const sk = SKILLS[id], tier = skillTier(id);
   const group = tier === 'spec' ? 'f2' : sk.cls;
@@ -1765,6 +1985,7 @@ function wear(uid) {
 function unwear(slot) { if (!S.worn[slot] || slot === 'weapon' && !S.worn.weapon) return; S.inv.equip.push(S.worn[slot]); S.worn[slot] = null; recalc(); save(); }
 function useItem(id) {
   const d = ITEMS[id]; if (!d || !countItem(id)) return false;
+  if (d.flame) { useFlame(d); return false; }
   if (d.scroll || d.slate) { openPanel('inventory', { scroll: id }); return false; }
   if (P.potCd > 0) return false;
   if (d.recall) { removeItem(id); loadMap(S.town, 'town'); return true; }
@@ -2253,6 +2474,7 @@ function spawnBoss(type) {
   if (type === 'gatewarden') {
     m.pillars = [{ x: 70, y: F.y }, { x: M.w - 70, y: F.y }, { x: 210, y: F.y - 96 }, { x: M.w - 210, y: F.y - 96 }].map(p => Object.assign(p, { lit: true }));
   }
+  if (BOSS_SETUP[type]) BOSS_SETUP[type](m);
   after(0.6, () => { toast(d.name.toUpperCase(), '#e43b44', 'LEVEL ' + d.lvl); sfx.boss(); });
   return m;
 }
@@ -2266,8 +2488,10 @@ function updateMobs(dt) {
     if (m.boss) { bossUpdate(m, dt); continue; }
     if (m.stun > 0) { m.stun -= dt; continue; }
     const d = m.d, alive = P.ko <= 0;
+    const traitMoved = d.trait && m.kb <= 0 && m.state !== 'tell' && m.state !== 'charge' && mobTrait(m, dt);
     const sameTier = m.seg && Math.abs(P.y - m.y) < 28 && P.x > m.seg.x1 - 10 && P.x < m.seg.x2 + 10 && alive;
-    if (m.kb > 0) { m.kb -= dt; m.x = m.seg ? clamp(m.x + m.kbv * dt, m.minX, m.maxX) : m.x + m.kbv * dt; }
+    if (traitMoved) {}
+    else if (m.kb > 0) { m.kb -= dt; m.x = m.seg ? clamp(m.x + m.kbv * dt, m.minX, m.maxX) : m.x + m.kbv * dt; }
     else if (d.ai === 'float') {
       const dx = P.x - m.x, dy = (P.y - 14) - m.y, dist = Math.hypot(dx, dy);
       if ((m.aggro > 0 || dist < 120) && alive) { m.x += dx / (dist || 1) * d.speed * dt; m.y += dy / (dist || 1) * d.speed * dt; m.dir = dx > 0 ? 1 : -1; }
@@ -2300,7 +2524,7 @@ function updateMobs(dt) {
     // contact damage
     const lift = m.hop > 0 ? Math.sin((0.5 - m.hop) / 0.5 * Math.PI) * 14 : 0;
     const top = d.ai === 'float' ? m.y - m.h / 2 : m.y - m.h - lift, bot = d.ai === 'float' ? m.y + m.h / 2 : m.y - lift;
-    if (alive && P.invuln <= 0 && !P.dash && Math.abs(P.x - m.x) < (m.w / 2 + 4) && P.y - 20 < bot && P.y > top + 2) hurtPlayerFrom(m);
+    if (alive && d.dmgMult > 0 && P.invuln <= 0 && !P.dash && Math.abs(P.x - m.x) < (m.w / 2 + 4) && P.y - 20 < bot && P.y > top + 2) hurtPlayerFrom(m);
   }
   const before = mobs.length;
   mobs = mobs.filter(m => !m.remove);
@@ -2328,6 +2552,7 @@ function bossUpdate(m, dt) {
   const d = m.d, F = M.segs[0];
   m.bt -= dt;
   if (m.stun > 0) { m.stun -= dt; return; }
+  if (BOSS_UPDATE[m.boss]) return BOSS_UPDATE[m.boss](m, dt);
   if (m.boss === 'mossback') {
     const enr = m.phase === 3;
     if (m.phase === 1 && m.hp <= m.mhp * 0.5) {
@@ -2421,6 +2646,7 @@ function hurt(dmg, fromX, src) {
   const st = ST;
   if (st.dodge && Math.random() * 100 < st.dodge) { num(P.x, P.y - 30, 'DODGE', 'miss'); P.invuln = 0.6; return; }
   if (st.block && Math.random() * 100 < st.block) { num(P.x, P.y - 30, 'BLOCK', 'miss'); P.invuln = 0.6; return; }
+  dmg = traitOnHurt(src, dmg);
   let d = Math.max(1, Math.round(dmg * rnd(0.9, 1.1) - st.def * 0.25));
   if (st.ward && S.mp > 0) { const w = Math.min(S.mp, Math.round(d * st.ward)); S.mp -= w; d -= w; }
   S.hp -= d; num(P.x, P.y - 30, d, 'hurt');
@@ -2529,6 +2755,7 @@ function hitMob(m, mult, isDash) {
   if (m.mark) d *= 1 + m.mark.pct;
   if (m.stun > 0 && st.vsStun) d *= 1 + st.vsStun / 100;
   if (m.boss === 'gatewarden' && m.phase === 3) d *= 1.25;
+  if (m.takeMult !== undefined) d *= m.takeMult;
   let stampede = false;
   if (st.stampede && !(P.stampT > 0)) { d *= 1.6; stampede = true; P.stampT = st.stampede; }
   d = Math.max(1, Math.round(d - (m.d.def || 0)));
@@ -2587,6 +2814,7 @@ function killMob(m) {
   if (d.boss) {
     if (m.boss === 'mossback') { S.flags.mossback = true; if (questActive('m8') && !countItem('q_mossback_shard')) addItem('q_mossback_shard', 1); M.segs = M.segs.filter(s => !s.temp); for (const a of mobs) if (a.add) a.dead = 0.3; }
     if (m.boss === 'gatewarden') { if (!S.flags.crown1) grantCrown(1); S.flags.gatewarden = true; after(2, () => toast('THE STAIR IS OPEN', '#ffcd75', 'GO RIGHT, THROUGH THE HALL')); }
+    if (BOSS_KILL[m.boss]) BOSS_KILL[m.boss](m);
     toast(d.name.toUpperCase() + ' DEFEATED', '#ffcd75'); shake = 8;
     burst(m.x, m.y - 30, 60, '#ffcd75', 140, 1.2, 100);
   }
@@ -2614,7 +2842,7 @@ function dropItem(id, x, y, val = 0, grade) { items.push({ id, x, y, vx: rnd(-50
 function nearInteract() {
   if (!P.onGround || P.ko > 0) return null;
   for (const n of npcsHere) if (Math.abs(P.x - n.x) < 20 && Math.abs(P.y - n.y) < 4) return { kind: 'npc', n, label: 'TALK' };
-  for (const p of portals) if (Math.abs(P.x - p.x) < 16 && Math.abs(P.y - p.y) < 4) return { kind: 'portal', p, label: p.label.toUpperCase() };
+  for (const p of portals) if (!portalHidden(p) && Math.abs(P.x - p.x) < 16 && Math.abs(P.y - p.y) < 4) return { kind: 'portal', p, label: p.label.toUpperCase() };
   if (M.travel && Math.abs(P.x - M.travel) < 16 && Math.abs(P.y - M.segs[0].y) < 4) return { kind: 'travel', label: 'TRAVEL' };
   return null;
 }
@@ -3136,6 +3364,7 @@ function texturesInit() {
   TX.moss = TEX(drawMossback(false, false)); TX.mossMouth = TEX(drawMossback(false, true)); TX.mossShell = TEX(drawMossback(true));
   TX.mossW = TEX(silhouette(drawMossback(false, false))); TX.mossShellW = TEX(silhouette(drawMossback(true)));
   TX.warden = [0, 1, 2, 3].map(p => TEX(drawGatewarden(p))); TX.wardenW = TEX(silhouette(drawGatewarden(0)));
+  f2bTextures();
   TX.light = TEX(radialCanvas(128, [[0, 1], [0.2, 0.78], [0.5, 0.32], [0.75, 0.09], [1, 0]]), true);
   TX.glow = TEX(radialCanvas(128, [[0, 1], [0.1, 0.75], [0.3, 0.22], [0.6, 0.04], [1, 0]]), true);
   TX.fog = TEX(radialCanvas(128, [[0, 0.9], [0.4, 0.5], [0.75, 0.14], [1, 0]]), true);
@@ -3212,7 +3441,7 @@ function sceneSetMap() {
   L.world = new PIXI.Container(); L.world.scale.set(PS);
   L.level = new PIXI.Sprite(L.levelTex); L.world.addChild(L.level);
   L.props = new PIXI.Container(); L.world.addChild(L.props);
-  for (const lp of M.lamps) { const s = new PIXI.Sprite(TX.lamp); s.anchor.set(0.5, 1); s.position.set(lp.x, lp.y); L.props.addChild(s); }
+  for (const lp of M.lamps) { const s = new PIXI.Sprite(TX.lamp); s.anchor.set(0.5, 1); s.position.set(lp.x, lp.y); L.props.addChild(s); lp.spr = s; }
   for (const m of M.shrooms) { const s = new PIXI.Sprite(m.pink ? TX.shroomPink : TX.shroom); s.anchor.set(0.5, 1); s.position.set(m.x, m.y); L.props.addChild(s); }
   L.dynProps = new PIXI.Container(); L.world.addChild(L.dynProps);
   L.npcs = new PIXI.Container(); L.world.addChild(L.npcs);
@@ -3305,6 +3534,7 @@ function renderScene() {
   if (boss && boss.pillars) for (const p of boss.pillars) lantern(p.x, p.y, p.lit);
   // portals: a column of soft light, or a signposted door
   for (const p of portals) {
+    if (portalHidden(p)) continue;
     const gate = GATES[p.key] && GATES[p.key]();
     const col = gate ? 0x94b0c2 : p.door ? 0xffd27a : 0x9fe8ff;
     // a stone arch with a swirl of light inside, a beam above it and a pool of light below
@@ -3354,7 +3584,7 @@ function renderScene() {
     s.texture = m.flash > 0 ? tx.white : tx.frames[(m.moving || m.state === 'charge' || d.ai === 'float' || m.hop > 0) && tx.frames.length > 1 ? Math.floor(m.anim * (m.state === 'charge' ? 14 : 6)) % tx.frames.length : 0];
     let kx = sc, ky = sc;
     if (d.base === 'slime') { const sq = Math.sin(m.anim * (m.moving ? 9 : 4)) * 0.08; ky *= 1 + sq; kx *= 1 - sq; }
-    const facing = d.base === 'sprout' || d.base === 'boar' || d.base === 'rat' || d.base === 'beetle' ? (m.dir > 0 ? -1 : 1) * (d.base === 'boar' || d.base === 'rat' || d.base === 'beetle' ? -1 : 1) : 1;
+    const facing = d.base === 'person' ? (m.dir > 0 ? 1 : -1) : d.base === 'sprout' || d.base === 'boar' || d.base === 'rat' || d.base === 'beetle' ? (m.dir > 0 ? -1 : 1) * (d.base === 'boar' || d.base === 'rat' || d.base === 'beetle' ? -1 : 1) : 1;
     kx *= facing;
     s.scale.set(kx, ky);
     const lift = m.hop > 0 ? Math.sin((0.5 - m.hop) / 0.5 * Math.PI) * 14 : 0;
@@ -3391,10 +3621,11 @@ function renderScene() {
     L.glowFx.rect(Math.round(fx), Math.round(fy), 1, 1).fill({ color: 0xf2ffb0, alpha: 0.5 + pulse * 0.5 });
     glow(fx, fy, 6, 0xd8ff7a, 0.55 * pulse); light(fx, fy, 18, 0xc8ff6a, 0.45 * pulse);
   }
-  if (isDark()) { const r = lightRadius(); light(P.x, P.y - 14, r * 1.25, 0xffd8a0, 1); light(P.x, P.y - 14, r * 0.6, 0xfff0d0, 0.7); if (S.worn.lantern) { glow(P.x + P.face * 7, P.y - 10, S.oil > 0 ? 10 : 4, 0xffc060, S.oil > 0 ? 0.9 : 0.4); } }
+  if (isDark()) { const r = lightRadius(); light(P.x, P.y - 14, r * 1.25, flameTint(0xffd8a0), 1); light(P.x, P.y - 14, r * 0.6, flameTint(0xfff0d0), 0.7); if (S.worn.lantern) { glow(P.x + P.face * 7, P.y - 10, S.oil > 0 ? 10 : 4, flameTint(0xffc060), S.oil > 0 ? 0.9 : 0.4); } }
   else light(P.x, P.y - 12, 75, 0xffe0b0, 0.5);
   // traps and burning ground
   for (const tp of traps) { L.fx.rect(Math.round(tp.x - 5), Math.round(tp.y - 2), 10, 2).fill(tp.kind === 'blast' ? 0xef7d57 : 0xa0a7b8); glow(tp.x, tp.y - 2, 6, tp.kind === 'blast' ? 0xef7d57 : 0xc9ccd6, 0.5); }
+  f2bDraw();
   for (const z of zones) { glow((z.x1 + z.x2) / 2, z.y - 6, (z.x2 - z.x1) / 2, 0xef7d57, 0.35 * Math.min(1, z.t)); light((z.x1 + z.x2) / 2, z.y - 10, (z.x2 - z.x1) * 0.7, 0xff9040, 0.8 * Math.min(1, z.t)); }
   // companions
   let cn = 0;
@@ -3406,7 +3637,7 @@ function renderScene() {
     light(c.x, c.y - 12, isDark() ? 50 : 30, 0xffe0b0, 0.5);
   }
   hidePool(pools.comp, cn);
-  for (const lp of M.lamps) { const fl = 0.93 + 0.07 * Math.sin(T * 9 + lp.ph) * Math.sin(T * 3.3 + lp.ph); light(lp.x, lp.y - 18, 100, 0xffb35c, 0.95 * fl); glow(lp.x, lp.y - 18, 32, 0xffa040, 0.8 * fl); glow(lp.x, lp.y - 18, 7, 0xfff2c8, 0.9); }
+  for (const lp of M.lamps) { if (lp.spr) lp.spr.tint = lp.out ? 0x404858 : 0xffffff; if (lp.out) continue; const fl = (lp.dim > 0 && lp.dim < 12 ? 0.35 + 0.65 * lp.dim / 12 : 1) * 0.93 + 0.07 * Math.sin(T * 9 + lp.ph) * Math.sin(T * 3.3 + lp.ph); light(lp.x, lp.y - 18, 100, 0xffb35c, 0.95 * fl); glow(lp.x, lp.y - 18, 32, 0xffa040, 0.8 * fl); glow(lp.x, lp.y - 18, 7, 0xfff2c8, 0.9); }
   for (const m of M.shrooms) { const pl = 0.8 + 0.2 * Math.sin(T * 1.5 + m.ph); const c = m.pink ? 0xff77a8 : 0x55e6ff; light(m.x, m.y - 3, 30, c, 0.7 * pl); glow(m.x, m.y - 3, 9, c, 0.5 * pl); }
   if (P.atkT > 0 && SKILLS[P.atkKind] && (P.atkKind === 'power_swing' || P.atkKind === 'chain_spark')) { light(P.x + P.face * 20, P.y - 12, 70, 0x73eff7, 0.8); glow(P.x + P.face * 20, P.y - 12, 26, 0x73eff7, 0.35); }
   if (P.buffs.iron_skin || P.buffs.mana_ward || P.buffs.steady_aim || P.buffs.smoke_step) glow(P.x, P.y - 12, 18, P.buffs.mana_ward ? 0x73eff7 : P.buffs.iron_skin ? 0xc9ccd6 : P.buffs.steady_aim ? 0xa7f070 : 0x94b0c2, 0.25);
@@ -3455,6 +3686,7 @@ const ICON_TEX = {};
 function iconTex(id) { if (!ICON_TEX[id]) ICON_TEX[id] = TEX(itemIcon(idef(id))); return ICON_TEX[id]; }
 function drawBoss(m) {
   const s = L.boss; s.visible = true; s.alpha = m.dead > 0 ? m.dead / 1.5 : 1;
+  if (BOSS_DRAW[m.boss]) { s.anchor.set(0.5, 1); return BOSS_DRAW[m.boss](m, s); }
   if (m.boss === 'mossback') {
     s.texture = m.flash > 0 ? (m.phase === 2 ? TX.mossShellW : TX.mossW) : m.phase === 2 ? TX.mossShell : (m.atk ? TX.mossMouth : TX.moss);
     s.anchor.set(0.5, 1); s.scale.set(m.dir > 0 ? 1 : -1, 1);
@@ -3580,7 +3812,7 @@ function drawHUD() {
   const mm = minimap(), mx = VW - 100, my = 6;
   ctx.drawImage(mm, mx, my);
   for (const m of mobs) if (!m.dead) { ctx.fillStyle = m.boss || m.d.rare ? '#ff77a8' : '#e43b44'; ctx.fillRect(mx + Math.round(m.x * mm.sx), my + Math.round(m.y * mm.sy) - 2, 1, 1); }
-  for (const p of portals) { ctx.fillStyle = '#73eff7'; ctx.fillRect(mx + Math.round(p.x * mm.sx), my + Math.round(p.y * mm.sy) - 3, 1, 2); }
+  for (const p of portals) { if (portalHidden(p)) continue; ctx.fillStyle = '#73eff7'; ctx.fillRect(mx + Math.round(p.x * mm.sx), my + Math.round(p.y * mm.sy) - 3, 1, 2); }
   for (const n of npcsHere) { ctx.fillStyle = npcMarker(n.id) ? '#ffcd75' : '#a7f070'; ctx.fillRect(mx + Math.round(n.x * mm.sx), my + Math.round(n.y * mm.sy) - 3, 1, 2); }
   ctx.fillStyle = '#fff6c9'; ctx.fillRect(mx + Math.round(P.x * mm.sx) - 1, my + Math.round(P.y * mm.sy) - 3, 2, 2);
   text(ctx, M.name, mx + 48, my + mm.height + 3, '#f4f4f4', 1, 'center');
@@ -3658,6 +3890,7 @@ function drawWorldText() {
     if (mk) text(ctx, mk, n.x - cx, n.y - 34 - cy + Math.round(Math.sin(T * 4) * 2), mk === '?' ? '#a7f070' : '#ffcd75', 2, 'center');
   }
   for (const p of portals) {
+    if (portalHidden(p)) continue;
     const shut = GATES[p.key] && GATES[p.key]();
     const lab = (p.side === 'l' ? '< ' : '') + p.label + (p.side === 'r' ? ' >' : '') + (shut ? ' (SHUT)' : '');
     const bob = Math.round(Math.sin(T * 2.5 + p.x) * 1.5);
@@ -4213,14 +4446,14 @@ function updateTrapsZones(dt) {
 
 // ---------------------------------------------------------------- darkness and oil
 function oilMax() { const l = S.worn.lantern; return l ? EQUIP[l.id].oil : 0; }
-function lightRadius() { const l = S.worn.lantern, plus = ST.lightPlus || 0; if (!l) return 24 + plus; const r = EQUIP[l.id].radius; return (S.oil > 0 ? r : r * 0.4) + plus; }
+function lightRadius() { const l = S.worn.lantern, plus = ST.lightPlus || 0; if (!l) return 24 + plus; const r = EQUIP[l.id].radius; return ((S.oil > 0 ? r : r * 0.4) + plus) * (P.dimT > 0 ? 0.55 : 1); }
 function updateDarkness(dt) {
   if (S.oil === undefined) S.oil = 0;
   S.oil = Math.min(S.oil, oilMax());
   if (!isDark()) return;
   if (S.worn.lantern && S.oil > 0) { S.oil = Math.max(0, S.oil - dt / 3); if (S.oil === 0) { toast('YOUR LANTERN IS OUT', '#94b0c2', 'TOUCH A LIT POST, OR USE LANTERN OIL'); sfx.ko(); } }
   // lit posts refill oil
-  for (const lp of M.lamps) if (Math.abs(P.x - lp.x) < 12 && Math.abs(P.y - lp.y) < 4 && S.oil < oilMax() - 1) { S.oil = oilMax(); sfx.pot(); num(P.x, P.y - 34, 'OIL FULL', 'heal'); }
+  for (const lp of M.lamps) if (!lp.out && Math.abs(P.x - lp.x) < 12 && Math.abs(P.y - lp.y) < 4 && S.oil < oilMax() - 1) { S.oil = oilMax(); sfx.pot(); num(P.x, P.y - 34, 'OIL FULL', 'heal'); }
   // dark posts for "Carry the Light"
   const post = F2_POSTS[M.id];
   if (post && !S.flags[post] && M.dyn.post && Math.abs(P.x - M.dyn.post.x) < 14 && Math.abs(P.y - M.dyn.post.y) < 4) {
@@ -4233,7 +4466,7 @@ function mobVisibility(m) {
   if (!isDark()) return 1;
   const y = m.d.ai === 'float' ? m.y : m.y - m.h / 2, r = lightRadius();
   let v = 1 - clamp((Math.hypot(m.x - P.x, y - (P.y - 12)) - r * 0.7) / (r * 0.5), 0, 1);
-  for (const lp of M.lamps) { const d = Math.hypot(m.x - lp.x, y - (lp.y - 18)); if (d < 110) v = Math.max(v, 1 - clamp((d - 70) / 40, 0, 1)); }
+  for (const lp of M.lamps) { if (lp.out) continue; const d = Math.hypot(m.x - lp.x, y - (lp.y - 18)); if (d < 110) v = Math.max(v, 1 - clamp((d - 70) / 40, 0, 1)); }
   if (m.d.glow) v = Math.max(v, 0.35);
   if (m.d.ai === 'lurk' && !(m.state === 'tell' || m.state === 'charge' || m.aggro > 0)) v = Math.min(v, 0.15);
   return v;
@@ -4361,9 +4594,395 @@ function f2OnLoad() {
   if (M.id === 'tr') startTrial();
   if (M.id === 'jt' && questActive('n8') && !S.spec) startJobTrial();
   if (F2_POSTS[M.id] && !S.flags[F2_POSTS[M.id]]) { const t = topSeg(M); M.dyn.post = { x: Math.round((t.x1 + t.x2) / 2), y: t.y }; }
+  f2bOnLoad();
 }
-function f2Update(dt) { updateDarkness(dt); updateTrapsZones(dt); updateCompanions(dt); updateTrial(dt); updateJobTrial(dt); }
+function f2Update(dt) { updateDarkness(dt); updateTrapsZones(dt); updateCompanions(dt); updateTrial(dt); updateJobTrial(dt); f2bUpdate(dt); }
 function f2OnKill(m) {
   trialKill(m);
   if (m.type === 'marblewraith' && jobTrial) { addItem('dark_marble', 1, true); num(m.x, m.y - 12, 'MARBLE ' + countItem('dark_marble') + '/30', 'xp'); }
+}
+
+// =====================================================================
+//  floor 2, second half: systems
+//  coloured flames, bogs, lamps that go out, monster traits, fire on the ground,
+//  and the three bosses (Mother Gloam, the Cinder Stag, the Bellwether)
+// =====================================================================
+let hazards = [];
+const FLAME_COL = { blue: 0x8ec8ff, green: 0xa7f070, violet: 0xd0a0ff };
+const FLAME_NAME = { blue: 'BLUE', green: 'GREEN', violet: 'VIOLET' };
+function flameTint(base) { return S.flame && FLAME_COL[S.flame] ? FLAME_COL[S.flame] : base; }
+function useFlame(d) {
+  if (!S.worn.lantern) { toast('NO LANTERN EQUIPPED', '#ff77a8'); return; }
+  S.flame = S.flame === d.flame ? null : d.flame;
+  sfx.lantern();
+  toast(S.flame ? FLAME_NAME[S.flame] + ' FLAME LIT' : 'YOUR LANTERN BURNS GOLD AGAIN', S.flame ? '#' + FLAME_COL[S.flame].toString(16).padStart(6, '0') : '#ffcd75');
+  burst(P.x, P.y - 12, 20, S.flame ? '#' + FLAME_COL[S.flame].toString(16).padStart(6, '0') : '#ffcd75', 50, 0.6, 30);
+}
+
+// ---------------------------------------------------------------- lamps that go out
+function lampOut(lp, why) {
+  if (lp.out) return;
+  lp.out = true; lp.dim = 0;
+  burst(lp.x, lp.y - 18, 10, '#566c86', 30, 0.8, -20);
+  if (why) log(why, '#94b0c2');
+}
+function relightLamp(lp, cost) {
+  if (cost && S.oil < cost) { if (!P.lampMsg) { log('Your lantern is too low to share its flame. You need ' + cost + ' oil.', '#94b0c2'); P.lampMsg = 3; } return false; }
+  lp.out = false; lp.dim = 0; if (cost) S.oil -= cost;
+  sfx.lantern(); burst(lp.x, lp.y - 18, 16, '#ffcd75', 50, 0.7, 30); num(lp.x, lp.y - 34, 'RELIT', 'heal');
+  return true;
+}
+
+// ---------------------------------------------------------------- monster traits
+// returns true when the trait has moved the monster itself this frame
+function mobTrait(m, dt) {
+  const d = m.d, tr = d.trait;
+  if (tr === 'inhale') {
+    if (m.inT === undefined) m.inT = rnd(2, 5);
+    m.inT -= dt;
+    if (m.inT <= 0 && Math.abs(P.x - m.x) < 90 && Math.abs(P.y - m.y) < 40 && P.ko <= 0) {
+      m.inT = 6; P.dimT = 3; num(m.x, m.y - m.h - 8, 'INHALE', 'miss');
+      for (let i = 0; i < 10; i++) parts.push({ x: P.x + rnd(-12, 12), y: P.y - rnd(4, 24), vx: (m.x - P.x) * 1.4, vy: 0, t: 0, life: 0.6, col: '#ffcd75', g: 0 });
+    }
+    return false;
+  }
+  if (tr === 'repel') {
+    if (!isDark() || S.oil <= 0 || !S.worn.lantern) return false;
+    const dx = m.x - P.x, dy = m.y - (P.y - 14), dist = Math.hypot(dx, dy), r = lightRadius() * 0.75;
+    if (dist < r) { m.x = clamp(m.x + dx / (dist || 1) * d.speed * 1.2 * dt, 20, M.w - 20); m.y = clamp(m.y + dy / (dist || 1) * d.speed * 1.2 * dt, 30, M.segs[0].y - 4); m.dir = dx > 0 ? -1 : 1; return true; }
+    return false;
+  }
+  if (tr === 'snuff') {
+    if (m.aggro > 0 || !m.seg) return false;
+    let best = null, bd = 260;
+    for (const lp of M.lamps) if (!lp.out && Math.abs(lp.y - m.y) < 4 && lp.x > m.seg.x1 && lp.x < m.seg.x2) { const dd = Math.abs(lp.x - m.x); if (dd < bd) { bd = dd; best = lp; } }
+    if (!best) return false;
+    m.dir = best.x > m.x ? 1 : -1; m.moving = true;
+    if (bd < 6) { lampOut(best); num(m.x, m.y - m.h - 8, 'SNUFF', 'miss'); m.t = 2; m.moving = false; }
+    else m.x = clamp(m.x + m.dir * d.speed * dt, m.minX, m.maxX);
+    return true;
+  }
+  if (tr === 'follow') {
+    if (!m.seg || P.ko > 0) return false;
+    const dx = P.x - m.x;
+    if (Math.abs(dx) < 180 && Math.abs(P.y - m.y) < 30) { m.dir = dx > 0 ? 1 : -1; m.moving = Math.abs(dx) > 18; if (m.moving) m.x = clamp(m.x + m.dir * d.speed * dt, m.minX, m.maxX); return true; }
+    return false;
+  }
+  return false;
+}
+// extra hit effects, called from hurt()
+function traitOnHurt(src, dmg) {
+  if (!src || !src.d) return dmg;
+  if (src.d.trait === 'drainoil' && S.oil > 0) { const k = Math.min(S.oil, 15); S.oil -= k; num(P.x, P.y - 42, 'OIL -' + Math.round(k), 'miss'); }
+  if (src.d.trait === 'repel' && S.oil <= 0) dmg *= 1.5;
+  return dmg;
+}
+
+// ---------------------------------------------------------------- loading a map
+function f2bOnLoad() {
+  hazards = [];
+  for (const lp of M.lamps) { lp.out = false; lp.dim = 0; }
+  // bogs: patches of floor that drag you down, unless a green flame shows the safe ground
+  M.dyn.bogs = [];
+  if (M.bog) { const F = M.segs[0]; for (let x = 260 + srand() * 100; x < M.w - 300; x += 280 + srand() * 200) M.dyn.bogs.push({ x1: Math.round(x), x2: Math.round(x + 90 + srand() * 60), y: F.y }); }
+  // the secret map behind the blue door
+  if (M.secret && !S.flags['secret_' + M.id]) {
+    S.flags['secret_' + M.id] = true;
+    after(1.2, () => { toast('A SUNKEN CACHE', '#8ec8ff', 'SOMEONE HID THIS HERE ON PURPOSE'); addItem('scroll_bold', 1); addItem('lantern_oil', 10); log('You found a Bold Scroll and 10 Lantern Oil.', '#8ec8ff'); });
+  }
+  // the Cinder Stag comes back five minutes after it falls
+  if (M.fieldBoss) M.dyn.fbT = 0;
+  // Wren's trail marks
+  if (M.violet) { M.dyn.marks = []; const F = M.segs[0]; for (let x = 140; x < M.w - 60; x += 130) M.dyn.marks.push({ x, y: F.y }); }
+  if (M.id === 'dg3' && questActive('n14') && !S.flags.metWren) { S.flags.metWren = true; after(1, () => toast('WREN', '#e43b44', 'A LAMPLIGHTER WHO PUTS OUT LAMPS')); }
+}
+const fieldBossReady = () => Date.now() - (S.flags.stagT || 0) > 300000;
+
+// ---------------------------------------------------------------- every frame
+function f2bUpdate(dt) {
+  if (P.dimT > 0) P.dimT -= dt;
+  if (P.lampMsg > 0) P.lampMsg -= dt;
+  if (M.kind === 'town') return;
+  // touch a dark lamp to share your flame with it
+  const inFight = mobs.some(m => m.boss && !m.dead && m.boss !== 'cinderstag');
+  for (const lp of M.lamps) if (lp.out && !lp.noTouch && Math.abs(P.x - lp.x) < 12 && Math.abs(P.y - lp.y) < 4 && P.ko <= 0) relightLamp(lp, inFight ? 0 : 15);
+  // glowworms are a light of their own: no oil burns while one is close
+  if (isDark() && S.oil > 0 && mobs.some(m => !m.dead && m.d.trait === 'follow' && Math.hypot(m.x - P.x, m.y - P.y) < 60)) S.oil = Math.min(oilMax(), S.oil + dt / 3);
+  // bogs
+  if (M.dyn.bogs && M.dyn.bogs.length && S.flame !== 'green') {
+    const b = M.dyn.bogs.find(b => P.x > b.x1 && P.x < b.x2 && Math.abs(P.y - b.y) < 2 && P.onGround);
+    if (b) {
+      P.x -= P.vx * dt * 0.55;
+      P.bogT = (P.bogT || 0) - dt;
+      if (P.bogT <= 0) { P.bogT = 1.5; const k = Math.max(1, Math.round(ST.mhp * 0.02)); S.hp = Math.max(1, S.hp - k); num(P.x, P.y - 30, k, 'hurt'); if (!P.bogMsg) { P.bogMsg = 1; log('The bog drags at your legs. A green flame would show you where it\'s safe.', '#a7f070'); } }
+      if (Math.random() < 0.3) parts.push({ x: P.x + rnd(-6, 6), y: P.y - 1, vx: 0, vy: -20, t: 0, life: 0.4, col: '#4a7a4a', g: 0 });
+    }
+  }
+  // fire on the ground
+  for (const h of hazards) {
+    h.t -= dt; h.tick -= dt;
+    if (h.tick <= 0 && P.x > h.x1 && P.x < h.x2 && Math.abs(P.y - h.y) < 6 && P.invuln <= 0 && P.ko <= 0) { h.tick = 0.6; hurt(h.dmg, (h.x1 + h.x2) / 2, null); }
+    if (Math.random() < 0.5) parts.push({ x: h.x1 + Math.random() * (h.x2 - h.x1), y: h.y - 2, vx: 0, vy: -50 - Math.random() * 40, t: 0, life: 0.5, col: Math.random() < 0.5 ? '#ef7d57' : '#ffcd75', g: 0 });
+  }
+  hazards = hazards.filter(h => h.t > 0);
+  // the Cinder Stag returns
+  if (M.fieldBoss && !mobs.some(m => m.boss === M.fieldBoss && !m.remove) && fieldBossReady()) {
+    M.dyn.fbT -= dt;
+    if (M.dyn.fbT <= 0) { M.dyn.fbT = 5; spawnBoss(M.fieldBoss); log('The ash stirs. Hooves of fire strike the ground.', '#ef7d57'); }
+  }
+}
+
+// ---------------------------------------------------------------- bosses
+const BOSS_SETUP = {}, BOSS_UPDATE = {}, BOSS_DRAW = {}, BOSS_KILL = {};
+const bossHit = (m, mult, x1, x2, yTop) => { if (P.invuln <= 0 && !P.dash && P.ko <= 0 && P.x > x1 && P.x < x2 && P.y > (yTop === undefined ? -1e9 : yTop)) hurtPlayerFrom(m, mult); };
+
+// Mother Gloam: she drinks light. Keep her pool's three lamps burning when she breathes in and she starves.
+BOSS_SETUP.mothergloam = m => {
+  const F = M.segs[0];
+  M.lamps = [{ x: 210, y: F.y - 96, ph: 0 }, { x: M.w / 2, y: F.y, ph: 2 }, { x: M.w - 210, y: F.y - 96, ph: 4 }];
+  m.posts = M.lamps; m.x = M.w * 0.7; m.bt = 3; m.inT = 7;
+};
+BOSS_UPDATE.mothergloam = (m, dt) => {
+  const F = M.segs[0];
+  m.takeMult = m.soft > 0 ? 1.6 : 1;
+  if (m.soft > 0) { m.soft -= dt; return; }
+  if (m.phase === 1 && m.hp <= m.mhp * 0.5) {
+    m.phase = 2; for (const lp of m.posts) lampOut(lp);
+    for (let i = 0; i < 3; i++) { const a = spawnMob('gloomslime', F, clamp(rnd(150, M.w - 150), 80, M.w - 80)); a.add = true; a.minX = 60; a.maxX = M.w - 60; }
+    toast('MOTHER GLOAM DRINKS EVERY LIGHT', '#b26ef0', 'RELIGHT HER LAMPS. GUARD THE ONE NEAREST HER WHEN SHE BREATHES IN'); sfx.ko(); shake = 5;
+  }
+  m.inT -= dt;
+  if (m.atk === 'inhale') {
+    m.at -= dt;
+    // a pull toward her mouth
+    if (P.ko <= 0 && P.state !== 'climb') P.x += (m.x > P.x ? 1 : -1) * 34 * dt;
+    if (Math.random() < 0.8) { const lp = m.posts[irnd(0, 2)]; if (!lp.out) parts.push({ x: lp.x, y: lp.y - 18, vx: (m.x - lp.x) * 1.2, vy: (m.y - 30 - lp.y) * 1.2, t: 0, life: 0.8, col: '#ffcd75', g: 0 }); }
+    if (m.at <= 0) {
+      m.atk = null; m.inT = m.phase === 2 ? 6 : 7.5; m.bt = 1.5;
+      if (Math.hypot(P.x - m.x, P.y - m.y) < 220 && S.oil > 0) { const k = Math.min(S.oil, 20); S.oil -= k; num(P.x, P.y - 42, 'OIL -' + Math.round(k), 'miss'); }
+      // she eats the lamp nearest to her, unless it's guarded: a lamp with you standing at it holds
+      const lit = m.posts.filter(lp => !lp.out);
+      const near = lit.filter(lp => Math.abs(lp.x - m.x) < 170 && !(Math.abs(P.x - lp.x) < 20 && Math.abs(P.y - lp.y) < 6)).sort((a, b) => Math.abs(a.x - m.x) - Math.abs(b.x - m.x))[0];
+      if (near) lampOut(near);
+      if (m.posts.every(lp => !lp.out)) { m.soft = 5; toast('SHE CHOKES ON THE LIGHT', '#ffcd75', 'STRIKE NOW'); sfx.boss(); burst(m.x, m.y - 30, 40, '#ffcd75', 100, 1, 60); }
+      else if (!near && lit.length === 3) {}
+    }
+    return;
+  }
+  if (m.inT <= 0 && !m.atk) { m.atk = 'inhale'; m.at = 2; toast('MOTHER GLOAM BREATHES IN', '#b26ef0', 'STAND BY THE LAMP NEAREST HER'); return; }
+  // creep and hop
+  if (!m.atk) {
+    m.dir = P.x > m.x ? 1 : -1;
+    if (Math.abs(P.x - m.x) > 50) m.x = clamp(m.x + m.dir * (m.phase === 2 ? 26 : 18) * dt, m.minX, m.maxX);
+    if (m.bt <= 0) { m.atk = 'slam'; m.at = 0.8; }
+  } else if (m.atk === 'slam') {
+    m.at -= dt;
+    if (m.at <= 0) {
+      sfx.stomp(); shake = 5;
+      for (const dir of [-1, 1]) projs.push({ owner: 'm', ground: true, x: m.x + dir * 44, y: F.y - 5, vx: dir * 160, vy: 0, life: 3, dmg: mobDMG(m.lvl) * 1.2, col: 0x5f3c8a, r: 6 });
+      m.atk = null; m.bt = m.phase === 2 ? 2.6 : 3.6;
+    }
+  }
+  bossHit(m, 1, m.x - 36, m.x + 36, F.y - 56);
+};
+BOSS_KILL.mothergloam = m => {
+  S.flags.mothergloam = true;
+  for (const a of mobs) if (a.add) a.dead = 0.3;
+  if (questActive('n11') && !countItem('wrens_pack')) after(1.5, () => { addItem('wrens_pack', 1); toast('AN ABANDONED PACK', '#c28569', 'IT WAS UNDER HER, IN THE POOL. A NAME IS SEWN IN THE FLAP'); });
+};
+
+// The Cinder Stag: a field boss in Stag's Run. While it burns, blows barely mark it. Draw it past a lantern
+// post and the post drinks its fire, for a while.
+BOSS_SETUP.cinderstag = m => { m.burning = true; m.burnT = 0; m.bt = 2.5; m.x = M.w * 0.75; m.field = true; };
+BOSS_UPDATE.cinderstag = (m, dt) => {
+  const F = M.segs[0];
+  if (!m.burning) { m.burnT -= dt; if (m.burnT <= 0) { m.burning = true; toast('THE STAG REKINDLES', '#ef7d57'); } }
+  m.takeMult = m.burning ? 0.2 : 1;
+  if (!m.atk) {
+    m.dir = P.x > m.x ? 1 : -1;
+    if (Math.abs(P.x - m.x) > 60) m.x = clamp(m.x + m.dir * 26 * dt, m.minX, m.maxX);
+    if (m.bt <= 0 && Math.abs(P.y - F.y) < 30) { m.atk = 'tell'; m.at = 0.7; m.chDir = m.dir; }
+  } else if (m.atk === 'tell') { m.at -= dt; if (m.at <= 0) { m.atk = 'charge'; m.at = 1.6; m.lastX = m.x; } }
+  else if (m.atk === 'charge') {
+    m.at -= dt;
+    m.x = clamp(m.x + m.chDir * 260 * dt, m.minX, m.maxX);
+    // fire left behind
+    if (m.burning && Math.abs(m.x - m.lastX) > 40) { hazards.push({ x1: Math.min(m.x, m.lastX), x2: Math.max(m.x, m.lastX), y: F.y, t: 4, tick: 0, dmg: mobDMG(m.lvl) * 0.5 }); m.lastX = m.x; }
+    // a lit lamp in its path drinks its fire
+    if (m.burning) for (const lp of M.lamps) if (!lp.out && Math.abs(lp.y - F.y) < 4 && Math.abs(lp.x - m.x) < 14) {
+      m.burning = false; m.burnT = 8; lampOut(lp); toast('THE LAMP DRINKS THE STAG\'S FIRE', '#ffcd75', 'IT CAN BE HURT FOR A FEW SECONDS'); sfx.lantern(); burst(lp.x, lp.y - 18, 30, '#ef7d57', 80, 0.8, 40); break;
+    }
+    bossHit(m, 1.5, m.x - 28, m.x + 28, F.y - 52);
+    if (m.at <= 0 || m.x <= m.minX || m.x >= m.maxX) { m.atk = null; m.bt = 2.2; }
+    return;
+  }
+  bossHit(m, 1, m.x - 20, m.x + 20, F.y - 52);
+};
+BOSS_KILL.cinderstag = m => { S.flags.stagT = Date.now(); S.flags.cinderstag = true; hazards = []; after(2.5, () => log('The stag\'s embers sink into the ash. It will rise again.', '#ef7d57')); };
+
+// The Bellwether: the lock at the top of the drowned belfry.
+BOSS_SETUP.bellwether = m => {
+  const F = M.segs[0];
+  M.lamps = [{ x: 210, y: F.y - 96, ph: 0, noTouch: true }, { x: M.w / 2, y: F.y, ph: 2, noTouch: true }, { x: M.w - 210, y: F.y - 96, ph: 4, noTouch: true }];
+  m.posts = M.lamps; m.spots = [{ x: M.w / 2, y: F.y }, { x: 210, y: F.y - 96 }, { x: M.w - 210, y: F.y - 96 }];
+  m.x = M.w / 2; m.ringT = 3; m.tpT = 9; m.rings = []; m.waterT = 0;
+};
+BOSS_UPDATE.bellwether = (m, dt) => {
+  const F = M.segs[0];
+  const hush = mobs.filter(x => x.add && !x.dead).length;
+  m.takeMult = hush ? 0.5 : 1;
+  if (m.phase === 1 && m.hp <= m.mhp * 0.66) {
+    m.phase = 2; toast('THE BELFRY FLOODS', '#73eff7', 'STAY OFF THE FLOOR WHEN YOU CAN. HUSHLINGS SHIELD THE BELL');
+    for (let i = 0; i < 3; i++) { const a = spawnMob('hushling', null, rnd(150, M.w - 150), rnd(120, F.y - 80)); a.add = true; }
+    sfx.boss(); shake = 5;
+  }
+  if (m.phase === 2 && m.hp <= m.mhp * 0.33) {
+    m.phase = 3; for (const lp of m.posts) { lp.noTouch = false; lp.dim = 12; }
+    toast('THE LANTERNS DIM', '#ffcd75', 'TOUCH THEM TO KEEP THEM BURNING. IF ALL GO OUT, IT MENDS');
+    sfx.ko();
+  }
+  // phase 3: lanterns dim; all out heals it
+  if (m.phase === 3) {
+    for (const lp of m.posts) {
+      if (!lp.out) { lp.dim -= dt; if (lp.dim <= 0) lampOut(lp); if (Math.abs(P.x - lp.x) < 14 && Math.abs(P.y - lp.y) < 6) lp.dim = 12; }
+      else if (Math.abs(P.x - lp.x) < 12 && Math.abs(P.y - lp.y) < 4 && P.ko <= 0) { relightLamp(lp, 0); lp.dim = 12; }
+    }
+    if (m.posts.every(lp => lp.out)) {
+      const h = Math.round(m.mhp * 0.08); m.hp = Math.min(m.mhp, m.hp + h); num(m.x, m.y - 90, '+' + h, 'heal');
+      toast('THE DARK MENDS THE BELL', '#94b0c2'); for (const lp of m.posts) { lp.out = false; lp.dim = 12; }
+    }
+  }
+  // water on the floor
+  if (m.phase >= 2) {
+    m.waterT -= dt;
+    if (m.waterT <= 0 && P.onGround && Math.abs(P.y - F.y) < 2 && P.ko <= 0) { m.waterT = 1.5; const k = Math.max(1, Math.round(mobDMG(m.lvl) * 0.4)); S.hp = Math.max(1, S.hp - k); num(P.x, P.y - 30, k, 'hurt'); }
+  }
+  // rings of sound: jump over them
+  m.ringT -= dt;
+  if (m.ringT <= 0) { m.ringT = m.phase === 3 ? 2.6 : 3.4; m.rings.push({ x: m.x, y: m.y, r: 10, hit: false }); sfx.stomp(); shake = 2; }
+  for (const rg of m.rings) {
+    rg.r += 190 * dt;
+    if (!rg.hit && P.onGround && Math.abs(P.y - rg.y) < 6 && Math.abs(Math.abs(P.x - rg.x) - rg.r) < 10 && P.invuln <= 0 && P.ko <= 0) { rg.hit = true; hurtPlayerFrom(m, 1.2); }
+  }
+  m.rings = m.rings.filter(rg => rg.r < 700);
+  // move between the three spots
+  m.tpT -= dt;
+  if (m.tpT <= 0) {
+    m.tpT = m.phase === 3 ? 7 : 10;
+    const cur = m.spots.findIndex(s => Math.abs(s.x - m.x) < 4 && Math.abs(s.y - m.y) < 4);
+    const opts = m.spots.filter((s, i) => i !== cur), to = opts[irnd(0, opts.length - 1)];
+    burst(m.x, m.y - 40, 30, '#73eff7', 80, 0.7, 0); m.x = to.x; m.y = to.y; burst(m.x, m.y - 40, 30, '#73eff7', 80, 0.7, 0); sfx.spawn();
+  }
+  m.dir = P.x > m.x ? 1 : -1;
+  bossHit(m, 1, m.x - 14, m.x + 14, m.y - 78);
+};
+BOSS_KILL.bellwether = m => {
+  S.flags.bellwether = true; S.flags.floor2Done = true;
+  for (const a of mobs) if (a.add) a.dead = 0.3;
+  if (!S.flags.crown2) grantCrown(2);
+  // the bell rings once more, and every lantern flickers
+  shake = 12; sfx.boss();
+  for (const lp of M.lamps) lampOut(lp);
+  after(1.2, () => { for (const lp of M.lamps) relightLamp(lp, 0); });
+  const lines = [
+    [2.5, 'THE BELL RINGS', '#c79a4a', 'EVERY LANTERN ON TWO FLOORS FLICKERS'],
+    [6, 'WREN', '#e43b44', '"THERE. ONE LOCK OPEN. DO YOU FEEL IT?"'],
+    [9.5, 'WREN', '#e43b44', '"THE STAIR IS OPEN NOW. I\'M GOING UP. FOLLOW ME IF YOU LIKE."'],
+    [13, 'FLOOR 2 CLEARED', '#ffcd75', 'GO RIGHT, TO THE SECOND STAIR']
+  ];
+  for (const [t, a, c, b] of lines) after(t, () => toast(a, c, b));
+  after(6, () => log('Wren stands in the doorway, lantern dark. "They told you the lanterns keep the Hush out. Ask them what\'s on the other side of the locks."', '#e43b44'));
+};
+
+// ---------------------------------------------------------------- textures, drawn with code
+function drawMotherGloam(mouth) {
+  const c = mkCanvas(90, 60), x = c.getContext('2d');
+  const r = (a, b, w, h, col) => { x.fillStyle = col; x.fillRect(a, b, w, h); };
+  for (let row = 0; row < 52; row++) {
+    const half = Math.round(Math.sqrt(Math.max(0, 1 - Math.pow((52 - row) / 52, 2))) * 44);
+    r(45 - half - 1, 8 + row, half * 2 + 2, 1, '#1c1016');
+    r(45 - half, 8 + row, half * 2, 1, row < 8 ? '#7a54b0' : row > 44 ? '#2b1c40' : '#5f3c8a');
+  }
+  r(18, 20, 10, 4, '#7a54b0'); r(60, 16, 6, 3, '#7a54b0');
+  for (const ex of [30, 54]) { r(ex - 1, 26, 8, 8, '#1c1016'); r(ex, 27, 6, 6, '#fff6c9'); r(ex + 2, 29, 2, 3, '#1c1016'); }
+  if (mouth) { r(32, 40, 26, 12, '#1c1016'); r(34, 42, 22, 8, '#0a0612'); r(40, 46, 10, 3, '#b26ef0'); }
+  else r(36, 44, 18, 2, '#1c1016');
+  // lights she has swallowed, glimmering under the skin
+  for (const [lx, ly] of [[22, 40], [66, 38], [50, 52], [14, 50]]) { r(lx, ly, 3, 3, '#ffcd75'); r(lx + 1, ly + 1, 1, 1, '#fff6c9'); }
+  return c;
+}
+function drawCinderStag(burning) {
+  const c = mkCanvas(64, 56), x = c.getContext('2d');
+  const r = (a, b, w, h, col) => { x.fillStyle = col; x.fillRect(a, b, w, h); };
+  const body = burning ? '#5a2a1e' : '#3a3634', hi = burning ? '#ef7d57' : '#6a6460';
+  for (const lx of [14, 22, 40, 48]) { r(lx - 1, 34, 5, 21, '#1c1016'); r(lx, 35, 3, 19, body); }
+  r(9, 21, 46, 16, '#1c1016'); r(10, 22, 44, 14, body); r(10, 22, 44, 3, hi);
+  r(46, 10, 12, 16, '#1c1016'); r(47, 11, 10, 14, body); r(50, 14, 2, 2, burning ? '#ffcd75' : '#94b0c2'); r(56, 20, 3, 3, '#1c1016');
+  // antlers
+  const ant = burning ? '#ffcd75' : '#8a8480';
+  for (const [ax, ay] of [[48, 9], [47, 7], [46, 5], [45, 3], [44, 1], [49, 5], [50, 3], [53, 9], [54, 7], [55, 5], [56, 3], [57, 1], [52, 5]]) r(ax, ay, 2, 2, ant);
+  if (burning) for (const [fx, fy] of [[14, 18], [24, 16], [34, 18], [44, 17], [20, 14], [38, 15]]) { r(fx, fy, 3, 5, '#ef7d57'); r(fx + 1, fy - 2, 1, 3, '#ffcd75'); }
+  r(6, 22, 5, 4, burning ? '#ef7d57' : '#6a6460');
+  return c;
+}
+function drawBellwether(swing) {
+  const c = mkCanvas(44, 84), x = c.getContext('2d');
+  const r = (a, b, w, h, col) => { x.fillStyle = col; x.fillRect(a, b, w, h); };
+  // a drowned bell on a robe of weed and rope
+  for (let row = 0; row < 40; row++) {
+    const half = Math.round(6 + Math.pow(row / 40, 1.6) * 15);
+    r(22 - half - 1, 4 + row, half * 2 + 2, 1, '#1c1016');
+    r(22 - half, 4 + row, half * 2, 1, row < 4 ? '#e0b860' : row % 9 === 0 ? '#8a6a2a' : '#c79a4a');
+  }
+  r(4, 42, 36, 4, '#1c1016'); r(5, 43, 34, 2, '#8a6a2a');
+  r(20, 0, 4, 5, '#1c1016'); r(21, 1, 2, 3, '#c79a4a');
+  r(17, 16, 10, 10, '#1c1016'); r(18, 17, 8, 8, '#12303a'); r(20, 19, 4, 4, '#73eff7'); r(21, 20, 2, 2, '#e8ffff');
+  // robe
+  for (let row = 0; row < 34; row++) { const half = 9 + Math.round(row / 6); r(22 - half - 1, 46 + row, half * 2 + 2, 1, '#1c1016'); r(22 - half, 46 + row, half * 2, 1, row % 5 === 0 ? '#1d4f4a' : '#29366f'); }
+  // the clapper, swinging
+  const cx = 22 + (swing ? 6 : 0);
+  r(cx - 1, 44, 2, 8, '#1c1016'); r(cx - 3, 50, 6, 6, '#1c1016'); r(cx - 2, 51, 4, 4, '#a0a7b8');
+  return c;
+}
+function f2bTextures() {
+  TX.gloam = TEX(drawMotherGloam(false)); TX.gloamMouth = TEX(drawMotherGloam(true)); TX.gloamW = TEX(silhouette(drawMotherGloam(false)));
+  TX.stag = TEX(drawCinderStag(true)); TX.stagCold = TEX(drawCinderStag(false)); TX.stagW = TEX(silhouette(drawCinderStag(true)));
+  TX.bell = [TEX(drawBellwether(false)), TEX(drawBellwether(true))]; TX.bellW = TEX(silhouette(drawBellwether(false)));
+}
+BOSS_DRAW.mothergloam = (m, s) => {
+  s.texture = m.flash > 0 ? TX.gloamW : m.atk === 'inhale' ? TX.gloamMouth : TX.gloam;
+  const squish = m.atk === 'slam' ? 1 + Math.sin(T * 30) * 0.04 : 1 + Math.sin(T * 2) * 0.02;
+  s.scale.set((m.dir > 0 ? 1 : -1) * squish, 2 - squish); s.position.set(Math.round(m.x), Math.round(m.y));
+  s.tint = m.soft > 0 ? 0xffe0a0 : 0xffffff;
+  if (!m.dead) light(m.x, m.y - 30, 80, 0xb26ef0, 0.5);
+};
+BOSS_DRAW.cinderstag = (m, s) => {
+  s.texture = m.flash > 0 ? TX.stagW : m.burning ? TX.stag : TX.stagCold;
+  s.scale.set(m.dir > 0 ? 1 : -1, 1); s.position.set(Math.round(m.x + (m.atk === 'tell' ? Math.sin(T * 50) : 0)), Math.round(m.y));
+  if (m.atk === 'charge') s.scale.set(m.chDir > 0 ? 1 : -1, 1);
+  s.tint = 0xffffff;
+  if (!m.dead && m.burning) { light(m.x, m.y - 30, 110, 0xff8040, 0.9); glow(m.x, m.y - 46, 20, 0xffcd75, 0.5); }
+};
+BOSS_DRAW.bellwether = (m, s) => {
+  s.texture = m.flash > 0 ? TX.bellW : TX.bell[Math.floor(T * 2) % 2];
+  s.scale.set(1, 1); s.position.set(Math.round(m.x), Math.round(m.y + Math.sin(T * 1.5) * 2 - 2));
+  s.tint = m.takeMult < 1 ? 0x9090b0 : 0xffffff;
+  if (!m.dead) { light(m.x, m.y - 64, 70, 0x73eff7, 0.6); glow(m.x, m.y - 64, 8, 0xe8ffff, 0.7); }
+  for (const rg of m.rings) { for (const dir of [-1, 1]) { const rx = rg.x + dir * rg.r; L.glowFx.rect(Math.round(rx - 1), Math.round(rg.y - 10), 3, 10).fill({ color: 0x73eff7, alpha: 0.8 }); glow(rx, rg.y - 5, 10, 0x73eff7, 0.5); } }
+};
+
+// ---------------------------------------------------------------- drawing the second half's set pieces
+function f2bDraw() {
+  if (!M || !M.dyn) return;
+  const g = L.fx;
+  for (const b of (M.dyn.bogs || [])) {
+    const safe = S.flame === 'green';
+    for (let x = b.x1; x < b.x2; x += 2) { const w = Math.sin(T * 2 + x * 0.2) > 0.6 ? 1 : 0; g.rect(x, b.y - 1 - w, 2, 2 + w).fill({ color: safe ? 0x38b764 : 0x2c4a3a, alpha: safe ? 0.5 : 0.95 }); }
+    if (safe) glow((b.x1 + b.x2) / 2, b.y - 2, (b.x2 - b.x1) / 2, 0xa7f070, 0.25);
+    else if (Math.floor(T * 3 + b.x1) % 4 === 0) g.rect(b.x1 + ((T * 37 + b.x1) % (b.x2 - b.x1)), b.y - 3, 2, 2).fill(0x4a7a4a);
+  }
+  if (M.dyn.marks && S.flame === 'violet') for (const k of M.dyn.marks) { g.rect(k.x - 1, k.y - 14, 2, 8).fill({ color: 0xd0a0ff, alpha: 0.9 }); g.rect(k.x - 3, k.y - 12, 6, 2).fill({ color: 0xd0a0ff, alpha: 0.9 }); glow(k.x, k.y - 10, 8, 0xd0a0ff, 0.6); }
+  for (const h of hazards) { glow((h.x1 + h.x2) / 2, h.y - 6, (h.x2 - h.x1) / 2 + 6, 0xef7d57, 0.4 * Math.min(1, h.t)); light((h.x1 + h.x2) / 2, h.y - 10, (h.x2 - h.x1) * 0.6 + 20, 0xff9040, 0.7 * Math.min(1, h.t)); }
+  // the blue flame shows a hidden door's outline
+  if (S.flame === 'blue') for (const p of portals) if (HIDDEN_DOORS[p.key]) glow(p.x, p.y - 16, 20, 0x8ec8ff, 0.6);
 }

@@ -135,6 +135,7 @@ function spawnBoss(type) {
   if (type === 'gatewarden') {
     m.pillars = [{ x: 70, y: F.y }, { x: M.w - 70, y: F.y }, { x: 210, y: F.y - 96 }, { x: M.w - 210, y: F.y - 96 }].map(p => Object.assign(p, { lit: true }));
   }
+  if (BOSS_SETUP[type]) BOSS_SETUP[type](m);
   after(0.6, () => { toast(d.name.toUpperCase(), '#e43b44', 'LEVEL ' + d.lvl); sfx.boss(); });
   return m;
 }
@@ -148,8 +149,10 @@ function updateMobs(dt) {
     if (m.boss) { bossUpdate(m, dt); continue; }
     if (m.stun > 0) { m.stun -= dt; continue; }
     const d = m.d, alive = P.ko <= 0;
+    const traitMoved = d.trait && m.kb <= 0 && m.state !== 'tell' && m.state !== 'charge' && mobTrait(m, dt);
     const sameTier = m.seg && Math.abs(P.y - m.y) < 28 && P.x > m.seg.x1 - 10 && P.x < m.seg.x2 + 10 && alive;
-    if (m.kb > 0) { m.kb -= dt; m.x = m.seg ? clamp(m.x + m.kbv * dt, m.minX, m.maxX) : m.x + m.kbv * dt; }
+    if (traitMoved) {}
+    else if (m.kb > 0) { m.kb -= dt; m.x = m.seg ? clamp(m.x + m.kbv * dt, m.minX, m.maxX) : m.x + m.kbv * dt; }
     else if (d.ai === 'float') {
       const dx = P.x - m.x, dy = (P.y - 14) - m.y, dist = Math.hypot(dx, dy);
       if ((m.aggro > 0 || dist < 120) && alive) { m.x += dx / (dist || 1) * d.speed * dt; m.y += dy / (dist || 1) * d.speed * dt; m.dir = dx > 0 ? 1 : -1; }
@@ -182,7 +185,7 @@ function updateMobs(dt) {
     // contact damage
     const lift = m.hop > 0 ? Math.sin((0.5 - m.hop) / 0.5 * Math.PI) * 14 : 0;
     const top = d.ai === 'float' ? m.y - m.h / 2 : m.y - m.h - lift, bot = d.ai === 'float' ? m.y + m.h / 2 : m.y - lift;
-    if (alive && P.invuln <= 0 && !P.dash && Math.abs(P.x - m.x) < (m.w / 2 + 4) && P.y - 20 < bot && P.y > top + 2) hurtPlayerFrom(m);
+    if (alive && d.dmgMult > 0 && P.invuln <= 0 && !P.dash && Math.abs(P.x - m.x) < (m.w / 2 + 4) && P.y - 20 < bot && P.y > top + 2) hurtPlayerFrom(m);
   }
   const before = mobs.length;
   mobs = mobs.filter(m => !m.remove);
@@ -210,6 +213,7 @@ function bossUpdate(m, dt) {
   const d = m.d, F = M.segs[0];
   m.bt -= dt;
   if (m.stun > 0) { m.stun -= dt; return; }
+  if (BOSS_UPDATE[m.boss]) return BOSS_UPDATE[m.boss](m, dt);
   if (m.boss === 'mossback') {
     const enr = m.phase === 3;
     if (m.phase === 1 && m.hp <= m.mhp * 0.5) {
@@ -303,6 +307,7 @@ function hurt(dmg, fromX, src) {
   const st = ST;
   if (st.dodge && Math.random() * 100 < st.dodge) { num(P.x, P.y - 30, 'DODGE', 'miss'); P.invuln = 0.6; return; }
   if (st.block && Math.random() * 100 < st.block) { num(P.x, P.y - 30, 'BLOCK', 'miss'); P.invuln = 0.6; return; }
+  dmg = traitOnHurt(src, dmg);
   let d = Math.max(1, Math.round(dmg * rnd(0.9, 1.1) - st.def * 0.25));
   if (st.ward && S.mp > 0) { const w = Math.min(S.mp, Math.round(d * st.ward)); S.mp -= w; d -= w; }
   S.hp -= d; num(P.x, P.y - 30, d, 'hurt');
@@ -411,6 +416,7 @@ function hitMob(m, mult, isDash) {
   if (m.mark) d *= 1 + m.mark.pct;
   if (m.stun > 0 && st.vsStun) d *= 1 + st.vsStun / 100;
   if (m.boss === 'gatewarden' && m.phase === 3) d *= 1.25;
+  if (m.takeMult !== undefined) d *= m.takeMult;
   let stampede = false;
   if (st.stampede && !(P.stampT > 0)) { d *= 1.6; stampede = true; P.stampT = st.stampede; }
   d = Math.max(1, Math.round(d - (m.d.def || 0)));
@@ -469,6 +475,7 @@ function killMob(m) {
   if (d.boss) {
     if (m.boss === 'mossback') { S.flags.mossback = true; if (questActive('m8') && !countItem('q_mossback_shard')) addItem('q_mossback_shard', 1); M.segs = M.segs.filter(s => !s.temp); for (const a of mobs) if (a.add) a.dead = 0.3; }
     if (m.boss === 'gatewarden') { if (!S.flags.crown1) grantCrown(1); S.flags.gatewarden = true; after(2, () => toast('THE STAIR IS OPEN', '#ffcd75', 'GO RIGHT, THROUGH THE HALL')); }
+    if (BOSS_KILL[m.boss]) BOSS_KILL[m.boss](m);
     toast(d.name.toUpperCase() + ' DEFEATED', '#ffcd75'); shake = 8;
     burst(m.x, m.y - 30, 60, '#ffcd75', 140, 1.2, 100);
   }
@@ -496,7 +503,7 @@ function dropItem(id, x, y, val = 0, grade) { items.push({ id, x, y, vx: rnd(-50
 function nearInteract() {
   if (!P.onGround || P.ko > 0) return null;
   for (const n of npcsHere) if (Math.abs(P.x - n.x) < 20 && Math.abs(P.y - n.y) < 4) return { kind: 'npc', n, label: 'TALK' };
-  for (const p of portals) if (Math.abs(P.x - p.x) < 16 && Math.abs(P.y - p.y) < 4) return { kind: 'portal', p, label: p.label.toUpperCase() };
+  for (const p of portals) if (!portalHidden(p) && Math.abs(P.x - p.x) < 16 && Math.abs(P.y - p.y) < 4) return { kind: 'portal', p, label: p.label.toUpperCase() };
   if (M.travel && Math.abs(P.x - M.travel) < 16 && Math.abs(P.y - M.segs[0].y) < 4) return { kind: 'travel', label: 'TRAVEL' };
   return null;
 }

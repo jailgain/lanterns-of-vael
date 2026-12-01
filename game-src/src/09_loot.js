@@ -19,9 +19,9 @@ for (const id in MON) {
 // boss materials (no limit: fight the boss again for more) and the Lantern Crown
 ITEMS.moss_heartwood = { name: 'Mossback Heartwood', type: 'etc', icon: ITEMS.bark_plate.icon, col: '#38b764', price: 200, boss: true, desc: 'From the Mossback. Ranks 8 to 10 of castaway skills.' };
 ITEMS.warden_sigil = { name: 'Warden\'s Sigil', type: 'etc', icon: ITEMS.golem_core.icon, col: '#ffcd75', price: 400, boss: true, desc: 'From the Gatewarden. Ranks 8 to 10 of first-job skills.' };
-ITEMS.jaw_ember = { name: 'Lanternjaw Ember', type: 'etc', icon: ITEMS.golem_core.icon, col: '#ef7d57', price: 600, boss: true, desc: 'From Old Lanternjaw. Ranks 8 to 10 of second-job skills.' };
+ITEMS.jaw_ember = { name: 'Lanternjaw Ember', type: 'etc', icon: ITEMS.golem_core.icon, col: '#ef7d57', price: 600, boss: true, desc: 'From Old Lanternjaw. Used in level 30 lanterns and sold for a good price.' };
 ITEMS.lantern_crown = { name: 'Lantern Crown', type: 'etc', icon: ITEMS.light_shard ? ITEMS.light_shard.icon : ITEMS.golem_core.icon, col: '#fff6c9', price: 0, boss: true, desc: 'Given for completing a floor. Needed to take any skill to rank 10.' };
-const BOSS_MAT = { mossback: 'moss_heartwood', gatewarden: 'warden_sigil', lanternjaw: 'jaw_ember' };
+const BOSS_MAT = { mossback: 'moss_heartwood', gatewarden: 'warden_sigil', lanternjaw: 'jaw_ember', mothergloam: 'gloam_pearl', cinderstag: 'stag_ember', bellwether: 'bell_tongue' };
 
 // scrolls and Clean Slates can't be crafted; Trial Tokens buy them at a steep price
 for (let i = RECIPES.length - 1; i >= 0; i--) if (/^scroll_|^clean_slate$/.test(RECIPES[i].out)) RECIPES.splice(i, 1);
@@ -43,6 +43,7 @@ const RELIC_FX = {
   rat:    { name: 'Scavenger',       text: b => `${10 + 5 * b}% more glim from every drop.`, st: b => ({ glimPct: 10 + 5 * b }) },
   cap:    { name: 'Spore Burst',     text: b => `When you are hit, spores burst out and deal ${40 + 15 * b}% of your top damage to monsters close by.`, st: b => ({ spores: 0.4 + 0.15 * b }) },
   page:   { name: 'Margin Notes',    text: b => `Skills cost ${8 + 3 * b}% less MP.`, st: b => ({ mpCut: 8 + 3 * b }) },
+  person: { name: 'Second Shadow',   text: b => `${4 + 2 * b}% chance to slip any hit completely.`, st: b => ({ dodge: 4 + 2 * b }) },
   thorn:  { name: 'Thornback',       text: b => `Monsters that hurt you take ${25 + 10 * b}% of the damage back.`, st: b => ({ reflect: 25 + 10 * b }) },
 };
 function relicType(id) { return id && id.startsWith('relic_') ? id.slice(6) : null; }

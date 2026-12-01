@@ -53,7 +53,7 @@ const TRAIN_BASE = { castaway: 12, first: 30, spec: 100 }, TRAIN_GROW = 1.8, MAT
 function skillTier(id) { const c = SKILLS[id].cls; return c === 'castaway' ? 'castaway' : SPECS[c] ? 'spec' : 'first'; }
 // Genshin-style training: glim every rank (growing ~1.8x), the skill's common material every rank (~1.4x),
 // its pristine variant from rank 5, the matching boss material at ranks 8 to 10, and a Lantern Crown for rank 10.
-const BOSS_FOR_TIER = { castaway: 'moss_heartwood', first: 'warden_sigil', spec: 'jaw_ember' };
+const BOSS_FOR_TIER = { castaway: 'moss_heartwood', first: 'warden_sigil', spec: 'bell_tongue' };
 function trainCost(id, to) {
   const sk = SKILLS[id], tier = skillTier(id);
   const group = tier === 'spec' ? 'f2' : sk.cls;

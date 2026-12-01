@@ -242,6 +242,7 @@ function texturesInit() {
   TX.moss = TEX(drawMossback(false, false)); TX.mossMouth = TEX(drawMossback(false, true)); TX.mossShell = TEX(drawMossback(true));
   TX.mossW = TEX(silhouette(drawMossback(false, false))); TX.mossShellW = TEX(silhouette(drawMossback(true)));
   TX.warden = [0, 1, 2, 3].map(p => TEX(drawGatewarden(p))); TX.wardenW = TEX(silhouette(drawGatewarden(0)));
+  f2bTextures();
   TX.light = TEX(radialCanvas(128, [[0, 1], [0.2, 0.78], [0.5, 0.32], [0.75, 0.09], [1, 0]]), true);
   TX.glow = TEX(radialCanvas(128, [[0, 1], [0.1, 0.75], [0.3, 0.22], [0.6, 0.04], [1, 0]]), true);
   TX.fog = TEX(radialCanvas(128, [[0, 0.9], [0.4, 0.5], [0.75, 0.14], [1, 0]]), true);
@@ -318,7 +319,7 @@ function sceneSetMap() {
   L.world = new PIXI.Container(); L.world.scale.set(PS);
   L.level = new PIXI.Sprite(L.levelTex); L.world.addChild(L.level);
   L.props = new PIXI.Container(); L.world.addChild(L.props);
-  for (const lp of M.lamps) { const s = new PIXI.Sprite(TX.lamp); s.anchor.set(0.5, 1); s.position.set(lp.x, lp.y); L.props.addChild(s); }
+  for (const lp of M.lamps) { const s = new PIXI.Sprite(TX.lamp); s.anchor.set(0.5, 1); s.position.set(lp.x, lp.y); L.props.addChild(s); lp.spr = s; }
   for (const m of M.shrooms) { const s = new PIXI.Sprite(m.pink ? TX.shroomPink : TX.shroom); s.anchor.set(0.5, 1); s.position.set(m.x, m.y); L.props.addChild(s); }
   L.dynProps = new PIXI.Container(); L.world.addChild(L.dynProps);
   L.npcs = new PIXI.Container(); L.world.addChild(L.npcs);
@@ -411,6 +412,7 @@ function renderScene() {
   if (boss && boss.pillars) for (const p of boss.pillars) lantern(p.x, p.y, p.lit);
   // portals: a column of soft light, or a signposted door
   for (const p of portals) {
+    if (portalHidden(p)) continue;
     const gate = GATES[p.key] && GATES[p.key]();
     const col = gate ? 0x94b0c2 : p.door ? 0xffd27a : 0x9fe8ff;
     // a stone arch with a swirl of light inside, a beam above it and a pool of light below
@@ -460,7 +462,7 @@ function renderScene() {
     s.texture = m.flash > 0 ? tx.white : tx.frames[(m.moving || m.state === 'charge' || d.ai === 'float' || m.hop > 0) && tx.frames.length > 1 ? Math.floor(m.anim * (m.state === 'charge' ? 14 : 6)) % tx.frames.length : 0];
     let kx = sc, ky = sc;
     if (d.base === 'slime') { const sq = Math.sin(m.anim * (m.moving ? 9 : 4)) * 0.08; ky *= 1 + sq; kx *= 1 - sq; }
-    const facing = d.base === 'sprout' || d.base === 'boar' || d.base === 'rat' || d.base === 'beetle' ? (m.dir > 0 ? -1 : 1) * (d.base === 'boar' || d.base === 'rat' || d.base === 'beetle' ? -1 : 1) : 1;
+    const facing = d.base === 'person' ? (m.dir > 0 ? 1 : -1) : d.base === 'sprout' || d.base === 'boar' || d.base === 'rat' || d.base === 'beetle' ? (m.dir > 0 ? -1 : 1) * (d.base === 'boar' || d.base === 'rat' || d.base === 'beetle' ? -1 : 1) : 1;
     kx *= facing;
     s.scale.set(kx, ky);
     const lift = m.hop > 0 ? Math.sin((0.5 - m.hop) / 0.5 * Math.PI) * 14 : 0;
@@ -497,10 +499,11 @@ function renderScene() {
     L.glowFx.rect(Math.round(fx), Math.round(fy), 1, 1).fill({ color: 0xf2ffb0, alpha: 0.5 + pulse * 0.5 });
     glow(fx, fy, 6, 0xd8ff7a, 0.55 * pulse); light(fx, fy, 18, 0xc8ff6a, 0.45 * pulse);
   }
-  if (isDark()) { const r = lightRadius(); light(P.x, P.y - 14, r * 1.25, 0xffd8a0, 1); light(P.x, P.y - 14, r * 0.6, 0xfff0d0, 0.7); if (S.worn.lantern) { glow(P.x + P.face * 7, P.y - 10, S.oil > 0 ? 10 : 4, 0xffc060, S.oil > 0 ? 0.9 : 0.4); } }
+  if (isDark()) { const r = lightRadius(); light(P.x, P.y - 14, r * 1.25, flameTint(0xffd8a0), 1); light(P.x, P.y - 14, r * 0.6, flameTint(0xfff0d0), 0.7); if (S.worn.lantern) { glow(P.x + P.face * 7, P.y - 10, S.oil > 0 ? 10 : 4, flameTint(0xffc060), S.oil > 0 ? 0.9 : 0.4); } }
   else light(P.x, P.y - 12, 75, 0xffe0b0, 0.5);
   // traps and burning ground
   for (const tp of traps) { L.fx.rect(Math.round(tp.x - 5), Math.round(tp.y - 2), 10, 2).fill(tp.kind === 'blast' ? 0xef7d57 : 0xa0a7b8); glow(tp.x, tp.y - 2, 6, tp.kind === 'blast' ? 0xef7d57 : 0xc9ccd6, 0.5); }
+  f2bDraw();
   for (const z of zones) { glow((z.x1 + z.x2) / 2, z.y - 6, (z.x2 - z.x1) / 2, 0xef7d57, 0.35 * Math.min(1, z.t)); light((z.x1 + z.x2) / 2, z.y - 10, (z.x2 - z.x1) * 0.7, 0xff9040, 0.8 * Math.min(1, z.t)); }
   // companions
   let cn = 0;
@@ -512,7 +515,7 @@ function renderScene() {
     light(c.x, c.y - 12, isDark() ? 50 : 30, 0xffe0b0, 0.5);
   }
   hidePool(pools.comp, cn);
-  for (const lp of M.lamps) { const fl = 0.93 + 0.07 * Math.sin(T * 9 + lp.ph) * Math.sin(T * 3.3 + lp.ph); light(lp.x, lp.y - 18, 100, 0xffb35c, 0.95 * fl); glow(lp.x, lp.y - 18, 32, 0xffa040, 0.8 * fl); glow(lp.x, lp.y - 18, 7, 0xfff2c8, 0.9); }
+  for (const lp of M.lamps) { if (lp.spr) lp.spr.tint = lp.out ? 0x404858 : 0xffffff; if (lp.out) continue; const fl = (lp.dim > 0 && lp.dim < 12 ? 0.35 + 0.65 * lp.dim / 12 : 1) * 0.93 + 0.07 * Math.sin(T * 9 + lp.ph) * Math.sin(T * 3.3 + lp.ph); light(lp.x, lp.y - 18, 100, 0xffb35c, 0.95 * fl); glow(lp.x, lp.y - 18, 32, 0xffa040, 0.8 * fl); glow(lp.x, lp.y - 18, 7, 0xfff2c8, 0.9); }
   for (const m of M.shrooms) { const pl = 0.8 + 0.2 * Math.sin(T * 1.5 + m.ph); const c = m.pink ? 0xff77a8 : 0x55e6ff; light(m.x, m.y - 3, 30, c, 0.7 * pl); glow(m.x, m.y - 3, 9, c, 0.5 * pl); }
   if (P.atkT > 0 && SKILLS[P.atkKind] && (P.atkKind === 'power_swing' || P.atkKind === 'chain_spark')) { light(P.x + P.face * 20, P.y - 12, 70, 0x73eff7, 0.8); glow(P.x + P.face * 20, P.y - 12, 26, 0x73eff7, 0.35); }
   if (P.buffs.iron_skin || P.buffs.mana_ward || P.buffs.steady_aim || P.buffs.smoke_step) glow(P.x, P.y - 12, 18, P.buffs.mana_ward ? 0x73eff7 : P.buffs.iron_skin ? 0xc9ccd6 : P.buffs.steady_aim ? 0xa7f070 : 0x94b0c2, 0.25);
@@ -561,6 +564,7 @@ const ICON_TEX = {};
 function iconTex(id) { if (!ICON_TEX[id]) ICON_TEX[id] = TEX(itemIcon(idef(id))); return ICON_TEX[id]; }
 function drawBoss(m) {
   const s = L.boss; s.visible = true; s.alpha = m.dead > 0 ? m.dead / 1.5 : 1;
+  if (BOSS_DRAW[m.boss]) { s.anchor.set(0.5, 1); return BOSS_DRAW[m.boss](m, s); }
   if (m.boss === 'mossback') {
     s.texture = m.flash > 0 ? (m.phase === 2 ? TX.mossShellW : TX.mossW) : m.phase === 2 ? TX.mossShell : (m.atk ? TX.mossMouth : TX.moss);
     s.anchor.set(0.5, 1); s.scale.set(m.dir > 0 ? 1 : -1, 1);

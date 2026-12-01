@@ -55,7 +55,7 @@ function drawHUD() {
   const mm = minimap(), mx = VW - 100, my = 6;
   ctx.drawImage(mm, mx, my);
   for (const m of mobs) if (!m.dead) { ctx.fillStyle = m.boss || m.d.rare ? '#ff77a8' : '#e43b44'; ctx.fillRect(mx + Math.round(m.x * mm.sx), my + Math.round(m.y * mm.sy) - 2, 1, 1); }
-  for (const p of portals) { ctx.fillStyle = '#73eff7'; ctx.fillRect(mx + Math.round(p.x * mm.sx), my + Math.round(p.y * mm.sy) - 3, 1, 2); }
+  for (const p of portals) { if (portalHidden(p)) continue; ctx.fillStyle = '#73eff7'; ctx.fillRect(mx + Math.round(p.x * mm.sx), my + Math.round(p.y * mm.sy) - 3, 1, 2); }
   for (const n of npcsHere) { ctx.fillStyle = npcMarker(n.id) ? '#ffcd75' : '#a7f070'; ctx.fillRect(mx + Math.round(n.x * mm.sx), my + Math.round(n.y * mm.sy) - 3, 1, 2); }
   ctx.fillStyle = '#fff6c9'; ctx.fillRect(mx + Math.round(P.x * mm.sx) - 1, my + Math.round(P.y * mm.sy) - 3, 2, 2);
   text(ctx, M.name, mx + 48, my + mm.height + 3, '#f4f4f4', 1, 'center');
@@ -133,6 +133,7 @@ function drawWorldText() {
     if (mk) text(ctx, mk, n.x - cx, n.y - 34 - cy + Math.round(Math.sin(T * 4) * 2), mk === '?' ? '#a7f070' : '#ffcd75', 2, 'center');
   }
   for (const p of portals) {
+    if (portalHidden(p)) continue;
     const shut = GATES[p.key] && GATES[p.key]();
     const lab = (p.side === 'l' ? '< ' : '') + p.label + (p.side === 'r' ? ' >' : '') + (shut ? ' (SHUT)' : '');
     const bob = Math.round(Math.sin(T * 2.5 + p.x) * 1.5);

@@ -123,7 +123,11 @@ const MON_ALT = {
   wisp: r => r.map(s => s.replace(/w/g, 'c').replace(/^\.\.k/, '.k.'))
 };
 const monTex = {};    // key -> { frames:[canvas...], white: canvas }
-function makeMonster(key, base, palOver) {
+function makeMonster(key, base, palOver, look) {
+  if (base === 'person') {
+    const pp = personPal(look.pal), frames = [sprite(personRows(look, 'idle'), pp), sprite(personRows(look, 'walk'), pp)];
+    monTex[key] = { frames, white: silhouette(frames[0]) }; return;
+  }
   const rows = MON_ROWS[base], p = pal(palOver);
   const frames = [sprite(rows, p)];
   if (MON_ALT[base]) frames.push(sprite(MON_ALT[base](rows), p));
