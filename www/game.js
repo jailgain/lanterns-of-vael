@@ -1435,7 +1435,7 @@ for (const id of ['bogtoad', 'lanternleech', 'reedwraith', 'mirelurk', 'dripblin
 const F2B = (o) => Object.assign({ area: 'The Gloaming', floor: 2 }, o);
 Object.assign(MAPS, {
   ld: F2B({ name: 'The Long Descent', area: 'The Mire', theme: 'canopy', w: 760, h: 1500, style: 'vertical', tiers: 9, mobs: [['reedwraith', 4], ['bogtoad', 4]], town: 'mf' }),
-  mf: F2B({ name: 'Mirefold', area: 'Mirefold', theme: 'mireTown', w: 1300, h: 520, kind: 'town', tiers: 1, wood: true, npcs: [['osric', 300], ['nell', 560], ['ura', 820], ['mire_cook', 1060]], travel: 680, town: 'mf' }),
+  mf: F2B({ name: 'Mirefold', area: 'Mirefold', theme: 'mireTown', w: 1300, h: 520, kind: 'town', tiers: 1, wood: true, npcs: [['osric', 300], ['hettie', 560], ['ura', 820], ['mire_cook', 1060]], travel: 680, town: 'mf' }),
   mi1: F2B({ name: 'Mirefold Shallows', area: 'The Mire', theme: 'mire', w: 1500, h: 560, tiers: 2, wood: true, mobs: [['bogtoad', 6], ['lanternleech', 2]], town: 'mf' }),
   mi2: F2B({ name: 'Reedmarsh', area: 'The Mire', theme: 'mire', w: 1500, h: 640, tiers: 3, mobs: [['bogtoad', 4], ['lanternleech', 4]], town: 'mf', bog: true }),
   mi3: F2B({ name: 'The Sinking Walk', area: 'The Mire', theme: 'mire', w: 1600, h: 560, tiers: 2, wood: true, mobs: [['lanternleech', 4], ['reedwraith', 4]], town: 'mf', bog: true }),
@@ -1500,7 +1500,7 @@ Object.assign(NPC_LOOKS, {
 for (const k of ['wren', 'osric', 'hesk']) SPR['npc_' + k] = makePerson(NPC_LOOKS[k]).idle;
 Object.assign(NPCS, {
   osric: { name: 'Osric', look: 'osric', role: 'Lamp-keeper of Mirefold', craft: 'lanterns', lines: ['Relight them and the bog takes them again by morning. Why bother.'] },
-  nell: { name: 'Nell', look: 'merchant', role: 'Floating market', shop: ['white_potion', 'mana_draught', 'lantern_oil', 'return_wick', 'orange_potion'], lines: ['Everything floats if you tie it to enough barrels.'] },
+  hettie: { name: 'Hettie', look: 'merchant', role: 'Floating market', shop: ['white_potion', 'mana_draught', 'lantern_oil', 'return_wick', 'orange_potion'], lines: ['Everything floats if you tie it to enough barrels.'] },
   ura: { name: 'Ura', look: 'smith', role: 'Bog-smith', craft: 'forge', shop: ['vanguard_w7', 'arcanist_w7', 'ranger_w7', 'shade_w7', 'hat_8', 'top_8', 'bottom_8', 'shoes_8', 'gloves_8', 'scroll_steady'], lines: ['Mire iron rusts. Bellbronze doesn\'t. Bring me the right bits and I\'ll make you either.'] },
   mire_cook: { name: 'Pip', look: 'baker', role: 'Mirefold kitchen', craft: 'kitchen', lines: ['Bog slick soup. It\'s better than it sounds. It would have to be.'] },
   hesk: { name: 'Old Hesk', look: 'hesk', role: 'Keeper of the Ashen Orchard', lines: ['Someone smashed every lamp in my orchard. The stag\'s been trying to light them again ever since.'] },
@@ -1536,10 +1536,10 @@ Q('n15', { main: true, giver: 'wren', to: 'odile2', name: 'The Sunken Belfry', l
   done: 'The bell. We heard it from Emberwick. Every lantern on two floors flickered. And Wren is already on the stair.',
   goal: [{ kill: 'bellwether', n: 1 }], reward: { xpf: 0.8, glim: 9000 } });
 SQ('n_osric', 'osric', 'Bog Lights', 31, [{ item: 'toad_slick', n: 10 }], 'Bogtoad slick burns green and smoky. Ten of them and I\'ll light a lamp just for you.', 'Smells awful. Burns beautifully.', { xpf: 0.3, glim: 1500, items: [['lantern_oil', 6]] }, ['n9']);
-SQ('n_nell', 'nell', 'The Floating Market', 32, [{ item: 'leech_oil', n: 8 }, { item: 'lurk_scale', n: 4 }], 'Leech oil sells by the barrel up in Emberwick. Lurk scales too. Get me some stock.', 'Barrels full. Market\'s open.', { xpf: 0.3, glim: 2000, items: [['white_potion', 8]] }, ['n9']);
+SQ('n_nell', 'hettie', 'The Floating Market', 32, [{ item: 'leech_oil', n: 8 }, { item: 'lurk_scale', n: 4 }], 'Leech oil sells by the barrel up in Emberwick. Lurk scales too. Get me some stock.', 'Barrels full. Market\'s open.', { xpf: 0.3, glim: 2000, items: [['white_potion', 8]] }, ['n9']);
 SQ('n_ura', 'ura', 'Lurk Scales', 33, [{ item: 'lurk_scale', n: 10 }], 'Mirelurk scales make the best mireweave. Ten.', 'Good scales. I\'ll show you what they make.', { xpf: 0.3, glim: 2500, items: [['scroll_steady', 2]] }, ['n9']);
 SQ('n_king', 'osric', 'The Mire King', 33, [{ kill: 'mireking', n: 1 }], 'A toad the size of a cottage sits in the Drowned Lamps and swallows the posts whole. Get rid of it.', 'The Drowned Lamps can burn again.', { xpf: 0.4, glim: 4000, items: [['scroll_bold', 1]] }, ['n10']);
-SQ('n_glow', 'nell', 'Lights in the Deep', 33, [{ item: 'glow_silk', n: 8 }], 'Glowworm silk glows for years. Eight lengths, please. Let them follow you a while first; they like company.', 'They\'ll light the whole market.', { xpf: 0.3, glim: 2500, items: [['lantern_oil', 10]] }, ['n11']);
+SQ('n_glow', 'hettie', 'Lights in the Deep', 33, [{ item: 'glow_silk', n: 8 }], 'Glowworm silk glows for years. Eight lengths, please. Let them follow you a while first; they like company.', 'They\'ll light the whole market.', { xpf: 0.3, glim: 2500, items: [['lantern_oil', 10]] }, ['n11']);
 SQ('n_hesk', 'hesk', 'Orchard Memories', 35, [{ item: 'ash_wood', n: 10 }], 'Ashbark is what my trees became. Bring me ten pieces. I\'ll carve something to remember them by.', 'There. A little tree, in ashwood. Thank you.', { xpf: 0.3, glim: 3000, items: [['scroll_steady', 2]] }, ['n13']);
 SQ('n_crows', 'hesk', 'Crows in the Branches', 36, [{ kill: 'embercrow', n: 20 }], 'Ember crows peck the last fruit to cinders. Twenty of them.', 'Quieter already.', { xpf: 0.3, glim: 3500, items: [['white_potion', 8]] }, ['n13']);
 SQ('n_widow', 'hesk', 'The Ember Widow', 36, [{ kill: 'emberwidow', n: 1 }], 'A great moth nests in the Smashed Lamps and lays eggs in the ash. They hatch as crows. Burn her out.', 'No more crows. Not for a while.', { xpf: 0.4, glim: 4500, items: [['scroll_bold', 1]] }, ['n13']);
@@ -1863,7 +1863,7 @@ function trainCost(id, to) {
 }
 function canTrain(id) {
   const sk = SKILLS[id], lv = skRaw(id);
-  if (lv >= sk.max) return false;
+  if (lv >= sk.max || (sk.book && !lv)) return false;
   const c = trainCost(id, lv + 1);
   return S.glim >= c.glim && c.mats.every(([m, n]) => countItem(m) >= n);
 }
@@ -2018,6 +2018,7 @@ function unwear(slot) { if (!S.worn[slot] || slot === 'weapon' && !S.worn.weapon
 function useItem(id) {
   const d = ITEMS[id]; if (!d || !countItem(id)) return false;
   if (d.flame) { useFlame(d); return false; }
+  if (d.book) { readBook(d); return false; }
   if (d.scroll || d.slate) { openPanel('inventory', { scroll: id }); return false; }
   if (P.potCd > 0) return false;
   if (d.recall) { removeItem(id); loadMap(S.town, 'town'); return true; }
@@ -2784,6 +2785,7 @@ function shoot(kind, mult, opts = {}, copy) {
   const sp = speeds[kind];
   projs.push({ owner: 'p', kind, x: P.x + P.face * 8, y: y + (copy ? -6 : 0), vx: P.face * sp, vy: opts.vy || 0, life: (opts.range || ranges[kind]) / sp, mult, home: opts.home !== undefined ? opts.home : (kind === 'bolt' || kind === 'ember' || kind === 'chain'), hits: new Set(), chain: opts.chain || 0, pierce: !!opts.pierce, explode: opts.explode, knock: opts.knock, ghost: !!copy });
   if (!copy && ST.partner && (kind === 'star' || kind === 'knife')) after(0.08, () => shoot(kind, mult * ST.partner, opts, true));
+  if (!copy && ST.partnerArrow && kind === 'arrow') after(0.1, () => shoot(kind, mult * ST.partnerArrow, opts, true));
 }
 function attackHit() {
   const k = P.atkKind, c = cls();
@@ -2898,7 +2900,7 @@ function killMob(m) {
     toast(d.name.toUpperCase() + ' DEFEATED', '#ffcd75'); shake = 8;
     burst(m.x, m.y - 30, 60, '#ffcd75', 140, 1.2, 100);
   }
-  if (d.rare) log(d.name + ' bursts into a shower of glim!', '#ff77a8');
+  if (d.rare) { log(d.name + ' bursts into a shower of glim!', '#ff77a8'); if (typeof bookDrop === 'function') bookDrop(m, by); }
   save();
 }
 function relicDrop(m, by) {
@@ -4248,6 +4250,7 @@ PANELS.skills = () => {
     const sk = SKILLS[id], lv = skRaw(id), cap = sk.max, locked = false, maxed = lv >= sk.max, capped = false;
     let cost = '';
     if (capped) cost = h('small', 'class="needs"', esc('Rank ' + (lv + 1) + ' at level ' + ((sk.unlock || 0) + 2 * lv) + '.'));
+    else if (sk.book && !lv) cost = h('small', 'class="needs"', esc('Learned from its skillbook: a very rare drop from mini-bosses' + (SPECS[sk.cls] ? ' of level 30 and up.' : '.')));
     else if (!locked && !maxed) {
       const c = trainCost(id, lv + 1);
       cost = h('small', 'class="needs"', esc((lv ? 'Rank ' + (lv + 1) + ': ' : 'Learn: ') + fmt(c.glim) + 'g') + c.mats.map(([m, n]) => ' · ' + h('span', countItem(m) >= n ? '' : 'class="short"', esc(n + ' ' + idef(m).name + ' (' + countItem(m) + ')' + (MAT_FROM[m.replace(/_fine$/, '')] && countItem(m) < n ? ' from ' + MAT_FROM[m.replace(/_fine$/, '')].mon + ', Lv ' + MAT_FROM[m.replace(/_fine$/, '')].lvl : '')))).join(''));
@@ -4257,7 +4260,7 @@ PANELS.skills = () => {
     return h('div', 'class="it sk"', h('span', 'class="kind" style="background:' + SKILL_COL[sk.kind] + '"', skillAbbr(id)) +
       h('div', 'class="nm"', h('b', '', esc(sk.name) + ' <em>' + (lv > cap ? cap + ' (' + lv + ')' : lv) + '/' + sk.max + '</em> ' + h('em', 'class="tag"', sk.kind)) +
         h('small', '', esc(locked ? 'Unlocks at level ' + sk.unlock + '. ' + sk.desc(1) : sk.desc(Math.max(1, lv)) + (sk.mp ? ' MP ' + sk.mp(Math.max(1, lv)) + '.' : ''))) + cost) +
-      (!locked && !maxed && !capped ? btn(lv ? 'Train' : 'Learn', 'train|' + id, can ? 'go' : 'off') : '') + sc);
+      (!locked && !maxed && !capped && !(sk.book && !lv) ? btn(lv ? 'Train' : 'Learn', 'train|' + id, can ? 'go' : 'off') : '') + sc);
   }).join(''));
   body += h('p', 'class="note"', 'Every skill and every rank is open from the start. Higher ranks need materials from stronger monsters, so training early means fighting above your level. Each rank costs much more than the last. Attack skills repeat while you hold their button; MP is the only limit.');
   return { title: 'Skills · ' + className(), body };

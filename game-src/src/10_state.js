@@ -107,6 +107,7 @@ function unwear(slot) { if (!S.worn[slot] || slot === 'weapon' && !S.worn.weapon
 function useItem(id) {
   const d = ITEMS[id]; if (!d || !countItem(id)) return false;
   if (d.flame) { useFlame(d); return false; }
+  if (d.book) { readBook(d); return false; }
   if (d.scroll || d.slate) { openPanel('inventory', { scroll: id }); return false; }
   if (P.potCd > 0) return false;
   if (d.recall) { removeItem(id); loadMap(S.town, 'town'); return true; }

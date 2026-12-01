@@ -366,6 +366,7 @@ function shoot(kind, mult, opts = {}, copy) {
   const sp = speeds[kind];
   projs.push({ owner: 'p', kind, x: P.x + P.face * 8, y: y + (copy ? -6 : 0), vx: P.face * sp, vy: opts.vy || 0, life: (opts.range || ranges[kind]) / sp, mult, home: opts.home !== undefined ? opts.home : (kind === 'bolt' || kind === 'ember' || kind === 'chain'), hits: new Set(), chain: opts.chain || 0, pierce: !!opts.pierce, explode: opts.explode, knock: opts.knock, ghost: !!copy });
   if (!copy && ST.partner && (kind === 'star' || kind === 'knife')) after(0.08, () => shoot(kind, mult * ST.partner, opts, true));
+  if (!copy && ST.partnerArrow && kind === 'arrow') after(0.1, () => shoot(kind, mult * ST.partnerArrow, opts, true));
 }
 function attackHit() {
   const k = P.atkKind, c = cls();
@@ -480,7 +481,7 @@ function killMob(m) {
     toast(d.name.toUpperCase() + ' DEFEATED', '#ffcd75'); shake = 8;
     burst(m.x, m.y - 30, 60, '#ffcd75', 140, 1.2, 100);
   }
-  if (d.rare) log(d.name + ' bursts into a shower of glim!', '#ff77a8');
+  if (d.rare) { log(d.name + ' bursts into a shower of glim!', '#ff77a8'); if (typeof bookDrop === 'function') bookDrop(m, by); }
   save();
 }
 function relicDrop(m, by) {

@@ -217,6 +217,7 @@ PANELS.skills = () => {
     const sk = SKILLS[id], lv = skRaw(id), cap = sk.max, locked = false, maxed = lv >= sk.max, capped = false;
     let cost = '';
     if (capped) cost = h('small', 'class="needs"', esc('Rank ' + (lv + 1) + ' at level ' + ((sk.unlock || 0) + 2 * lv) + '.'));
+    else if (sk.book && !lv) cost = h('small', 'class="needs"', esc('Learned from its skillbook: a very rare drop from mini-bosses' + (SPECS[sk.cls] ? ' of level 30 and up.' : '.')));
     else if (!locked && !maxed) {
       const c = trainCost(id, lv + 1);
       cost = h('small', 'class="needs"', esc((lv ? 'Rank ' + (lv + 1) + ': ' : 'Learn: ') + fmt(c.glim) + 'g') + c.mats.map(([m, n]) => ' · ' + h('span', countItem(m) >= n ? '' : 'class="short"', esc(n + ' ' + idef(m).name + ' (' + countItem(m) + ')' + (MAT_FROM[m.replace(/_fine$/, '')] && countItem(m) < n ? ' from ' + MAT_FROM[m.replace(/_fine$/, '')].mon + ', Lv ' + MAT_FROM[m.replace(/_fine$/, '')].lvl : '')))).join(''));
@@ -226,7 +227,7 @@ PANELS.skills = () => {
     return h('div', 'class="it sk"', h('span', 'class="kind" style="background:' + SKILL_COL[sk.kind] + '"', skillAbbr(id)) +
       h('div', 'class="nm"', h('b', '', esc(sk.name) + ' <em>' + (lv > cap ? cap + ' (' + lv + ')' : lv) + '/' + sk.max + '</em> ' + h('em', 'class="tag"', sk.kind)) +
         h('small', '', esc(locked ? 'Unlocks at level ' + sk.unlock + '. ' + sk.desc(1) : sk.desc(Math.max(1, lv)) + (sk.mp ? ' MP ' + sk.mp(Math.max(1, lv)) + '.' : ''))) + cost) +
-      (!locked && !maxed && !capped ? btn(lv ? 'Train' : 'Learn', 'train|' + id, can ? 'go' : 'off') : '') + sc);
+      (!locked && !maxed && !capped && !(sk.book && !lv) ? btn(lv ? 'Train' : 'Learn', 'train|' + id, can ? 'go' : 'off') : '') + sc);
   }).join(''));
   body += h('p', 'class="note"', 'Every skill and every rank is open from the start. Higher ranks need materials from stronger monsters, so training early means fighting above your level. Each rank costs much more than the last. Attack skills repeat while you hold their button; MP is the only limit.');
   return { title: 'Skills · ' + className(), body };

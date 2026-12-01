@@ -93,7 +93,7 @@ function trainCost(id, to) {
 }
 function canTrain(id) {
   const sk = SKILLS[id], lv = skRaw(id);
-  if (lv >= sk.max) return false;
+  if (lv >= sk.max || (sk.book && !lv)) return false;
   const c = trainCost(id, lv + 1);
   return S.glim >= c.glim && c.mats.every(([m, n]) => countItem(m) >= n);
 }
