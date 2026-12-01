@@ -6,13 +6,13 @@
 // ---------------------------------------------------------------- new skills
 function NS(id, o) { SKILLS[id] = Object.assign({ max: 10 }, o); }
 // Castaway skills: everyone keeps these for good
-NS('stone_toss', { cls: 'castaway', name: 'Stone Toss', kind: 'attack', unlock: 5, mp: lv => 4 + Math.floor(lv / 4),
-  desc: lv => `Throw a stone up to 150px for ${pc(1.0 + 0.05 * lv)} damage.`, fx: lv => { fxShot('stone', 1.0 + 0.05 * lv); sfx.shoot(); } });
-NS('hardy', { cls: 'castaway', name: 'Hardy', kind: 'passive', unlock: 4, desc: lv => `Maximum HP +${2 * lv}%.`, passive: lv => ({ hpPct: 2 * lv }) });
-NS('quick_feet', { cls: 'castaway', name: 'Quick Feet', kind: 'passive', unlock: 6, desc: lv => `Walking speed +${lv}.`, passive: lv => ({ speed: lv }) });
-NS('second_wind', { cls: 'castaway', name: 'Second Wind', kind: 'buff', unlock: 7, mp: () => 10, dur: () => 60,
-  desc: lv => `For 60s: defence +${3 + lv} and walking speed +${4 + Math.floor(lv / 2)}.`, buff: lv => ({ def: 3 + lv, speed: 4 + Math.floor(lv / 2) }) });
-NS('thrifty', { cls: 'castaway', name: 'Thrifty', kind: 'passive', unlock: 7, desc: lv => `Potions restore ${4 * lv}% more.`, passive: lv => ({ potPct: 4 * lv }) });
+NS('stone_toss', { cls: 'castaway', name: 'Stone Toss', kind: 'attack', max: 5, unlock: 1, mp: () => 4,
+  desc: lv => `Throw a stone up to 150px for ${pc(1.0 + 0.1 * lv)} damage.`, fx: lv => { fxShot('stone', 1.0 + 0.1 * lv); sfx.shoot(); } });
+NS('quick_feet', { cls: 'castaway', name: 'Quick Feet', kind: 'passive', max: 5, unlock: 1, desc: lv => `Walking speed +${2 * lv}.`, passive: lv => ({ speed: 2 * lv }) });
+NS('recovery', { cls: 'castaway', name: 'Recovery', kind: 'passive', max: 5, unlock: 1, desc: lv => `Recover ${(0.4 * lv).toFixed(1)} more HP and ${(0.2 * lv).toFixed(1)} more MP per second.`, passive: lv => ({ hpRegen: 0.4 * lv, mpRegen: 0.2 * lv }) });
+// castaways keep only these three; their training ends by level 8, when they choose a class
+const CASTAWAY_GONE = ['power_swing', 'hardy', 'second_wind', 'thrifty'];
+for (const id of CASTAWAY_GONE) delete SKILLS[id];
 // one more buff and passive for each first-job class, at level 15
 NS('war_cry', { cls: 'vanguard', name: 'War Cry', kind: 'buff', unlock: 15, mp: () => 14, dur: () => 90, desc: lv => `Damage +${8 + lv}% for 90s.`, buff: lv => ({ dmgPct: 8 + lv }) });
 NS('brace', { cls: 'vanguard', name: 'Brace', kind: 'passive', unlock: 15, desc: lv => `Defence +${2 * lv}%, and ${lv}% more HP.`, passive: lv => ({ defPct: 2 * lv, hpPct: lv }) });
@@ -62,15 +62,22 @@ function matLadder() {
   const placed = new Set(); for (const id in MAPS) for (const [t] of (MAPS[id].mobs || [])) placed.add(t);
   MAT_LADDER = Object.values(MON).filter(d => placed.has(d.id) && !d.boss && !d.rare && d.drops.length && ITEMS[d.drops[0][0]] && d.dmgMult > 0)
     .map(d => ({ lvl: d.lvl, mat: d.drops[0][0], mon: d.name })).sort((a, b) => a.lvl - b.lvl || (a.mat < b.mat ? -1 : 1));
-  for (const e of MAT_LADDER) if (!MAT_FROM[e.mat]) MAT_FROM[e.mat] = e;
+  for (const e of MAT_LADDER) if (!MAT_FROM[e.mat]) MAT_FROM[e.mat] = e;   // the weakest monster that drops it
   return MAT_LADDER;
 }
 const skillHome = id => SKILLS[id].unlock || 1;
-const rankLevel = (id, to) => skillHome(id) + 2 * (to - 1);
+// where each tier's training ends: castaways by level 7 (a class at 8), first job by level 28 (second job at 30).
+// Second-job skills keep climbing two levels a rank until a third job exists.
+const TRAIN_END = { castaway: 7, first: 28 };
+function rankLevel(id, to) {
+  const sk = SKILLS[id], tier = skillTier(id), home = skillHome(id), end = TRAIN_END[tier];
+  if (end === undefined || sk.max <= 1) return home + 2 * (to - 1);
+  return home + Math.max(0, end - home) * (to - 1) / (sk.max - 1);
+}
 function rankMat(id, to) {
   const lad = matLadder(), target = rankLevel(id, to), seed = Object.keys(SKILLS).indexOf(id);
-  let pool = lad.filter(e => e.lvl >= target && e.lvl <= target + 2);
-  if (!pool.length) { const next = lad.find(e => e.lvl >= target); pool = next ? lad.filter(e => e.lvl === next.lvl) : lad.filter(e => e.lvl === lad[lad.length - 1].lvl); }
+  let pool = lad.filter(e => e.lvl <= target && e.lvl >= target - 2);
+  if (!pool.length) { const below = lad.filter(e => e.lvl <= target); const top = below.length ? below[below.length - 1].lvl : lad[0].lvl; pool = lad.filter(e => e.lvl === top); }
   return pool[(seed + to) % pool.length].mat;
 }
 function trainCost(id, to) {
@@ -80,7 +87,7 @@ function trainCost(id, to) {
   const mats = [];
   const n = Math.round(MAT_BASE * Math.pow(MAT_GROW, to - 1));
   if (to >= 2) mats.push([mat, n]);
-  if (to >= 5 && ITEMS[mat + '_fine']) mats.push([mat + '_fine', Math.ceil(n / 10)]);
+  if (to >= 5 && tier !== 'castaway' && ITEMS[mat + '_fine']) mats.push([mat + '_fine', Math.ceil(n / 10)]);
   if (to >= 8) mats.push([BOSS_FOR_TIER[tier], to === 10 ? 2 : 1]);
   if (to === 10) mats.push(['lantern_crown', 1]);
   return { glim, mats };
@@ -118,6 +125,13 @@ function setBind(slot, v) {
   if (slot === 'atk' && !v) S.binds.atk = 'basic';
 }
 function bindLabel(v) { if (!v) return ''; if (v === 'basic') return 'Basic attack'; const id = v.slice(3); return v.startsWith('sk:') ? (SKILLS[id] ? SKILLS[id].name : '') : idef(id) ? idef(id).name : ''; }
+function migrateSkills() {
+  let refund = 0;
+  for (const id of CASTAWAY_GONE) if (S.sp[id]) { for (let r = 1; r <= S.sp[id]; r++) refund += Math.round(TRAIN_BASE.castaway * Math.pow(TRAIN_GROW, r - 1) / 5) * 5; delete S.sp[id]; }
+  for (const id in S.sp) { if (!SKILLS[id]) delete S.sp[id]; else if (S.sp[id] > SKILLS[id].max) S.sp[id] = SKILLS[id].max; }
+  for (const k of KEY_SLOTS) { const v = S.binds[k]; if (v && v.startsWith('sk:') && !SKILLS[v.slice(3)]) S.binds[k] = null; }
+  if (refund) { S.glim += refund; setTimeout(() => toast('CASTAWAY SKILLS CHANGED', '#73eff7', 'REFUNDED ' + fmt(refund) + ' GLIM FOR REMOVED SKILLS'), 2500); }
+}
 function migrateBinds() {
   if (S.binds) { for (const k of KEY_SLOTS) if (!(k in S.binds)) S.binds[k] = k === 'atk' ? 'basic' : null; return; }
   const ss = S.slotsSkill || [], si = S.slotsItem || [];

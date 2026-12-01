@@ -5,7 +5,9 @@
 // =====================================================================
 window.addEventListener('error', e => { const d = document.getElementById('err'); if (d) { d.style.display = 'block'; d.textContent = 'Error: ' + e.message + ' (line ' + e.lineno + ')'; } });
 
-let VW = 432; const VH = 243;          // internal pixel-art units; VW follows the screen's shape
+let VW = 432, VH = 243;
+const ZOOMS = [1, 1.1, 1.2, 1.3];
+let ZOOM = (() => { const z = +(localStorage.getItem('vael_zoom') || 1); return ZOOMS.includes(z) ? z : 1; })();          // internal pixel-art units; VW follows the screen's shape
 const STEP = 1 / 120;
 const FIRST_JOB = 8;
 const SESSION = { t: 0, xp: [] };   // this sitting: play time and recent EXP gains

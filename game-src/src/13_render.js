@@ -259,6 +259,7 @@ function texturesInit() {
   TX.vgrad = TEX(vg, true);
 }
 function sizeHud() {
+  VH = Math.round(243 / ZOOM);
   VW = Math.max(300, Math.round(VH * innerWidth / Math.max(1, innerHeight)));
   cv.width = VW; cv.height = VH; ctx.imageSmoothingEnabled = false;
 }

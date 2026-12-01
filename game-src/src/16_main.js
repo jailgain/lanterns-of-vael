@@ -11,7 +11,7 @@ async function boot() {
   if (!window.PIXI) throw new Error('The graphics library did not load. Check your connection and reload.');
   if (!load()) newGame();
   // older saves may lack newer fields
-  S.flags = S.flags || {}; S.kills = S.kills || {}; S.travel = S.travel || {}; migrateBinds(); if (S.flags.gatewarden && !S.flags.crown1) grantCrown(1); S.look = S.look || { skin: 0, hair: 0, hairCol: 0, eyes: 0 };
+  S.flags = S.flags || {}; S.kills = S.kills || {}; S.travel = S.travel || {}; migrateBinds(); migrateSkills(); if (S.flags.gatewarden && !S.flags.crown1) grantCrown(1); S.look = S.look || { skin: 0, hair: 0, hairCol: 0, eyes: 0 };
   recalc();
   app = new PIXI.Application();
   await app.init({ width: 320, height: 180, background: '#120e1f', antialias: false, resolution: 1, autoDensity: false, preference: 'webgl', powerPreference: 'high-performance' });
