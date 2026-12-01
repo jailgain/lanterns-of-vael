@@ -229,11 +229,13 @@ function npcMarker(npcId) {
 }
 
 // ---------------------------------------------------------------- levels
+// the level cap: 100, over ten floors (see the outline). Jobs at 8, 30, 60 and 85.
+const MAX_LVL = 100;
 function gainXP(n) {
-  if (!n) return;
+  if (!n || S.lvl >= MAX_LVL) { if (S.lvl >= MAX_LVL) S.xp = 0; return; }
   SESSION.xp.push([SESSION.t, n]);
   S.xp += n;
-  while (S.xp >= need(S.lvl)) {
+  while (S.lvl < MAX_LVL && S.xp >= need(S.lvl)) {
     S.xp -= need(S.lvl); S.lvl++;
     if (S.autoAP) { const a = autoStats(S.cls, S.lvl); S.ap = a; } else S.apFree += 5;
     recalc(); S.hp = ST.mhp; S.mp = ST.mmp;

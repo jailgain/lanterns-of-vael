@@ -67,8 +67,7 @@ function matLadder() {
 }
 const skillHome = id => SKILLS[id].unlock || 1;
 // where each tier's training ends: castaways by level 7 (a class at 8), first job by level 28 (second job at 30).
-// Second-job skills keep climbing two levels a rank until a third job exists.
-const TRAIN_END = { castaway: 7, first: 28 };
+const TRAIN_END = { castaway: 7, first: 28, spec: 58 };   // jobs at 8, 30, 60 (third) and 85 (fourth)
 function rankLevel(id, to) {
   const sk = SKILLS[id], tier = skillTier(id), home = skillHome(id), end = TRAIN_END[tier];
   if (end === undefined || sk.max <= 1) return home + 2 * (to - 1);
