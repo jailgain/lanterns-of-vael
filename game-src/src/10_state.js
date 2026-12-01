@@ -33,8 +33,8 @@ const basicReach = () => (S.spec && SPECS[S.spec].reach) || cls().reach;
 const className = () => S.spec ? SPECS[S.spec].name : cls().name;
 const mainStat = () => S.ap[cls().main], secStat = () => S.ap[cls().sec];
 const skRaw = id => S.sp[id] || 0;
-// a skill's usable rank is capped by level: one rank on unlocking, then one more every two levels
-const rankCap = id => { const sk = SKILLS[id]; return Math.max(0, Math.min(sk.max, 1 + Math.floor((S.lvl - (sk.unlock || 0)) / 2))); };
+// no level locks on skills: every rank is open from the start; the materials are the soft lock (see 09_skills.js)
+const rankCap = id => SKILLS[id].max;
 const skLv = id => Math.min(skRaw(id), rankCap(id));
 function autoStats(c, L) { const C = CLASSES[c]; const a = { str: 4, dex: 4, int: 4, luk: 4 }; a[C.main] = 12 + 4 * (L - 1); a[C.sec] = 5 + (L - 1); return a; }
 function baseHP(L, c) { const C = CLASSES[c]; const pre = Math.min(L, 8) - 1, post = Math.max(0, L - 8); return 50 + 11 * pre + Math.round(post * (C.hp[0] + C.hp[1]) / 2); }
@@ -238,7 +238,7 @@ function gainXP(n) {
     if (S.autoAP) { const a = autoStats(S.cls, S.lvl); S.ap = a; } else S.apFree += 5;
     recalc(); S.hp = ST.mhp; S.mp = ST.mmp;
     sfx.level();
-    toast('LEVEL UP!', '#ffcd75', 'LEVEL ' + S.lvl + (newSkillsAt(S.lvl) ? '  -  NEW SKILL TO LEARN' : ''));
+    toast('LEVEL UP!', '#ffcd75', 'LEVEL ' + S.lvl + '');
     levelBurst();
     if (S.lvl === 3 && !S.sp.power_swing) { S.sp.power_swing = 1; bindAuto('power_swing'); setTimeout(() => toast('NEW SKILL: POWER SWING', '#73eff7', isTouch ? 'ON SKILL BUTTON 1' : 'PRESS A'), 1500); }
     if (S.lvl === FIRST_JOB && S.cls === 'castaway') setTimeout(() => toast('CHOOSE A CLASS', '#73eff7', 'VISIT A CLASS MASTER IN THEIR TOWN'), 1500);

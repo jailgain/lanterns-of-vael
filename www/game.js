@@ -1149,7 +1149,7 @@ R('scribe', 'scroll_steady', 1, [['torn_page', 3], ['root_knot', 1]], 80, 12);
 R('scribe', 'scroll_bold', 1, [['torn_page', 6], ['hush_ash', 3], ['golem_core', 2]], 600, 18);
 R('scribe', 'clean_slate', 1, [['bark_plate', 5], ['moon_dust', 5], ['hush_ash', 5]], 2000, 20);
 
-function canCraft(r) { return S.lvl >= r.lvl && S.glim >= r.glim && r.needs.every(([id, n]) => countItem(id) >= n); }
+function canCraft(r) { return S.glim >= r.glim && r.needs.every(([id, n]) => countItem(id) >= n); }
 function craft(id) {
   const r = RECIPES.find(x => x.id === id); if (!r || !canCraft(r)) return;
   for (const [it, n] of r.needs) removeItem(it, n);
@@ -1822,11 +1822,28 @@ function skillTier(id) { const c = SKILLS[id].cls; return c === 'castaway' ? 'ca
 // Genshin-style training: glim every rank (growing ~1.8x), the skill's common material every rank (~1.4x),
 // its pristine variant from rank 5, the matching boss material at ranks 8 to 10, and a Lantern Crown for rank 10.
 const BOSS_FOR_TIER = { castaway: 'moss_heartwood', first: 'warden_sigil', spec: 'bell_tongue' };
+// Nothing is locked by level. Instead each rank asks for materials from monsters around the level that rank
+// used to unlock at (the skill's home level + 2 per rank). Train early and you have to go and fight for them.
+let MAT_LADDER = null, MAT_FROM = {};
+function matLadder() {
+  if (MAT_LADDER) return MAT_LADDER;
+  const placed = new Set(); for (const id in MAPS) for (const [t] of (MAPS[id].mobs || [])) placed.add(t);
+  MAT_LADDER = Object.values(MON).filter(d => placed.has(d.id) && !d.boss && !d.rare && d.drops.length && ITEMS[d.drops[0][0]] && d.dmgMult > 0)
+    .map(d => ({ lvl: d.lvl, mat: d.drops[0][0], mon: d.name })).sort((a, b) => a.lvl - b.lvl || (a.mat < b.mat ? -1 : 1));
+  for (const e of MAT_LADDER) if (!MAT_FROM[e.mat]) MAT_FROM[e.mat] = e;
+  return MAT_LADDER;
+}
+const skillHome = id => SKILLS[id].unlock || 1;
+const rankLevel = (id, to) => skillHome(id) + 2 * (to - 1);
+function rankMat(id, to) {
+  const lad = matLadder(), target = rankLevel(id, to), seed = Object.keys(SKILLS).indexOf(id);
+  let pool = lad.filter(e => e.lvl >= target && e.lvl <= target + 2);
+  if (!pool.length) { const next = lad.find(e => e.lvl >= target); pool = next ? lad.filter(e => e.lvl === next.lvl) : lad.filter(e => e.lvl === lad[lad.length - 1].lvl); }
+  return pool[(seed + to) % pool.length].mat;
+}
 function trainCost(id, to) {
   const sk = SKILLS[id], tier = skillTier(id);
-  const group = tier === 'spec' ? 'f2' : sk.cls;
-  const list = Object.keys(SKILLS).filter(k => tier === 'spec' ? skillTier(k) === 'spec' && SPECS[SKILLS[k].cls].cls === SPECS[sk.cls].cls : SKILLS[k].cls === sk.cls);
-  const mat = TRAIN_MATS[group][list.indexOf(id) % TRAIN_MATS[group].length][0];
+  const mat = rankMat(id, to);
   const glim = Math.round(TRAIN_BASE[tier] * Math.pow(TRAIN_GROW, to - 1) / 5) * 5;
   const mats = [];
   const n = Math.round(MAT_BASE * Math.pow(MAT_GROW, to - 1));
@@ -1838,7 +1855,7 @@ function trainCost(id, to) {
 }
 function canTrain(id) {
   const sk = SKILLS[id], lv = skRaw(id);
-  if (lv >= sk.max || lv >= rankCap(id) || S.lvl < (sk.unlock || 0)) return false;
+  if (lv >= sk.max) return false;
   const c = trainCost(id, lv + 1);
   return S.glim >= c.glim && c.mats.every(([m, n]) => countItem(m) >= n);
 }
@@ -1912,8 +1929,8 @@ const basicReach = () => (S.spec && SPECS[S.spec].reach) || cls().reach;
 const className = () => S.spec ? SPECS[S.spec].name : cls().name;
 const mainStat = () => S.ap[cls().main], secStat = () => S.ap[cls().sec];
 const skRaw = id => S.sp[id] || 0;
-// a skill's usable rank is capped by level: one rank on unlocking, then one more every two levels
-const rankCap = id => { const sk = SKILLS[id]; return Math.max(0, Math.min(sk.max, 1 + Math.floor((S.lvl - (sk.unlock || 0)) / 2))); };
+// no level locks on skills: every rank is open from the start; the materials are the soft lock (see 09_skills.js)
+const rankCap = id => SKILLS[id].max;
 const skLv = id => Math.min(skRaw(id), rankCap(id));
 function autoStats(c, L) { const C = CLASSES[c]; const a = { str: 4, dex: 4, int: 4, luk: 4 }; a[C.main] = 12 + 4 * (L - 1); a[C.sec] = 5 + (L - 1); return a; }
 function baseHP(L, c) { const C = CLASSES[c]; const pre = Math.min(L, 8) - 1, post = Math.max(0, L - 8); return 50 + 11 * pre + Math.round(post * (C.hp[0] + C.hp[1]) / 2); }
@@ -2117,7 +2134,7 @@ function gainXP(n) {
     if (S.autoAP) { const a = autoStats(S.cls, S.lvl); S.ap = a; } else S.apFree += 5;
     recalc(); S.hp = ST.mhp; S.mp = ST.mmp;
     sfx.level();
-    toast('LEVEL UP!', '#ffcd75', 'LEVEL ' + S.lvl + (newSkillsAt(S.lvl) ? '  -  NEW SKILL TO LEARN' : ''));
+    toast('LEVEL UP!', '#ffcd75', 'LEVEL ' + S.lvl + '');
     levelBurst();
     if (S.lvl === 3 && !S.sp.power_swing) { S.sp.power_swing = 1; bindAuto('power_swing'); setTimeout(() => toast('NEW SKILL: POWER SWING', '#73eff7', isTouch ? 'ON SKILL BUTTON 1' : 'PRESS A'), 1500); }
     if (S.lvl === FIRST_JOB && S.cls === 'castaway') setTimeout(() => toast('CHOOSE A CLASS', '#73eff7', 'VISIT A CLASS MASTER IN THEIR TOWN'), 1500);
@@ -2277,19 +2294,52 @@ cv.addEventListener('pointerdown', e => {
 const HUD_HITS = [];
 
 // =====================================================================
-//  game controller (standard layout: Xbox, PlayStation, most Bluetooth pads)
-//  Play: stick or D-pad moves (up climbs or talks, down drops), A jumps, X attacks,
-//        Y / B / LB / RB / LT are the five skill shortcuts, RT / L3 / R3 the hotbar,
-//        Start opens the menu, Select the bag.
-//  Menus: stick or D-pad moves between buttons, A presses, B or Start closes.
+//  game controller
+//  Buttons are named by position, so the defaults suit any pad that the browser reads as a standard layout:
+//  bottom face jumps, right face attacks, top face talks to people, left face is a shortcut,
+//  L1 / L2 are the left shortcuts, R1 / R2 the right ones, L3 / R3 the first two hotbar slots,
+//  Start the menu, Select the bag. Stick or D-pad moves (up climbs, down + jump drops through).
+//  Every action can be moved to another button in Menu, Controller. The setup is kept on this device.
+//  Menus: stick or D-pad moves between buttons; the attack button presses, the jump button goes back.
 // =====================================================================
 const gHeld = {};
-const PAD_PLAY = { 0: 'jump', 2: 'atk', 3: 'sk1', 1: 'sk2', 4: 'sk3', 5: 'sk4', 6: 'sk5', 7: 'it1', 10: 'it2', 11: 'it3' };
-let padOn = false, padPrev = [], padDirPrev = {}, padFocus = 0, padRepeat = 0, padPanel = null;
+const PAD_ACTIONS = [
+  ['jump', 'Jump'], ['atk', 'Attack button'], ['interact', 'Talk, doors, posts'],
+  ['sk4', 'Left shortcut 1'], ['sk5', 'Left shortcut 2'], ['sk1', 'Right shortcut 1'], ['sk2', 'Right shortcut 2'], ['sk3', 'Right shortcut 3'],
+  ['it1', 'Hotbar 1'], ['it2', 'Hotbar 2'], ['it3', 'Hotbar 3'], ['menu', 'Menu'], ['bag', 'Bag']
+];
+// standard layout: 0 bottom, 1 right, 2 left, 3 top, 4 L1, 5 R1, 6 L2, 7 R2, 8 select, 9 start, 10 L3, 11 R3, 12-15 D-pad, 16 home
+const PAD_DEFAULT = { jump: 0, atk: 1, interact: 3, sk3: 2, sk4: 4, sk5: 6, sk1: 5, sk2: 7, it1: 10, it2: 11, it3: -1, menu: 9, bag: 8 };
+const PAD_NAMES = {
+  nintendo: ['B', 'A', 'Y', 'X', 'L', 'R', 'ZL', 'ZR', '−', '+', 'L-stick', 'R-stick', 'Up', 'Down', 'Left', 'Right', 'Home', 'Capture'],
+  xbox: ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'View', 'Menu', 'L-stick', 'R-stick', 'Up', 'Down', 'Left', 'Right', 'Guide', 'Share'],
+  ps: ['✕', '○', '□', '△', 'L1', 'R1', 'L2', 'R2', 'Share', 'Options', 'L3', 'R3', 'Up', 'Down', 'Left', 'Right', 'PS', 'Pad']
+};
+const PAD_STYLE_NAME = { auto: 'Match my controller', nintendo: 'Nintendo (B A Y X, L ZL)', xbox: 'Xbox (A B X Y, LB LT)', ps: 'PlayStation (✕ ○ □ △, L1 L2)' };
+let padCfg = (() => { try { const c = JSON.parse(localStorage.getItem('vael_pad') || 'null'); if (c && c.map) return { style: c.style || 'auto', map: Object.assign({}, PAD_DEFAULT, c.map) }; } catch (e) {} return { style: 'auto', map: Object.assign({}, PAD_DEFAULT) }; })();
+function padSave() { try { localStorage.setItem('vael_pad', JSON.stringify(padCfg)); } catch (e) {} }
+let gpadName = '';
+function padStyle() {
+  if (padCfg.style !== 'auto') return padCfg.style;
+  const id = gpadName.toLowerCase();
+  if (/nintendo|pro controller|joy-con|057e/.test(id)) return 'nintendo';
+  if (/playstation|dualsense|dualshock|054c|wireless controller/.test(id)) return 'ps';
+  if (/xbox|xinput|045e/.test(id)) return 'xbox';
+  return 'nintendo';
+}
+const padName = i => i < 0 ? '(none)' : (PAD_NAMES[padStyle()][i] || ('Button ' + i));
+const padKeyOf = act => padCfg.map[act] >= 0 ? padName(padCfg.map[act]) : '';
+let padOn = false, padPrev = [], padDirPrev = {}, padFocus = 0, padRepeat = 0, padPanel = null, padListen = null;
 function padButtons() { return [...UIROOT.querySelectorAll('button')].filter(b => b.getClientRects().length > 0); }
 function padShowFocus(list) {
   list.forEach((b, i) => b.classList.toggle('padfocus', i === padFocus));
   if (list[padFocus]) list[padFocus].scrollIntoView({ block: 'nearest' });
+}
+// move an action to a button; whatever was on that button swaps over to the action's old button
+function padAssign(act, btnIdx) {
+  const old = padCfg.map[act];
+  for (const k in padCfg.map) if (k !== act && padCfg.map[k] === btnIdx) padCfg.map[k] = old;
+  padCfg.map[act] = btnIdx; padSave();
 }
 function pollPad(dt) {
   const pads = navigator.getGamepads ? [...navigator.getGamepads()] : [];
@@ -2298,14 +2348,24 @@ function pollPad(dt) {
     if (padOn) { padOn = false; document.body.classList.remove('pad'); for (const k in gHeld) gHeld[k] = false; }
     return;
   }
-  if (!padOn) { padOn = true; document.body.classList.add('pad'); if (screen === 'play') toast('CONTROLLER CONNECTED', '#73eff7'); }
+  gpadName = g.id || '';
+  if (!padOn) { padOn = true; document.body.classList.add('pad'); if (screen === 'play') toast('CONTROLLER CONNECTED', '#73eff7', 'CHANGE BUTTONS IN MENU, CONTROLLER'); }
   const now = g.buttons.map(b => b.pressed || b.value > 0.5);
-  const down = i => now[i] && !padPrev[i];
+  const down = i => i >= 0 && now[i] && !padPrev[i];
+  const B = act => padCfg.map[act];
   const ax = g.axes[0] || 0, ay = g.axes[1] || 0;
   const dir = { left: ax < -0.4 || now[14], right: ax > 0.4 || now[15], up: ay < -0.55 || now[12], down: ay > 0.55 || now[13] };
   if (now.some(Boolean)) audioInit();
 
   if (screen === 'start') { if (now.some((v, i) => v && !padPrev[i])) startGame(); padPrev = now; return; }
+
+  // waiting for a button to give to an action
+  if (padListen && !(panelOpen() && currentPanel === 'pad')) padListen = null;
+  if (padListen) {
+    const i = now.findIndex((v, k) => v && !padPrev[k] && (k < 12 || k > 15));
+    if (i >= 0) { padAssign(padListen, i); padListen = null; sfx.buff(); rerender(); }
+    padPrev = now; padDirPrev = dir; return;
+  }
 
   if (panelOpen()) {
     for (const k in gHeld) gHeld[k] = false;
@@ -2317,8 +2377,8 @@ function pollPad(dt) {
     padRepeat -= dt;
     if (step && (fresh || padRepeat <= 0)) { padFocus = (padFocus + step + list.length) % Math.max(1, list.length); padRepeat = fresh ? 0.35 : 0.12; }
     padShowFocus(list);
-    if (down(0) && list[padFocus]) { list[padFocus].click(); setTimeout(() => padShowFocus(padButtons()), 0); }
-    if (down(1) || down(9)) closePanel();
+    if ((down(B('atk')) || down(B('interact'))) && list[padFocus]) { list[padFocus].click(); setTimeout(() => padShowFocus(padButtons()), 0); }
+    else if (down(B('jump')) || down(B('menu')) || down(B('bag'))) closePanel();
     padPrev = now; padDirPrev = dir; return;
   }
   padPanel = null;
@@ -2327,15 +2387,17 @@ function pollPad(dt) {
     gHeld[d] = dir[d];
     if (dir[d] && !padDirPrev[d]) press[d] = true;
   }
-  for (const i in PAD_PLAY) {
-    const k = PAD_PLAY[i]; gHeld[k] = !!now[i];
-    if (down(+i)) press[k] = true;
+  for (const [act] of PAD_ACTIONS) {
+    const i = B(act); if (i < 0 || act === 'menu' || act === 'bag') continue;
+    gHeld[act] = !!now[i];
+    if (down(i)) press[act] = true;
   }
-  if (down(9)) openPanel('menu');
-  if (down(8)) openPanel('inventory');
+  if (down(B('menu'))) openPanel('menu');
+  if (down(B('bag'))) openPanel('inventory');
   padPrev = now; padDirPrev = dir;
 }
 addEventListener('gamepadconnected', () => audioInit());
+
 
 // =====================================================================
 //  the world at runtime: current map, player, monsters, loot, combat
@@ -2737,7 +2799,8 @@ function attackHit() {
 }
 function meleeHit(reach, mult, maxT, col, around, onHit) {
   const x1 = around ? P.x - reach : P.face > 0 ? P.x - 4 : P.x - reach, x2 = around ? P.x + reach : P.face > 0 ? P.x + reach : P.x + 4;
-  const y1 = P.y - 32, y2 = P.y + 6;
+  // in the air, a swing reaches down to monsters below you: a jump attack
+  const y1 = P.y - 32, y2 = P.y + (P.onGround ? 6 : 30);
   let tg = mobs.filter(m => !m.dead && m.appear <= 0 && m.x + m.w / 2 > x1 && m.x - m.w / 2 < x2 && (m.d.ai === 'float' ? m.y + m.h / 2 > y1 && m.y - m.h / 2 < y2 : m.y > y1 && m.y - m.h < y2));
   tg.sort((a, b) => Math.abs(a.x - P.x) - Math.abs(b.x - P.x));
   for (const m of tg.slice(0, maxT)) { if (hitMob(m, mult) && onHit) onHit(m); }
@@ -2917,7 +2980,7 @@ function updatePlayer(dt) {
   }
   // interaction comes before climbing: up at a door, a person or a lantern
   p.hint = nearInteract();
-  if (press.up && p.hint && p.state !== 'climb') { interact(p.hint); press.up = false; return; }
+  if ((press.up || press.interact) && p.hint && p.state !== 'climb') { interact(p.hint); press.up = false; press.interact = false; return; }
 
   if (p.state === 'climb') {
     const r = p.rope, v = (D ? 1 : 0) - (U ? 1 : 0);
@@ -2957,7 +3020,7 @@ function updatePlayer(dt) {
   if (p.onGround) { p.vx = approach(p.vx, target, 1600 * dt); if (dir && p.atkT <= 0) p.face = dir; }
   else if (dir) { p.vx = approach(p.vx, target, 420 * dt); if (p.atkT <= 0) p.face = dir; }
 
-  if (p.jumpBuf > 0 && (p.onGround || p.coyote > 0) && p.stun <= 0 && !(p.atkT > 0 && p.onGround)) {
+  if (p.jumpBuf > 0 && (p.onGround || p.coyote > 0) && p.stun <= 0) {
     if (D && p.onGround && p.ground && !p.ground.floor) { p.dropSeg = p.ground; p.dropT = 0.3; p.onGround = false; p.ground = null; p.y += 1; p.vy = 20; }
     else { p.vy = -(JUMPV + st.jump * 6); p.onGround = false; p.ground = null; sfx.jump(); }
     p.jumpBuf = 0; p.coyote = 0;
@@ -3855,7 +3918,8 @@ function drawHUD() {
     } else if (v && v.startsWith('it:')) {
       const id = v.slice(3); ctx.drawImage(itemIcon(idef(id)), x + 4, y + 3); const c = countItem(id); text(ctx, String(c), x + sz - 2, y + sz - 6, c ? '#f4f4f4' : '#e43b44', 1, 'right');
     }
-    if (!isTouch) text(ctx, KEY_NAMES[k][1], x + 2, y + 2, '#94b0c2', 1, 'left', null);
+    if (padOn) { const pk = padKeyOf(k); if (pk) text(ctx, pk, x + 2, y + 2, '#94b0c2', 1, 'left', null); }
+    else if (!isTouch) text(ctx, KEY_NAMES[k][1], x + 2, y + 2, '#94b0c2', 1, 'left', null);
     HUD_HITS.push({ x, y, w: sz, h: sz, fn: () => { if (S.binds[k]) press[k] = true; else openPanel('keys', { slot: k }); } });
   });
   // log, above the hotbar
@@ -4163,12 +4227,12 @@ PANELS.skills = () => {
   const list = skillsOf(S.cls);
   let body = h('p', 'class="money"', esc(fmt(S.glim) + ' glim. Train skills with glim and materials. ' + (S.cls === 'castaway' ? 'Choose a class at level ' + FIRST_JOB + ' for class skills.' : '')));
   body += h('div', 'class="list"', list.map(id => {
-    const sk = SKILLS[id], lv = skRaw(id), cap = rankCap(id), locked = S.lvl < (sk.unlock || 0), maxed = lv >= sk.max, capped = !maxed && lv >= cap;
+    const sk = SKILLS[id], lv = skRaw(id), cap = sk.max, locked = false, maxed = lv >= sk.max, capped = false;
     let cost = '';
     if (capped) cost = h('small', 'class="needs"', esc('Rank ' + (lv + 1) + ' at level ' + ((sk.unlock || 0) + 2 * lv) + '.'));
     else if (!locked && !maxed) {
       const c = trainCost(id, lv + 1);
-      cost = h('small', 'class="needs"', esc((lv ? 'Rank ' + (lv + 1) + ': ' : 'Learn: ') + fmt(c.glim) + 'g') + c.mats.map(([m, n]) => ' · ' + h('span', countItem(m) >= n ? '' : 'class="short"', esc(n + ' ' + idef(m).name + ' (' + countItem(m) + ')'))).join(''));
+      cost = h('small', 'class="needs"', esc((lv ? 'Rank ' + (lv + 1) + ': ' : 'Learn: ') + fmt(c.glim) + 'g') + c.mats.map(([m, n]) => ' · ' + h('span', countItem(m) >= n ? '' : 'class="short"', esc(n + ' ' + idef(m).name + ' (' + countItem(m) + ')' + (MAT_FROM[m.replace(/_fine$/, '')] && countItem(m) < n ? ' from ' + MAT_FROM[m.replace(/_fine$/, '')].mon + ', Lv ' + MAT_FROM[m.replace(/_fine$/, '')].lvl : '')))).join(''));
     }
     const can = canTrain(id);
     const sc = sk.kind !== 'passive' && lv ? btn('Shortcut', 'p|keys|sk:' + id) : '';
@@ -4177,7 +4241,7 @@ PANELS.skills = () => {
         h('small', '', esc(locked ? 'Unlocks at level ' + sk.unlock + '. ' + sk.desc(1) : sk.desc(Math.max(1, lv)) + (sk.mp ? ' MP ' + sk.mp(Math.max(1, lv)) + '.' : ''))) + cost) +
       (!locked && !maxed && !capped ? btn(lv ? 'Train' : 'Learn', 'train|' + id, can ? 'go' : 'off') : '') + sc);
   }).join(''));
-  body += h('p', 'class="note"', 'Each skill gains a rank on unlocking and can go one rank higher every two levels after that. Each rank costs much more than the last. Attack skills repeat while you hold their button; MP is the only limit.');
+  body += h('p', 'class="note"', 'Every skill and every rank is open from the start. Higher ranks need materials from stronger monsters, so training early means fighting above your level. Each rank costs much more than the last. Attack skills repeat while you hold their button; MP is the only limit.');
   return { title: 'Skills · ' + className(), body };
 };
 ACTIONS.train = id => { if (!trainSkill(id)) { const c = trainCost(id, skRaw(id) + 1); toast(S.glim < c.glim ? 'NOT ENOUGH GLIM' : 'NOT ENOUGH MATERIALS', '#ff77a8'); return; } toast(SKILLS[id].name.toUpperCase() + ' RANK ' + skRaw(id), '#73eff7'); rerender(); };
@@ -4278,7 +4342,7 @@ PANELS.menu = () => {
   const alert = (n) => n ? ' •' : '';
   let body = h('div', 'class="menu"', [
     btn('Bag', 'p|inventory'), btn('Skills' + alert(trainableCount()), 'p|skills'), btn('Shortcuts', 'p|keys'), btn('Stats' + alert(S.apFree), 'p|stats'), btn('Quests', 'p|quests'),
-    btn('Bestiary', 'p|bestiary'), btn('Appearance', 'p|look'), btn('Controls', 'p|help'), btn(muted ? 'Sound: off' : 'Sound: on', 'mute'), btn(S.opts && S.opts.overlay ? 'Session overlay: on' : 'Session overlay: off', 'overlay'), btn('Save code', 'p|saves')
+    btn('Bestiary', 'p|bestiary'), btn('Appearance', 'p|look'), btn('Controls', 'p|help'), btn('Controller', 'p|pad'), btn(muted ? 'Sound: off' : 'Sound: on', 'mute'), btn(S.opts && S.opts.overlay ? 'Session overlay: on' : 'Session overlay: off', 'overlay'), btn('Save code', 'p|saves')
   ].join(''));
   body += h('p', 'class="money"', esc('Total time played: ' + fmtDur(S.playTime) + ' · this session: ' + fmtDur(SESSION.t)));
   body += h('p', 'class="note"', esc('Progress saves automatically in this browser or app. Use a save code to back it up or move it to another device.'));
@@ -4288,7 +4352,9 @@ ACTIONS.p = (name, pick) => openPanel(name, pick ? { pick } : undefined);
 ACTIONS.mute = () => { muted = !muted; rerender(); };
 ACTIONS.overlay = () => { S.opts = S.opts || {}; S.opts.overlay = !S.opts.overlay; save(); rerender(); };
 PANELS.help = () => ({ title: 'Controls', body: h('div', 'class="list"', (padOn ? [
-  ['Move', 'Left stick or D-pad'], ['Climb, talk, doors', 'Up'], ['Drop through a platform', 'Down + A'], ['Jump', 'A'], ['Attack', 'X (hold to keep attacking)'], ['Skill shortcuts', 'Y, B, LB, RB, LT'], ['Hotbar', 'RT, L3, R3'], ['Menu / Bag', 'Start / Select'], ['In menus', 'D-pad to move, A to press, B to close']
+  ['Move', 'Left stick or D-pad'], ['Climb a rope', 'Up (jump to grab it)'], ['Talk, doors, posts', padKeyOf('interact') + ' (or up)'], ['Jump / drop through', padKeyOf('jump') + ' (down + ' + padKeyOf('jump') + ' to drop)'], ['Attack', padKeyOf('atk') + ' (hold to keep attacking; works in the air too)'],
+  ['Left shortcuts', [padKeyOf('sk4'), padKeyOf('sk5')].filter(Boolean).join(', ')], ['Right shortcuts', [padKeyOf('sk1'), padKeyOf('sk2'), padKeyOf('sk3')].filter(Boolean).join(', ')], ['Hotbar', [padKeyOf('it1'), padKeyOf('it2'), padKeyOf('it3')].filter(Boolean).join(', ') || 'none'],
+  ['Menu / Bag', padKeyOf('menu') + ' / ' + padKeyOf('bag')], ['In menus', 'D-pad to move, ' + padKeyOf('atk') + ' to press, ' + padKeyOf('jump') + ' to go back'], ['Change buttons', 'Menu, Controller']
 ] : isTouch ? [
   ['Move', 'Left pad'], ['Climb, talk, doors', 'Push the pad up'], ['Drop through a platform', 'Pad down + Jump'], ['Attack', 'ATK (hold to keep attacking)'], ['Skills and items', 'Five round buttons, three on the right and two above the pad; set them in Menu, Shortcuts'], ['Items', 'Tap the hotbar at the bottom'], ['Menu', 'MENU, top left']
 ] : [
@@ -4309,7 +4375,7 @@ PANELS.craft = o => {
   const list = RECIPES.filter(r => r.station === o.station && (!r.after || questDone(r.after)) && (!EQUIP[r.out] || !EQUIP[r.out].cls || EQUIP[r.out].cls === S.cls));
   list.sort((a, b) => a.lvl - b.lvl);
   body += h('div', 'class="list"', list.map(r => {
-    const d = idef(r.out), ok = canCraft(r), locked = S.lvl < r.lvl;
+    const d = idef(r.out), ok = canCraft(r), locked = false;
     const needs = r.needs.map(([id, n]) => { const have = countItem(id); return h('span', have >= n ? 'class="ok"' : 'class="lack"', esc(idef(id).name + ' ' + Math.min(have, n) + '/' + n)); }).join(' · ') + (r.glim ? ' · ' + h('span', S.glim >= r.glim ? 'class="ok"' : 'class="lack"', r.glim + 'g') : '');
     const info = EQUIP[r.out] ? equipLine({ att: d.att || 0, def: d.def || 0, slots: d.slots, grade: 'fine' }, d) : (d.desc || '');
     return h('div', 'class="it"', iconImg(r.out) + h('div', 'class="nm"', h('b', '', esc((r.n > 1 ? r.n + ' × ' : '') + d.name) + (locked ? ' <em>Lv ' + r.lvl + '</em>' : '')) + h('small', '', esc(info)) + h('small', 'class="needs"', needs)) + btn('Craft', 'docraft|' + r.id, ok ? 'go' : 'off'));
@@ -4358,6 +4424,26 @@ PANELS.look = () => {
 };
 ACTIONS.lk = (k, d) => { const n = { skin: LOOK_OPTS.skin.length, hair: LOOK_OPTS.hair.length, hairCol: LOOK_OPTS.hairCol.length, eyes: LOOK_OPTS.eyes.length }[k]; S.look[k] = ((S.look[k] || 0) + (+d) + n) % n; rerender(); };
 ACTIONS.lkhat = () => { S.look.hideHat = !S.look.hideHat; rerender(); };
+
+// the Controller panel: remap every controller action (see 11b_pad.js)
+// ---------------------------------------------------------------- the Controller panel
+PANELS.pad = () => {
+  let body = h('p', 'class="note"', esc(padOn ? 'Controller found: ' + (gpadName || 'unnamed') + '.' : 'No controller found yet. Connect one and press any button.') + ' ' +
+    esc('Choose an action, then press the button you want for it. If that button was already in use, the two swap.'));
+  if (padListen) body += h('p', 'class="say"', esc('Press a button for: ' + PAD_ACTIONS.find(a => a[0] === padListen)[1] + '…'));
+  body += h('div', 'class="list"', PAD_ACTIONS.map(([act, label]) => {
+    const what = act.startsWith('sk') || act.startsWith('it') ? (bindLabel(S.binds[act]) || 'empty') : act === 'atk' ? (bindLabel(S.binds.atk) || 'Basic attack') : '';
+    return h('div', 'class="it"', h('div', 'class="nm"', h('b', '', esc(label) + ' <em>' + esc(padName(padCfg.map[act])) + '</em>') + (what ? h('small', '', esc('Now holds: ' + what)) : '')) +
+      btn(padListen === act ? 'Press a button…' : 'Change', 'padset|' + act, padListen === act ? 'go' : '') + (act === 'it3' || act === 'interact' ? btn('None', 'padnone|' + act) : ''));
+  }).join(''));
+  body += h('div', 'class="row"', btn('Button names: ' + PAD_STYLE_NAME[padCfg.style], 'padstyle') + btn('Reset to defaults', 'padreset', 'danger'));
+  body += h('p', 'class="note"', esc('Always the same: stick or D-pad moves, up climbs ropes, down + jump drops through a platform. In menus the attack button presses and the jump button goes back.'));
+  return { title: 'Controller', body };
+};
+ACTIONS.padset = act => { padListen = padListen === act ? null : act; rerender(); };
+ACTIONS.padnone = act => { padCfg.map[act] = -1; padSave(); rerender(); };
+ACTIONS.padstyle = () => { const o = Object.keys(PAD_STYLE_NAME); padCfg.style = o[(o.indexOf(padCfg.style) + 1) % o.length]; padSave(); rerender(); };
+ACTIONS.padreset = () => { padCfg.map = Object.assign({}, PAD_DEFAULT); padListen = null; padSave(); rerender(); };
 
 // =====================================================================
 //  start-up and main loop

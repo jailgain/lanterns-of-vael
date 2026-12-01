@@ -214,12 +214,12 @@ PANELS.skills = () => {
   const list = skillsOf(S.cls);
   let body = h('p', 'class="money"', esc(fmt(S.glim) + ' glim. Train skills with glim and materials. ' + (S.cls === 'castaway' ? 'Choose a class at level ' + FIRST_JOB + ' for class skills.' : '')));
   body += h('div', 'class="list"', list.map(id => {
-    const sk = SKILLS[id], lv = skRaw(id), cap = rankCap(id), locked = S.lvl < (sk.unlock || 0), maxed = lv >= sk.max, capped = !maxed && lv >= cap;
+    const sk = SKILLS[id], lv = skRaw(id), cap = sk.max, locked = false, maxed = lv >= sk.max, capped = false;
     let cost = '';
     if (capped) cost = h('small', 'class="needs"', esc('Rank ' + (lv + 1) + ' at level ' + ((sk.unlock || 0) + 2 * lv) + '.'));
     else if (!locked && !maxed) {
       const c = trainCost(id, lv + 1);
-      cost = h('small', 'class="needs"', esc((lv ? 'Rank ' + (lv + 1) + ': ' : 'Learn: ') + fmt(c.glim) + 'g') + c.mats.map(([m, n]) => ' · ' + h('span', countItem(m) >= n ? '' : 'class="short"', esc(n + ' ' + idef(m).name + ' (' + countItem(m) + ')'))).join(''));
+      cost = h('small', 'class="needs"', esc((lv ? 'Rank ' + (lv + 1) + ': ' : 'Learn: ') + fmt(c.glim) + 'g') + c.mats.map(([m, n]) => ' · ' + h('span', countItem(m) >= n ? '' : 'class="short"', esc(n + ' ' + idef(m).name + ' (' + countItem(m) + ')' + (MAT_FROM[m.replace(/_fine$/, '')] && countItem(m) < n ? ' from ' + MAT_FROM[m.replace(/_fine$/, '')].mon + ', Lv ' + MAT_FROM[m.replace(/_fine$/, '')].lvl : '')))).join(''));
     }
     const can = canTrain(id);
     const sc = sk.kind !== 'passive' && lv ? btn('Shortcut', 'p|keys|sk:' + id) : '';
@@ -228,7 +228,7 @@ PANELS.skills = () => {
         h('small', '', esc(locked ? 'Unlocks at level ' + sk.unlock + '. ' + sk.desc(1) : sk.desc(Math.max(1, lv)) + (sk.mp ? ' MP ' + sk.mp(Math.max(1, lv)) + '.' : ''))) + cost) +
       (!locked && !maxed && !capped ? btn(lv ? 'Train' : 'Learn', 'train|' + id, can ? 'go' : 'off') : '') + sc);
   }).join(''));
-  body += h('p', 'class="note"', 'Each skill gains a rank on unlocking and can go one rank higher every two levels after that. Each rank costs much more than the last. Attack skills repeat while you hold their button; MP is the only limit.');
+  body += h('p', 'class="note"', 'Every skill and every rank is open from the start. Higher ranks need materials from stronger monsters, so training early means fighting above your level. Each rank costs much more than the last. Attack skills repeat while you hold their button; MP is the only limit.');
   return { title: 'Skills · ' + className(), body };
 };
 ACTIONS.train = id => { if (!trainSkill(id)) { const c = trainCost(id, skRaw(id) + 1); toast(S.glim < c.glim ? 'NOT ENOUGH GLIM' : 'NOT ENOUGH MATERIALS', '#ff77a8'); return; } toast(SKILLS[id].name.toUpperCase() + ' RANK ' + skRaw(id), '#73eff7'); rerender(); };
@@ -329,7 +329,7 @@ PANELS.menu = () => {
   const alert = (n) => n ? ' •' : '';
   let body = h('div', 'class="menu"', [
     btn('Bag', 'p|inventory'), btn('Skills' + alert(trainableCount()), 'p|skills'), btn('Shortcuts', 'p|keys'), btn('Stats' + alert(S.apFree), 'p|stats'), btn('Quests', 'p|quests'),
-    btn('Bestiary', 'p|bestiary'), btn('Appearance', 'p|look'), btn('Controls', 'p|help'), btn(muted ? 'Sound: off' : 'Sound: on', 'mute'), btn(S.opts && S.opts.overlay ? 'Session overlay: on' : 'Session overlay: off', 'overlay'), btn('Save code', 'p|saves')
+    btn('Bestiary', 'p|bestiary'), btn('Appearance', 'p|look'), btn('Controls', 'p|help'), btn('Controller', 'p|pad'), btn(muted ? 'Sound: off' : 'Sound: on', 'mute'), btn(S.opts && S.opts.overlay ? 'Session overlay: on' : 'Session overlay: off', 'overlay'), btn('Save code', 'p|saves')
   ].join(''));
   body += h('p', 'class="money"', esc('Total time played: ' + fmtDur(S.playTime) + ' · this session: ' + fmtDur(SESSION.t)));
   body += h('p', 'class="note"', esc('Progress saves automatically in this browser or app. Use a save code to back it up or move it to another device.'));
@@ -339,7 +339,9 @@ ACTIONS.p = (name, pick) => openPanel(name, pick ? { pick } : undefined);
 ACTIONS.mute = () => { muted = !muted; rerender(); };
 ACTIONS.overlay = () => { S.opts = S.opts || {}; S.opts.overlay = !S.opts.overlay; save(); rerender(); };
 PANELS.help = () => ({ title: 'Controls', body: h('div', 'class="list"', (padOn ? [
-  ['Move', 'Left stick or D-pad'], ['Climb, talk, doors', 'Up'], ['Drop through a platform', 'Down + A'], ['Jump', 'A'], ['Attack', 'X (hold to keep attacking)'], ['Skill shortcuts', 'Y, B, LB, RB, LT'], ['Hotbar', 'RT, L3, R3'], ['Menu / Bag', 'Start / Select'], ['In menus', 'D-pad to move, A to press, B to close']
+  ['Move', 'Left stick or D-pad'], ['Climb a rope', 'Up (jump to grab it)'], ['Talk, doors, posts', padKeyOf('interact') + ' (or up)'], ['Jump / drop through', padKeyOf('jump') + ' (down + ' + padKeyOf('jump') + ' to drop)'], ['Attack', padKeyOf('atk') + ' (hold to keep attacking; works in the air too)'],
+  ['Left shortcuts', [padKeyOf('sk4'), padKeyOf('sk5')].filter(Boolean).join(', ')], ['Right shortcuts', [padKeyOf('sk1'), padKeyOf('sk2'), padKeyOf('sk3')].filter(Boolean).join(', ')], ['Hotbar', [padKeyOf('it1'), padKeyOf('it2'), padKeyOf('it3')].filter(Boolean).join(', ') || 'none'],
+  ['Menu / Bag', padKeyOf('menu') + ' / ' + padKeyOf('bag')], ['In menus', 'D-pad to move, ' + padKeyOf('atk') + ' to press, ' + padKeyOf('jump') + ' to go back'], ['Change buttons', 'Menu, Controller']
 ] : isTouch ? [
   ['Move', 'Left pad'], ['Climb, talk, doors', 'Push the pad up'], ['Drop through a platform', 'Pad down + Jump'], ['Attack', 'ATK (hold to keep attacking)'], ['Skills and items', 'Five round buttons, three on the right and two above the pad; set them in Menu, Shortcuts'], ['Items', 'Tap the hotbar at the bottom'], ['Menu', 'MENU, top left']
 ] : [
@@ -360,7 +362,7 @@ PANELS.craft = o => {
   const list = RECIPES.filter(r => r.station === o.station && (!r.after || questDone(r.after)) && (!EQUIP[r.out] || !EQUIP[r.out].cls || EQUIP[r.out].cls === S.cls));
   list.sort((a, b) => a.lvl - b.lvl);
   body += h('div', 'class="list"', list.map(r => {
-    const d = idef(r.out), ok = canCraft(r), locked = S.lvl < r.lvl;
+    const d = idef(r.out), ok = canCraft(r), locked = false;
     const needs = r.needs.map(([id, n]) => { const have = countItem(id); return h('span', have >= n ? 'class="ok"' : 'class="lack"', esc(idef(id).name + ' ' + Math.min(have, n) + '/' + n)); }).join(' · ') + (r.glim ? ' · ' + h('span', S.glim >= r.glim ? 'class="ok"' : 'class="lack"', r.glim + 'g') : '');
     const info = EQUIP[r.out] ? equipLine({ att: d.att || 0, def: d.def || 0, slots: d.slots, grade: 'fine' }, d) : (d.desc || '');
     return h('div', 'class="it"', iconImg(r.out) + h('div', 'class="nm"', h('b', '', esc((r.n > 1 ? r.n + ' × ' : '') + d.name) + (locked ? ' <em>Lv ' + r.lvl + '</em>' : '')) + h('small', '', esc(info)) + h('small', 'class="needs"', needs)) + btn('Craft', 'docraft|' + r.id, ok ? 'go' : 'off'));

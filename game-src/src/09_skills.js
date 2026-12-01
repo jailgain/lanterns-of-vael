@@ -54,11 +54,28 @@ function skillTier(id) { const c = SKILLS[id].cls; return c === 'castaway' ? 'ca
 // Genshin-style training: glim every rank (growing ~1.8x), the skill's common material every rank (~1.4x),
 // its pristine variant from rank 5, the matching boss material at ranks 8 to 10, and a Lantern Crown for rank 10.
 const BOSS_FOR_TIER = { castaway: 'moss_heartwood', first: 'warden_sigil', spec: 'bell_tongue' };
+// Nothing is locked by level. Instead each rank asks for materials from monsters around the level that rank
+// used to unlock at (the skill's home level + 2 per rank). Train early and you have to go and fight for them.
+let MAT_LADDER = null, MAT_FROM = {};
+function matLadder() {
+  if (MAT_LADDER) return MAT_LADDER;
+  const placed = new Set(); for (const id in MAPS) for (const [t] of (MAPS[id].mobs || [])) placed.add(t);
+  MAT_LADDER = Object.values(MON).filter(d => placed.has(d.id) && !d.boss && !d.rare && d.drops.length && ITEMS[d.drops[0][0]] && d.dmgMult > 0)
+    .map(d => ({ lvl: d.lvl, mat: d.drops[0][0], mon: d.name })).sort((a, b) => a.lvl - b.lvl || (a.mat < b.mat ? -1 : 1));
+  for (const e of MAT_LADDER) if (!MAT_FROM[e.mat]) MAT_FROM[e.mat] = e;
+  return MAT_LADDER;
+}
+const skillHome = id => SKILLS[id].unlock || 1;
+const rankLevel = (id, to) => skillHome(id) + 2 * (to - 1);
+function rankMat(id, to) {
+  const lad = matLadder(), target = rankLevel(id, to), seed = Object.keys(SKILLS).indexOf(id);
+  let pool = lad.filter(e => e.lvl >= target && e.lvl <= target + 2);
+  if (!pool.length) { const next = lad.find(e => e.lvl >= target); pool = next ? lad.filter(e => e.lvl === next.lvl) : lad.filter(e => e.lvl === lad[lad.length - 1].lvl); }
+  return pool[(seed + to) % pool.length].mat;
+}
 function trainCost(id, to) {
   const sk = SKILLS[id], tier = skillTier(id);
-  const group = tier === 'spec' ? 'f2' : sk.cls;
-  const list = Object.keys(SKILLS).filter(k => tier === 'spec' ? skillTier(k) === 'spec' && SPECS[SKILLS[k].cls].cls === SPECS[sk.cls].cls : SKILLS[k].cls === sk.cls);
-  const mat = TRAIN_MATS[group][list.indexOf(id) % TRAIN_MATS[group].length][0];
+  const mat = rankMat(id, to);
   const glim = Math.round(TRAIN_BASE[tier] * Math.pow(TRAIN_GROW, to - 1) / 5) * 5;
   const mats = [];
   const n = Math.round(MAT_BASE * Math.pow(MAT_GROW, to - 1));
@@ -70,7 +87,7 @@ function trainCost(id, to) {
 }
 function canTrain(id) {
   const sk = SKILLS[id], lv = skRaw(id);
-  if (lv >= sk.max || lv >= rankCap(id) || S.lvl < (sk.unlock || 0)) return false;
+  if (lv >= sk.max) return false;
   const c = trainCost(id, lv + 1);
   return S.glim >= c.glim && c.mats.every(([m, n]) => countItem(m) >= n);
 }

@@ -398,7 +398,8 @@ function attackHit() {
 }
 function meleeHit(reach, mult, maxT, col, around, onHit) {
   const x1 = around ? P.x - reach : P.face > 0 ? P.x - 4 : P.x - reach, x2 = around ? P.x + reach : P.face > 0 ? P.x + reach : P.x + 4;
-  const y1 = P.y - 32, y2 = P.y + 6;
+  // in the air, a swing reaches down to monsters below you: a jump attack
+  const y1 = P.y - 32, y2 = P.y + (P.onGround ? 6 : 30);
   let tg = mobs.filter(m => !m.dead && m.appear <= 0 && m.x + m.w / 2 > x1 && m.x - m.w / 2 < x2 && (m.d.ai === 'float' ? m.y + m.h / 2 > y1 && m.y - m.h / 2 < y2 : m.y > y1 && m.y - m.h < y2));
   tg.sort((a, b) => Math.abs(a.x - P.x) - Math.abs(b.x - P.x));
   for (const m of tg.slice(0, maxT)) { if (hitMob(m, mult) && onHit) onHit(m); }
@@ -578,7 +579,7 @@ function updatePlayer(dt) {
   }
   // interaction comes before climbing: up at a door, a person or a lantern
   p.hint = nearInteract();
-  if (press.up && p.hint && p.state !== 'climb') { interact(p.hint); press.up = false; return; }
+  if ((press.up || press.interact) && p.hint && p.state !== 'climb') { interact(p.hint); press.up = false; press.interact = false; return; }
 
   if (p.state === 'climb') {
     const r = p.rope, v = (D ? 1 : 0) - (U ? 1 : 0);
@@ -618,7 +619,7 @@ function updatePlayer(dt) {
   if (p.onGround) { p.vx = approach(p.vx, target, 1600 * dt); if (dir && p.atkT <= 0) p.face = dir; }
   else if (dir) { p.vx = approach(p.vx, target, 420 * dt); if (p.atkT <= 0) p.face = dir; }
 
-  if (p.jumpBuf > 0 && (p.onGround || p.coyote > 0) && p.stun <= 0 && !(p.atkT > 0 && p.onGround)) {
+  if (p.jumpBuf > 0 && (p.onGround || p.coyote > 0) && p.stun <= 0) {
     if (D && p.onGround && p.ground && !p.ground.floor) { p.dropSeg = p.ground; p.dropT = 0.3; p.onGround = false; p.ground = null; p.y += 1; p.vy = 20; }
     else { p.vy = -(JUMPV + st.jump * 6); p.onGround = false; p.ground = null; sfx.jump(); }
     p.jumpBuf = 0; p.coyote = 0;

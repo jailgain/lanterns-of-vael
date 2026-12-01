@@ -98,7 +98,8 @@ function drawHUD() {
     } else if (v && v.startsWith('it:')) {
       const id = v.slice(3); ctx.drawImage(itemIcon(idef(id)), x + 4, y + 3); const c = countItem(id); text(ctx, String(c), x + sz - 2, y + sz - 6, c ? '#f4f4f4' : '#e43b44', 1, 'right');
     }
-    if (!isTouch) text(ctx, KEY_NAMES[k][1], x + 2, y + 2, '#94b0c2', 1, 'left', null);
+    if (padOn) { const pk = padKeyOf(k); if (pk) text(ctx, pk, x + 2, y + 2, '#94b0c2', 1, 'left', null); }
+    else if (!isTouch) text(ctx, KEY_NAMES[k][1], x + 2, y + 2, '#94b0c2', 1, 'left', null);
     HUD_HITS.push({ x, y, w: sz, h: sz, fn: () => { if (S.binds[k]) press[k] = true; else openPanel('keys', { slot: k }); } });
   });
   // log, above the hotbar

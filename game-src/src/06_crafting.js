@@ -42,7 +42,7 @@ R('scribe', 'scroll_steady', 1, [['torn_page', 3], ['root_knot', 1]], 80, 12);
 R('scribe', 'scroll_bold', 1, [['torn_page', 6], ['hush_ash', 3], ['golem_core', 2]], 600, 18);
 R('scribe', 'clean_slate', 1, [['bark_plate', 5], ['moon_dust', 5], ['hush_ash', 5]], 2000, 20);
 
-function canCraft(r) { return S.lvl >= r.lvl && S.glim >= r.glim && r.needs.every(([id, n]) => countItem(id) >= n); }
+function canCraft(r) { return S.glim >= r.glim && r.needs.every(([id, n]) => countItem(id) >= n); }
 function craft(id) {
   const r = RECIPES.find(x => x.id === id); if (!r || !canCraft(r)) return;
   for (const [it, n] of r.needs) removeItem(it, n);
