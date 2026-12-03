@@ -91,7 +91,7 @@ function loadMap(id, how) {
     M.dyn.puzzle = tops.map(sg => ({ x: Math.round((sg.x1 + sg.x2) / 2), y: sg.y, lit: !!S.flags.lampHeart }));
   }
   if (SNUFF_LANTERNS[id] && questActive('m9') && !S.flags[SNUFF_LANTERNS[id]]) { const t = topSeg(M); M.dyn.snuff = { x: Math.round((t.x1 + t.x2) / 2), y: t.y, flag: SNUFF_LANTERNS[id] }; }
-  f2OnLoad();
+  f2OnLoad(); musicForMap();
   if (M.travel) { if (!S.travel[id]) { S.travel[id] = true; after(1.2, () => toast('LANTERN LIT', '#ffcd75', 'FAST TRAVEL POINT: ' + M.name.toUpperCase())); } S.town = id; }
   else S.town = M.town || S.town;
   if (id === 'k1' && fromMap === 'd7' && !S.flags.bridgeBurnt) { S.flags.bridgeBurnt = true; after(1.5, () => { toast('THE BRIDGE BURNS', '#ef7d57', 'THERE IS NO WAY BACK TO DRIFTWOOD ISLE FOR NOW'); sfx.ko(); }); }
@@ -359,12 +359,27 @@ function nearestMob(x, y, range, exclude) {
   for (const m of mobs) { if (m.dead || m.appear > 0 || (exclude && exclude.has(m))) continue; const d = Math.hypot(m.x - x, (m.d.ai === 'float' ? m.y : m.y - m.h / 2) - y); if (d < bd) { bd = d; best = m; } }
   return best;
 }
+// Auto-aim: a shot heads for the nearest enemy within about 30 degrees of straight ahead (up or down),
+// so jump shots hit monsters below and near misses on a nearby platform still land. Volleys stay parallel.
+const AIM_TAN = Math.tan(32 * Math.PI / 180);
+function aimSlope(x, y, face, range) {
+  let best = null, bd = 1e9;
+  for (const m of mobs) {
+    if (m.dead || m.appear > 0 || m.dmgMult === 0 || m.d.dmgMult === 0) continue;
+    const dx = (m.x - x) * face; if (dx < 2 || dx > range + m.w / 2) continue;
+    const ty = m.d.ai === 'float' ? m.y : m.y - Math.min(m.h, 24) / 2, dy = ty - y;
+    if (Math.abs(dy) > dx * AIM_TAN + 6) continue;
+    if (dx < bd) { bd = dx; best = dy / dx; }
+  }
+  return best === null ? 0 : clamp(best, -AIM_TAN, AIM_TAN);
+}
 function shoot(kind, mult, opts = {}, copy) {
   const y = P.y - 13 + (opts.dy || 0);
   const speeds = { stone: 260, arrow: 330, knife: 300, bolt: 220, ember: 200, chain: 260, star: 320 };
   const ranges = { stone: 150, arrow: 210, knife: 160, bolt: 110, ember: 180, chain: 160, star: 190 };
   const sp = speeds[kind];
-  projs.push({ owner: 'p', kind, x: P.x + P.face * 8, y: y + (copy ? -6 : 0), vx: P.face * sp, vy: opts.vy || 0, life: (opts.range || ranges[kind]) / sp, mult, home: opts.home !== undefined ? opts.home : (kind === 'bolt' || kind === 'ember' || kind === 'chain'), hits: new Set(), chain: opts.chain || 0, pierce: !!opts.pierce, explode: opts.explode, knock: opts.knock, ghost: !!copy });
+  const slope = opts.vy !== undefined ? 0 : aimSlope(P.x, P.y - 13, P.face, opts.range || ranges[kind]);
+  projs.push({ owner: 'p', kind, x: P.x + P.face * 8, y: y + (copy ? -6 : 0), vx: P.face * sp / Math.hypot(1, slope), vy: opts.vy !== undefined ? opts.vy : sp * slope / Math.hypot(1, slope), life: (opts.range || ranges[kind]) / sp, mult, home: opts.home !== undefined ? opts.home : (kind === 'bolt' || kind === 'ember' || kind === 'chain'), hits: new Set(), chain: opts.chain || 0, pierce: !!opts.pierce, explode: opts.explode, knock: opts.knock, ghost: !!copy });
   if (!copy && ST.partner && (kind === 'star' || kind === 'knife')) after(0.08, () => shoot(kind, mult * ST.partner, opts, true));
   if (!copy && ST.partnerArrow && kind === 'arrow') after(0.1, () => shoot(kind, mult * ST.partnerArrow, opts, true));
 }
@@ -385,7 +400,7 @@ function attackHit() {
   else if (k === 'ember_bolt') { shoot('ember', sk.mult(lv)); sfx.magic(); }
   else if (k === 'chain_spark') { shoot('chain', sk.mult(lv), { chain: sk.targets(lv) - 1 }); sfx.magic(); }
   else if (k === 'twin_shot') { shoot('arrow', sk.mult(lv), { dy: -2 }); after(0.08, () => shoot('arrow', sk.mult(lv), { dy: 2 })); sfx.shoot(); }
-  else if (k === 'fan_of_knives') { for (const vy of [-45, 0, 45]) shoot('knife', sk.mult(lv), { vy }); sfx.shoot(); }
+  else if (k === 'fan_of_knives') { [-5, 0, 5].forEach((dy, i) => after(i * 0.04, () => shoot('knife', sk.mult(lv), { dy }))); sfx.shoot(); }
   else if (k === 'arrow_rain') {
     const x0 = P.x + P.face * 20, x1 = P.x + P.face * (20 + sk.reach), lo = Math.min(x0, x1), hi = Math.max(x0, x1), py = P.y;
     for (let i = 0; i < 16; i++) parts.push({ x: rnd(lo, hi), y: py - 90 - rnd(0, 40), vx: 0, vy: 380, t: 0, life: 0.3, col: '#c28569', g: 0, streak: true });
@@ -400,7 +415,7 @@ function attackHit() {
 function meleeHit(reach, mult, maxT, col, around, onHit) {
   const x1 = around ? P.x - reach : P.face > 0 ? P.x - 4 : P.x - reach, x2 = around ? P.x + reach : P.face > 0 ? P.x + reach : P.x + 4;
   // in the air, a swing reaches down to monsters below you: a jump attack
-  const y1 = P.y - 32, y2 = P.y + (P.onGround ? 6 : 30);
+  const y1 = P.y - 32, y2 = P.y + (P.onGround ? 6 : 44);
   let tg = mobs.filter(m => !m.dead && m.appear <= 0 && m.x + m.w / 2 > x1 && m.x - m.w / 2 < x2 && (m.d.ai === 'float' ? m.y + m.h / 2 > y1 && m.y - m.h / 2 < y2 : m.y > y1 && m.y - m.h < y2));
   tg.sort((a, b) => Math.abs(a.x - P.x) - Math.abs(b.x - P.x));
   for (const m of tg.slice(0, maxT)) { if (hitMob(m, mult) && onHit) onHit(m); }
@@ -625,7 +640,7 @@ function updatePlayer(dt) {
     else { p.vy = -(JUMPV + st.jump * 6); p.onGround = false; p.ground = null; sfx.jump(); }
     p.jumpBuf = 0; p.coyote = 0;
   } else if (p.jumpBuf > 0 && !p.onGround && !p.doubleUsed && skLv('shadow_hop') && p.stun <= 0) {
-    p.doubleUsed = true; p.jumpBuf = 0; p.vy = -240; p.vx = p.face * (spd + 30 + 4 * skLv('shadow_hop')); sfx.jump();
+    p.doubleUsed = true; p.jumpBuf = 0; p.vy = -295; p.vx = p.face * (spd + 30 + 4 * skLv('shadow_hop')); sfx.jump();
     burst(p.x, p.y, 10, '#566c86', 40, 0.4, 0);
   }
   if (p.vaultT > 0) p.vaultT -= dt;

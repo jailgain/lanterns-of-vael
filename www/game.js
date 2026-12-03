@@ -11,7 +11,7 @@ let ZOOM = (() => { const z = +(localStorage.getItem('vael_zoom') || 1); return 
 const STEP = 1 / 120;
 const FIRST_JOB = 8;
 const SESSION = { t: 0, xp: [] };   // this sitting: play time and recent EXP gains
-const SPEED = 85, JUMPV = 290, GRAV = 1700, FALLX = 1.35, MAXFALL = 520, CLIMB = 55;
+const SPEED = 85, JUMPV = 362, GRAV = 1700, FALLX = 1.35, MAXFALL = 520, CLIMB = 55;
 const isTouch = ('ontouchstart' in window) || navigator.maxTouchPoints > 0;
 if (isTouch) document.body.classList.add('touch');
 
@@ -489,7 +489,8 @@ const weaponAtLevel = L => L < 5 ? 15 : L < 10 ? 24 : L < 15 ? 30 : L < 20 ? 40 
 // The level base means moving points out of your main stat costs less damage than it used to.
 const statPower = (L, main, sec) => (8 * L + 3 * main + sec) / 100;
 function basicHitAt(L) { const main = 12 + 4 * (L - 1), sec = 5 + (L - 1); return 0.9 * weaponAtLevel(L) * statPower(L, main, sec); }
-const mobHP = L => Math.round(3 * basicHitAt(L));
+// 4.5 basic hits: a basic attack is the fallback, skills are the main way to fight (MapleStory-style)
+const mobHP = L => Math.round(4.5 * basicHitAt(L));
 const mobDMG = L => Math.round(4 + 1.6 * L);
 const mobXP = L => Math.round(3 + 1.6 * Math.pow(L, 1.35));
 const MON = {};
@@ -573,40 +574,40 @@ function statEffect(k, n) {
 // lv is the skill's level (1..max). Numbers are written to be readable on a tooltip.
 const SKILLS = {
   power_swing: { cls: 'castaway', name: 'Power Swing', kind: 'attack', max: 10, unlock: 3, mp: lv => 6 + Math.floor(lv / 3),
-    mult: lv => 1.25 + 0.05 * lv, targets: () => 3, reach: 44, desc: lv => `A wide swing that hits up to 3 enemies for ${pc(1.25 + 0.05 * lv)} damage.` },
+    mult: lv => 2 + 0.065 * lv, targets: () => 3, reach: 44, desc: lv => `A wide swing that hits up to 3 enemies for ${pc(2 + 0.065 * lv)} damage.` },
   // Vanguard
   cleave: { cls: 'vanguard', name: 'Cleave', kind: 'attack', max: 10, unlock: 8, mp: lv => 4 + Math.floor(lv / 3), cd: 0.1,
-    mult: lv => 1.4 + 0.1 * lv, targets: () => 3, reach: 42, desc: lv => `Hit up to 3 enemies in front for ${pc(1.4 + 0.1 * lv)} damage.` },
+    mult: lv => 2.25 + 0.13 * lv, targets: () => 3, reach: 42, desc: lv => `Hit up to 3 enemies in front for ${pc(2.25 + 0.13 * lv)} damage.` },
   charge: { cls: 'vanguard', name: 'Bulwark Charge', kind: 'move', max: 10, unlock: 8, mp: () => 8, cd: lv => 3 - lv * 0.1,
-    mult: lv => 1.2 + 0.08 * lv, targets: () => 4, dist: lv => 60 + lv * 3, desc: lv => `Dash ${60 + lv * 3}px forward, hitting up to 4 enemies for ${pc(1.2 + 0.08 * lv)} and knocking them back.` },
+    mult: lv => 1.9 + 0.104 * lv, targets: () => 4, dist: lv => 60 + lv * 3, desc: lv => `Dash ${60 + lv * 3}px forward, hitting up to 4 enemies for ${pc(1.9 + 0.104 * lv)} and knocking them back.` },
   iron_skin: { cls: 'vanguard', name: 'Iron Skin', kind: 'buff', max: 10, unlock: 8, mp: () => 10, cd: 1,
     dur: lv => 60 + 6 * lv, desc: lv => `Defence +${5 + 2 * lv} for ${60 + 6 * lv} seconds.` },
   toughness: { cls: 'vanguard', name: 'Toughness', kind: 'passive', max: 10, unlock: 8, desc: lv => `Maximum HP +${4 * lv}%.` },
   ground_slam: { cls: 'vanguard', name: 'Ground Slam', kind: 'attack', max: 10, unlock: 20, mp: lv => 14 + lv, cd: 1.8,
-    mult: lv => 1.8 + 0.15 * lv, targets: () => 6, reach: 64, around: true, desc: lv => `Slam the ground, hitting up to 6 enemies on both sides for ${pc(1.8 + 0.15 * lv)}.` },
+    mult: lv => 2.9 + 0.195 * lv, targets: () => 6, reach: 64, around: true, desc: lv => `Slam the ground, hitting up to 6 enemies on both sides for ${pc(2.9 + 0.195 * lv)}.` },
   // Arcanist
   ember_bolt: { cls: 'arcanist', name: 'Ember Bolt', kind: 'attack', max: 10, unlock: 8, mp: lv => 5 + Math.floor(lv / 3), cd: 0.1,
-    mult: lv => 1.6 + 0.15 * lv, desc: lv => `A homing bolt of lantern fire for ${pc(1.6 + 0.15 * lv)} damage.` },
+    mult: lv => 2.55 + 0.195 * lv, desc: lv => `A homing bolt of lantern fire for ${pc(2.55 + 0.195 * lv)} damage.` },
   blink: { cls: 'arcanist', name: 'Blink', kind: 'move', max: 10, unlock: 8, mp: lv => 8 - Math.floor(lv / 3), cd: lv => 1.2 - lv * 0.05,
     dist: lv => 60 + 4 * lv, desc: lv => `Teleport ${60 + 4 * lv}px in the direction you face. Works in the air.` },
   mana_ward: { cls: 'arcanist', name: 'Mana Ward', kind: 'buff', max: 10, unlock: 8, mp: () => 12, cd: 1,
     dur: lv => 120, desc: lv => `For 120 seconds, ${30 + 3 * lv}% of damage taken comes off MP instead of HP.` },
   deep_well: { cls: 'arcanist', name: 'Deep Well', kind: 'passive', max: 10, unlock: 8, desc: lv => `Maximum MP +${3 * lv}%, MP recovery +${(0.15 * lv).toFixed(2)} per second.` },
   chain_spark: { cls: 'arcanist', name: 'Chain Spark', kind: 'attack', max: 10, unlock: 20, mp: lv => 12 + lv, cd: 0.6,
-    mult: lv => 1.3 + 0.12 * lv, targets: lv => 3 + Math.floor(lv / 4), desc: lv => `A spark that jumps between up to ${3 + Math.floor(lv / 4)} enemies for ${pc(1.3 + 0.12 * lv)} each.` },
+    mult: lv => 2.1 + 0.156 * lv, targets: lv => 3 + Math.floor(lv / 4), desc: lv => `A spark that jumps between up to ${3 + Math.floor(lv / 4)} enemies for ${pc(2.1 + 0.156 * lv)} each.` },
   // Ranger
   twin_shot: { cls: 'ranger', name: 'Twin Shot', kind: 'attack', max: 10, unlock: 8, mp: lv => 4 + Math.floor(lv / 3), cd: 0.1,
-    mult: lv => 1.0 + 0.08 * lv, desc: lv => `Fire two arrows, each for ${pc(1.0 + 0.08 * lv)} damage.` },
+    mult: lv => 1.6 + 0.104 * lv, desc: lv => `Fire two arrows, each for ${pc(1.6 + 0.104 * lv)} damage.` },
   vault: { cls: 'ranger', name: 'Vault', kind: 'move', max: 10, unlock: 8, mp: () => 5, cd: lv => 1.6 - lv * 0.05,
     dist: lv => 55 + 3 * lv, desc: lv => `Backflip ${55 + 3 * lv}px away while still facing forward.` },
   steady_aim: { cls: 'ranger', name: 'Steady Aim', kind: 'buff', max: 10, unlock: 8, mp: () => 10, cd: 1,
     dur: lv => 90, desc: lv => `Critical chance +${10 + 2 * lv}% for 90 seconds.` },
   bow_mastery: { cls: 'ranger', name: 'Bow Mastery', kind: 'passive', max: 10, unlock: 8, desc: lv => `Damage +${3 * lv}%, and fewer misses against stronger monsters.` },
   arrow_rain: { cls: 'ranger', name: 'Arrow Rain', kind: 'attack', max: 10, unlock: 20, mp: lv => 14 + lv, cd: 1.8,
-    mult: lv => 1.5 + 0.12 * lv, targets: () => 6, reach: 90, desc: lv => `Arrows fall on a patch in front of you, hitting up to 6 enemies for ${pc(1.5 + 0.12 * lv)}.` },
+    mult: lv => 2.4 + 0.156 * lv, targets: () => 6, reach: 90, desc: lv => `Arrows fall on a patch in front of you, hitting up to 6 enemies for ${pc(2.4 + 0.156 * lv)}.` },
   // Shade
   fan_of_knives: { cls: 'shade', name: 'Fan of Knives', kind: 'attack', max: 10, unlock: 8, mp: lv => 5 + Math.floor(lv / 3), cd: 0.1,
-    mult: lv => 0.9 + 0.07 * lv, desc: lv => `Throw three knives in a spread, each for ${pc(0.9 + 0.07 * lv)}.` },
+    mult: lv => 1.45 + 0.091 * lv, desc: lv => `Throw three knives in parallel lines, each for ${pc(1.45 + 0.091 * lv)}.` },
   shadow_hop: { cls: 'shade', name: 'Shadow Hop', kind: 'passive', max: 10, unlock: 8, desc: lv => `Press jump in mid-air to jump again, carrying you ${30 + 4 * lv}px further.` },
   smoke_step: { cls: 'shade', name: 'Smoke Step', kind: 'buff', max: 10, unlock: 8, mp: () => 10, cd: 1,
     dur: lv => 90, desc: lv => `${10 + 2 * lv}% chance to dodge attacks for 90 seconds.` },
@@ -1572,66 +1573,66 @@ const SPECS = {
 function SK(id, o) { SKILLS[id] = Object.assign({ max: 10, unlock: 30 }, o); }
 const pct = x => Math.round(x * 100) + '%';
 // ---- Bastion
-SK('shield_bash', { cls: 'bastion', name: 'Shield Bash', kind: 'attack', mp: lv => 10 + lv, cd: 0.5, desc: lv => `Bash up to 2 enemies for ${pct(2.2 + 0.12 * lv)} and stun them for ${(1 + lv * 0.1).toFixed(1)}s.`,
-  fx: lv => fxMelee(36, 2.2 + 0.12 * lv, 2, '#c9ccd6', false, m => stunMob(m, 1 + lv * 0.1)) });
+SK('shield_bash', { cls: 'bastion', name: 'Shield Bash', kind: 'attack', mp: lv => 10 + lv, cd: 0.5, desc: lv => `Bash up to 2 enemies for ${pct(3.5 + 0.156 * lv)} and stun them for ${(1 + lv * 0.1).toFixed(1)}s.`,
+  fx: lv => fxMelee(36, 3.5 + 0.156 * lv, 2, '#c9ccd6', false, m => stunMob(m, 1 + lv * 0.1)) });
 SK('taunt_roar', { cls: 'bastion', name: 'Taunting Roar', kind: 'buff', mp: () => 18, cd: 1, dur: () => 60, desc: lv => `Defence +${10 + 2 * lv}% for 60s, and nearby monsters turn on you.`, buff: lv => ({ defPct: 10 + 2 * lv }) });
 SK('guardian', { cls: 'bastion', name: 'Guardian', kind: 'passive', desc: lv => `Defence +${3 * lv}%, maximum HP +${2 * lv}%.`, passive: lv => ({ defPct: 3 * lv, hpPct: 2 * lv }) });
 SK('rampart', { cls: 'bastion', name: 'Rampart', kind: 'buff', mp: () => 22, cd: 1, dur: () => 45, desc: lv => `Reflect ${15 + 2 * lv}% of damage taken back at the attacker for 45s.`, buff: lv => ({ reflect: 15 + 2 * lv }) });
-SK('bulwark_slam', { cls: 'bastion', name: 'Bulwark Slam', kind: 'attack', unlock: 32, mp: lv => 24 + lv, cd: 2.5, desc: lv => `Slam the ground: up to 6 enemies on both sides take ${pct(2.4 + 0.15 * lv)} and are stunned for 2s.`,
-  fx: lv => { fxMelee(70, 2.4 + 0.15 * lv, 6, '#ffcd75', true, m => stunMob(m, 2)); shake = 5; sfx.stomp(); } });
+SK('bulwark_slam', { cls: 'bastion', name: 'Bulwark Slam', kind: 'attack', unlock: 32, mp: lv => 24 + lv, cd: 2.5, desc: lv => `Slam the ground: up to 6 enemies on both sides take ${pct(3.85 + 0.195 * lv)} and are stunned for 2s.`,
+  fx: lv => { fxMelee(70, 3.85 + 0.195 * lv, 6, '#ffcd75', true, m => stunMob(m, 2)); shake = 5; sfx.stomp(); } });
 // ---- Reaver
-SK('reaving_sweep', { cls: 'reaver', name: 'Reaving Sweep', kind: 'attack', mp: lv => 10 + lv, cd: 0.3, desc: lv => `A huge sweep that hits up to 6 enemies in front for ${pct(1.8 + 0.1 * lv)}.`, fx: lv => fxMelee(58, 1.8 + 0.1 * lv, 6, '#e43b44') });
+SK('reaving_sweep', { cls: 'reaver', name: 'Reaving Sweep', kind: 'attack', mp: lv => 10 + lv, cd: 0.3, desc: lv => `A huge sweep that hits up to 6 enemies in front for ${pct(2.9 + 0.13 * lv)}.`, fx: lv => fxMelee(58, 2.9 + 0.13 * lv, 6, '#e43b44') });
 SK('bloodlust', { cls: 'reaver', name: 'Bloodlust', kind: 'buff', mp: () => 16, cd: 1, dur: () => 60, desc: lv => `Damage +${15 + lv}% but defence -10% for 60s.`, buff: lv => ({ dmgPct: 15 + lv, defPct: -10 }) });
 SK('two_hand', { cls: 'reaver', name: 'Two-Hand Mastery', kind: 'passive', desc: lv => `Damage +${3 * lv}%, critical chance +${lv}%.`, passive: lv => ({ dmgPct: 3 * lv, crit: lv }) });
-SK('leap_strike', { cls: 'reaver', name: 'Leap Strike', kind: 'move', mp: () => 14, cd: lv => 3 - lv * 0.1, dist: lv => 80 + 3 * lv, desc: lv => `Leap ${80 + 3 * lv}px forward and crash down, hitting up to 5 enemies for ${pct(2 + 0.12 * lv)}.`,
-  fx: lv => { P.vx = P.face * (80 + 3 * lv) / 0.45; P.vy = -220; P.onGround = false; P.ground = null; P.vaultT = 0.45; P.landFx = () => { fxArea(P.x, P.y - 10, 50, 2 + 0.12 * lv, 5, null, '#e43b44'); shake = 4; sfx.stomp(); }; sfx.jump(); } });
-SK('whirlwind', { cls: 'reaver', name: 'Whirlwind', kind: 'attack', unlock: 32, mp: lv => 26 + lv, cd: 2, desc: lv => `Spin three times, each spin hitting up to 6 enemies around you for ${pct(1 + 0.08 * lv)}.`,
-  fx: lv => { for (let i = 0; i < 3; i++) after(i * 0.16, () => fxMelee(60, 1 + 0.08 * lv, 6, '#e43b44', true)); } });
+SK('leap_strike', { cls: 'reaver', name: 'Leap Strike', kind: 'move', mp: () => 14, cd: lv => 3 - lv * 0.1, dist: lv => 80 + 3 * lv, desc: lv => `Leap ${80 + 3 * lv}px forward and crash down, hitting up to 5 enemies for ${pct(3.2 + 0.156 * lv)}.`,
+  fx: lv => { P.vx = P.face * (80 + 3 * lv) / 0.45; P.vy = -220; P.onGround = false; P.ground = null; P.vaultT = 0.45; P.landFx = () => { fxArea(P.x, P.y - 10, 50, 3.2 + 0.156 * lv, 5, null, '#e43b44'); shake = 4; sfx.stomp(); }; sfx.jump(); } });
+SK('whirlwind', { cls: 'reaver', name: 'Whirlwind', kind: 'attack', unlock: 32, mp: lv => 26 + lv, cd: 2, desc: lv => `Spin three times, each spin hitting up to 6 enemies around you for ${pct(1.6 + 0.104 * lv)}.`,
+  fx: lv => { for (let i = 0; i < 3; i++) after(i * 0.16, () => fxMelee(60, 1.6 + 0.104 * lv, 6, '#e43b44', true)); } });
 // ---- Pyromancer
-SK('fireball', { cls: 'pyromancer', name: 'Fireball', kind: 'attack', mp: lv => 12 + lv, cd: 0.3, desc: lv => `A homing fireball that explodes on the first enemy, hitting up to 4 for ${pct(2.2 + 0.14 * lv)}.`,
-  fx: lv => { fxShot('ember', 0, { explode: { r: 40, mult: 2.2 + 0.14 * lv, max: 4, col: '#ef7d57' } }); sfx.magic(); } });
-SK('flame_wall', { cls: 'pyromancer', name: 'Flame Wall', kind: 'attack', mp: lv => 20 + lv, cd: 3, desc: lv => `Set the ground ahead alight for 4s. Enemies standing in it take ${pct(0.5 + 0.04 * lv)} every half second.`,
-  fx: lv => { addZone(P.x + P.face * 20, P.x + P.face * 110, P.y, 4, 0.5 + 0.04 * lv, 6, '#ef7d57'); sfx.magic(); } });
+SK('fireball', { cls: 'pyromancer', name: 'Fireball', kind: 'attack', mp: lv => 12 + lv, cd: 0.3, desc: lv => `A homing fireball that explodes on the first enemy, hitting up to 4 for ${pct(3.5 + 0.182 * lv)}.`,
+  fx: lv => { fxShot('ember', 0, { explode: { r: 40, mult: 3.5 + 0.182 * lv, max: 4, col: '#ef7d57' } }); sfx.magic(); } });
+SK('flame_wall', { cls: 'pyromancer', name: 'Flame Wall', kind: 'attack', mp: lv => 20 + lv, cd: 3, desc: lv => `Set the ground ahead alight for 4s. Enemies standing in it take ${pct(0.8 + 0.052 * lv)} every half second.`,
+  fx: lv => { addZone(P.x + P.face * 20, P.x + P.face * 110, P.y, 4, 0.8 + 0.052 * lv, 6, '#ef7d57'); sfx.magic(); } });
 SK('kindling', { cls: 'pyromancer', name: 'Kindling', kind: 'passive', desc: lv => `Damage +${3 * lv}%.`, passive: lv => ({ dmgPct: 3 * lv }) });
 SK('heat_haze', { cls: 'pyromancer', name: 'Heat Haze', kind: 'buff', mp: () => 16, cd: 1, dur: () => 60, desc: lv => `Critical chance +${10 + lv}% for 60s.`, buff: lv => ({ crit: 10 + lv }) });
-SK('meteor', { cls: 'pyromancer', name: 'Meteor', kind: 'attack', unlock: 32, mp: lv => 34 + lv, cd: 4, desc: lv => `A meteor lands ahead after a moment, hitting up to 8 enemies for ${pct(3.5 + 0.2 * lv)}.`,
-  fx: lv => { const x = P.x + P.face * 80, y = P.y; for (let i = 0; i < 20; i++) parts.push({ x: x - 40 + Math.random() * 20, y: y - 160 + i * 6, vx: 40, vy: 200, t: 0, life: 0.5, col: '#ffcd75', g: 0 }); after(0.6, () => { fxArea(x, y - 10, 60, 3.5 + 0.2 * lv, 8, null, '#ef7d57'); shake = 7; sfx.stomp(); }); sfx.magic(); } });
+SK('meteor', { cls: 'pyromancer', name: 'Meteor', kind: 'attack', unlock: 32, mp: lv => 34 + lv, cd: 4, desc: lv => `A meteor lands ahead after a moment, hitting up to 8 enemies for ${pct(5.6 + 0.26 * lv)}.`,
+  fx: lv => { const x = P.x + P.face * 80, y = P.y; for (let i = 0; i < 20; i++) parts.push({ x: x - 40 + Math.random() * 20, y: y - 160 + i * 6, vx: 40, vy: 200, t: 0, life: 0.5, col: '#ffcd75', g: 0 }); after(0.6, () => { fxArea(x, y - 10, 60, 5.6 + 0.26 * lv, 8, null, '#ef7d57'); shake = 7; sfx.stomp(); }); sfx.magic(); } });
 // ---- Lumen Cleric
-SK('holy_light', { cls: 'cleric', name: 'Holy Light', kind: 'attack', mp: lv => 12 + lv, cd: 0.4, desc: lv => `A burst of light around you hits up to 5 enemies for ${pct(1.8 + 0.1 * lv)} and heals you ${2 + Math.floor(lv / 3)}% HP.`,
-  fx: lv => { fxArea(P.x, P.y - 12, 60, 1.8 + 0.1 * lv, 5, null, '#fff6c9'); healPct((2 + Math.floor(lv / 3)) / 100); sfx.magic(); } });
+SK('holy_light', { cls: 'cleric', name: 'Holy Light', kind: 'attack', mp: lv => 12 + lv, cd: 0.4, desc: lv => `A burst of light around you hits up to 5 enemies for ${pct(2.9 + 0.13 * lv)} and heals you ${2 + Math.floor(lv / 3)}% HP.`,
+  fx: lv => { fxArea(P.x, P.y - 12, 60, 2.9 + 0.13 * lv, 5, null, '#fff6c9'); healPct((2 + Math.floor(lv / 3)) / 100); sfx.magic(); } });
 SK('heal', { cls: 'cleric', name: 'Heal', kind: 'buff', mp: lv => 20 + lv, cd: lv => 4 - lv * 0.1, dur: () => 0.1, desc: lv => `Heal ${25 + 2 * lv}% of your HP.`, fx: lv => { healPct((25 + 2 * lv) / 100); sfx.pot(); } });
 SK('blessing', { cls: 'cleric', name: 'Blessing', kind: 'buff', mp: () => 20, cd: 1, dur: () => 120, desc: lv => `Weapon attack +${4 + lv} and defence +${6 + 2 * lv} for 120s.`, buff: lv => ({ att: 4 + lv, def: 6 + 2 * lv }) });
 SK('lumen_mastery', { cls: 'cleric', name: 'Lumen Mastery', kind: 'passive', desc: lv => `Damage +${2 * lv}%, MP recovery +${(0.2 * lv).toFixed(1)} per second.`, passive: lv => ({ dmgPct: 2 * lv, mpRegen: 0.2 * lv }) });
-SK('sanctuary', { cls: 'cleric', name: 'Sanctuary', kind: 'attack', unlock: 32, mp: lv => 34 + lv, cd: 4, desc: lv => `Holy ground: up to 6 enemies within 80px take ${pct(2.2 + 0.15 * lv)}, and you heal 15%.`,
-  fx: lv => { fxArea(P.x, P.y - 12, 80, 2.2 + 0.15 * lv, 6, null, '#fff6c9'); healPct(0.15); sfx.lantern(); } });
+SK('sanctuary', { cls: 'cleric', name: 'Sanctuary', kind: 'attack', unlock: 32, mp: lv => 34 + lv, cd: 4, desc: lv => `Holy ground: up to 6 enemies within 80px take ${pct(3.5 + 0.195 * lv)}, and you heal 15%.`,
+  fx: lv => { fxArea(P.x, P.y - 12, 80, 3.5 + 0.195 * lv, 6, null, '#fff6c9'); healPct(0.15); sfx.lantern(); } });
 // ---- Warden
-SK('piercing_arrow', { cls: 'warden', name: 'Piercing Arrow', kind: 'attack', mp: lv => 10 + lv, cd: 0.3, desc: lv => `An arrow that passes through every enemy in a line for ${pct(2 + 0.12 * lv)}.`, fx: lv => { fxShot('arrow', 2 + 0.12 * lv, { pierce: true, range: 280 }); sfx.shoot(); } });
-SK('strafe', { cls: 'warden', name: 'Strafe', kind: 'attack', mp: lv => 12 + lv, cd: 0.3, desc: lv => `Four rapid arrows, each for ${pct(0.8 + 0.05 * lv)}.`, fx: lv => { for (let i = 0; i < 4; i++) after(i * 0.07, () => fxShot('arrow', 0.8 + 0.05 * lv, { dy: (i % 2) * 2 - 1 })); sfx.shoot(); } });
+SK('piercing_arrow', { cls: 'warden', name: 'Piercing Arrow', kind: 'attack', mp: lv => 10 + lv, cd: 0.3, desc: lv => `An arrow that passes through every enemy in a line for ${pct(3.2 + 0.156 * lv)}.`, fx: lv => { fxShot('arrow', 3.2 + 0.156 * lv, { pierce: true, range: 280 }); sfx.shoot(); } });
+SK('strafe', { cls: 'warden', name: 'Strafe', kind: 'attack', mp: lv => 12 + lv, cd: 0.3, desc: lv => `Four rapid arrows, each for ${pct(1.3 + 0.065 * lv)}.`, fx: lv => { for (let i = 0; i < 4; i++) after(i * 0.07, () => fxShot('arrow', 1.3 + 0.065 * lv, { dy: (i % 2) * 2 - 1 })); sfx.shoot(); } });
 SK('eagle_eye', { cls: 'warden', name: 'Eagle Eye', kind: 'passive', desc: lv => `Critical chance +${lv}%, damage +${2 * lv}%.`, passive: lv => ({ crit: lv, dmgPct: 2 * lv }) });
 SK('focus', { cls: 'warden', name: 'Focus', kind: 'buff', mp: () => 16, cd: 1, dur: () => 90, desc: lv => `Damage +${10 + lv}% for 90s.`, buff: lv => ({ dmgPct: 10 + lv }) });
-SK('arrow_storm', { cls: 'warden', name: 'Storm of Arrows', kind: 'attack', unlock: 32, mp: lv => 30 + lv, cd: 2.5, desc: lv => `Eight arrows in a wide fan, each for ${pct(0.9 + 0.06 * lv)}.`, fx: lv => { for (let i = 0; i < 8; i++) fxShot('arrow', 0.9 + 0.06 * lv, { vy: (i - 3.5) * 22 }); sfx.shoot(); } });
+SK('arrow_storm', { cls: 'warden', name: 'Storm of Arrows', kind: 'attack', unlock: 32, mp: lv => 30 + lv, cd: 2.5, desc: lv => `Eight arrows in a tight wall of parallel lines, each for ${pct(1.45 + 0.078 * lv)}.`, fx: lv => { for (let i = 0; i < 8; i++) after((i % 4) * 0.05, () => fxShot('arrow', 1.45 + 0.078 * lv, { dy: (i - 3.5) * 2.4 })); sfx.shoot(); } });
 // ---- Trapper
-SK('bear_trap', { cls: 'trapper', name: 'Bear Trap', kind: 'attack', mp: lv => 10 + lv, cd: 0.8, desc: lv => `Set a trap ahead (up to 3 at once). It snaps on the first enemy for ${pct(2.5 + 0.15 * lv)} and stuns it for 2s.`,
+SK('bear_trap', { cls: 'trapper', name: 'Bear Trap', kind: 'attack', mp: lv => 10 + lv, cd: 0.8, desc: lv => `Set a trap ahead (up to 3 at once). It snaps on the first enemy for ${pct(4 + 0.195 * lv)} and stuns it for 2s.`,
   fx: lv => addTrap(P.x + P.face * 26, P.y, 'bear', lv) });
-SK('heavy_bolt', { cls: 'trapper', name: 'Heavy Bolt', kind: 'attack', mp: lv => 10 + lv, cd: 0.3, desc: lv => `A crossbow bolt for ${pct(2.4 + 0.14 * lv)} that knocks the target back.`, fx: lv => { fxShot('arrow', 2.4 + 0.14 * lv, { knock: 160 }); sfx.shoot(); } });
-SK('snare_net', { cls: 'trapper', name: 'Snare Net', kind: 'attack', mp: () => 18, cd: 2, desc: lv => `Throw a net: up to 4 enemies ahead are held in place for ${2 + lv * 0.2}s and take ${pct(1 + 0.05 * lv)}.`,
-  fx: lv => fxArea(P.x + P.face * 70, P.y - 10, 45, 1 + 0.05 * lv, 4, m => stunMob(m, 2 + lv * 0.2), '#c28569') });
+SK('heavy_bolt', { cls: 'trapper', name: 'Heavy Bolt', kind: 'attack', mp: lv => 10 + lv, cd: 0.3, desc: lv => `A crossbow bolt for ${pct(3.85 + 0.182 * lv)} that knocks the target back.`, fx: lv => { fxShot('arrow', 3.85 + 0.182 * lv, { knock: 160 }); sfx.shoot(); } });
+SK('snare_net', { cls: 'trapper', name: 'Snare Net', kind: 'attack', mp: () => 18, cd: 2, desc: lv => `Throw a net: up to 4 enemies ahead are held in place for ${2 + lv * 0.2}s and take ${pct(1.6 + 0.065 * lv)}.`,
+  fx: lv => fxArea(P.x + P.face * 70, P.y - 10, 45, 1.6 + 0.065 * lv, 4, m => stunMob(m, 2 + lv * 0.2), '#c28569') });
 SK('instinct', { cls: 'trapper', name: 'Trapper\'s Instinct', kind: 'passive', desc: lv => `Stunned or netted enemies take ${5 * lv}% more damage from you.`, passive: lv => ({ vsStun: 5 * lv }) });
-SK('blast_trap', { cls: 'trapper', name: 'Blast Trap', kind: 'attack', unlock: 32, mp: lv => 28 + lv, cd: 2, desc: lv => `A trap that explodes on contact, hitting up to 6 enemies for ${pct(3 + 0.18 * lv)}.`, fx: lv => addTrap(P.x + P.face * 26, P.y, 'blast', lv) });
+SK('blast_trap', { cls: 'trapper', name: 'Blast Trap', kind: 'attack', unlock: 32, mp: lv => 28 + lv, cd: 2, desc: lv => `A trap that explodes on contact, hitting up to 6 enemies for ${pct(4.8 + 0.234 * lv)}.`, fx: lv => addTrap(P.x + P.face * 26, P.y, 'blast', lv) });
 // ---- Duelist
-SK('twin_fang', { cls: 'duelist', name: 'Twin Fang', kind: 'attack', mp: lv => 8 + lv, cd: 0.1, desc: lv => `Two quick dagger strikes on up to 2 enemies, each for ${pct(1.3 + 0.08 * lv)}.`, fx: lv => { fxMelee(32, 1.3 + 0.08 * lv, 2, '#c9ccd6'); after(0.1, () => fxMelee(32, 1.3 + 0.08 * lv, 2, '#c9ccd6')); } });
-SK('flurry', { cls: 'duelist', name: 'Flurry', kind: 'attack', mp: lv => 12 + lv, cd: 0.4, desc: lv => `Four strikes on one enemy, each for ${pct(0.9 + 0.06 * lv)}.`, fx: lv => { for (let i = 0; i < 4; i++) after(i * 0.07, () => fxMelee(30, 0.9 + 0.06 * lv, 1, '#c9ccd6')); } });
+SK('twin_fang', { cls: 'duelist', name: 'Twin Fang', kind: 'attack', mp: lv => 8 + lv, cd: 0.1, desc: lv => `Two quick dagger strikes on up to 2 enemies, each for ${pct(2.1 + 0.104 * lv)}.`, fx: lv => { fxMelee(32, 2.1 + 0.104 * lv, 2, '#c9ccd6'); after(0.1, () => fxMelee(32, 2.1 + 0.104 * lv, 2, '#c9ccd6')); } });
+SK('flurry', { cls: 'duelist', name: 'Flurry', kind: 'attack', mp: lv => 12 + lv, cd: 0.4, desc: lv => `Four strikes on one enemy, each for ${pct(1.45 + 0.078 * lv)}.`, fx: lv => { for (let i = 0; i < 4; i++) after(i * 0.07, () => fxMelee(30, 1.45 + 0.078 * lv, 1, '#c9ccd6')); } });
 SK('shadow_step', { cls: 'duelist', name: 'Shadow Step', kind: 'move', mp: () => 10, cd: lv => 2.5 - lv * 0.1, dist: () => 0, desc: lv => `Vanish and reappear behind the nearest enemy within ${120 + 5 * lv}px.`,
   fx: lv => { const m = nearestMob(P.x, P.y - 12, 120 + 5 * lv); if (!m) { num(P.x, P.y - 34, 'NO TARGET', 'miss'); return; } burst(P.x, P.y - 12, 14, '#566c86', 40, 0.5, 0); P.x = clamp(m.x - (m.x > P.x ? -1 : 1) * (m.w / 2 + 8), 8, M.w - 8); P.face = m.x > P.x ? 1 : -1; P.invuln = Math.max(P.invuln, 0.4); sfx.blink(); burst(P.x, P.y - 12, 14, '#566c86', 40, 0.5, 0); } });
 SK('dagger_mastery', { cls: 'duelist', name: 'Dagger Mastery', kind: 'passive', desc: lv => `Damage +${3 * lv}%, critical damage +${5 * lv}%.`, passive: lv => ({ dmgPct: 3 * lv, critDmg: 0.05 * lv }) });
-SK('assassinate', { cls: 'duelist', name: 'Assassinate', kind: 'attack', unlock: 32, mp: lv => 30 + lv, cd: 4, desc: lv => `One enormous strike for ${pct(5 + 0.3 * lv)} on a single enemy.`, fx: lv => fxMelee(34, 5 + 0.3 * lv, 1, '#e43b44') });
+SK('assassinate', { cls: 'duelist', name: 'Assassinate', kind: 'attack', unlock: 32, mp: lv => 30 + lv, cd: 4, desc: lv => `One enormous strike for ${pct(8 + 0.39 * lv)} on a single enemy.`, fx: lv => fxMelee(34, 8 + 0.39 * lv, 1, '#e43b44') });
 // ---- Starthrower
-SK('star_volley', { cls: 'starthrower', name: 'Star Volley', kind: 'attack', mp: lv => 8 + lv, cd: 0.1, desc: lv => `Throw three stars in a line, each for ${pct(1.1 + 0.07 * lv)}, out to 240px.`, fx: lv => { for (let i = 0; i < 3; i++) after(i * 0.06, () => fxShot('star', 1.1 + 0.07 * lv, { range: 240 })); sfx.shoot(); } });
-SK('ricochet', { cls: 'starthrower', name: 'Ricochet Star', kind: 'attack', mp: lv => 12 + lv, cd: 0.4, desc: lv => `A star that bounces between up to ${4 + Math.floor(lv / 4)} enemies for ${pct(1.3 + 0.08 * lv)} each.`, fx: lv => { fxShot('star', 1.3 + 0.08 * lv, { chain: 3 + Math.floor(lv / 4), home: true }); sfx.shoot(); } });
+SK('star_volley', { cls: 'starthrower', name: 'Star Volley', kind: 'attack', mp: lv => 8 + lv, cd: 0.1, desc: lv => `Throw three stars in a line, each for ${pct(1.75 + 0.091 * lv)}, out to 240px.`, fx: lv => { for (let i = 0; i < 3; i++) after(i * 0.06, () => fxShot('star', 1.75 + 0.091 * lv, { range: 240 })); sfx.shoot(); } });
+SK('ricochet', { cls: 'starthrower', name: 'Ricochet Star', kind: 'attack', mp: lv => 12 + lv, cd: 0.4, desc: lv => `A star that bounces between up to ${4 + Math.floor(lv / 4)} enemies for ${pct(2.1 + 0.104 * lv)} each.`, fx: lv => { fxShot('star', 2.1 + 0.104 * lv, { chain: 3 + Math.floor(lv / 4), home: true }); sfx.shoot(); } });
 SK('shadow_partner', { cls: 'starthrower', name: 'Shadow Partner', kind: 'buff', mp: () => 24, cd: 1, dur: () => 60, desc: lv => `A shadow copies your throws for ${30 + 3 * lv}% damage for 60s.`, buff: lv => ({ partner: 0.3 + 0.03 * lv }) });
 SK('star_mastery', { cls: 'starthrower', name: 'Star Mastery', kind: 'passive', desc: lv => `Damage +${3 * lv}%, critical chance +${lv}%.`, passive: lv => ({ dmgPct: 3 * lv, crit: lv }) });
-SK('starfall', { cls: 'starthrower', name: 'Starfall', kind: 'attack', unlock: 32, mp: lv => 30 + lv, cd: 2.5, desc: lv => `Stars rain on the area ahead twice, hitting up to 6 enemies for ${pct(1.2 + 0.08 * lv)} each time.`,
-  fx: lv => { const x = P.x + P.face * 70, y = P.y; for (let k = 0; k < 2; k++) after(0.2 + k * 0.25, () => { for (let i = 0; i < 10; i++) parts.push({ x: x + (Math.random() - 0.5) * 90, y: y - 110, vx: 0, vy: 420, t: 0, life: 0.25, col: '#c9ccd6', g: 0, streak: true }); fxArea(x, y - 10, 50, 1.2 + 0.08 * lv, 6, null, '#c9ccd6'); }); sfx.shoot(); } });
+SK('starfall', { cls: 'starthrower', name: 'Starfall', kind: 'attack', unlock: 32, mp: lv => 30 + lv, cd: 2.5, desc: lv => `Stars rain on the area ahead twice, hitting up to 6 enemies for ${pct(1.9 + 0.104 * lv)} each time.`,
+  fx: lv => { const x = P.x + P.face * 70, y = P.y; for (let k = 0; k < 2; k++) after(0.2 + k * 0.25, () => { for (let i = 0; i < 10; i++) parts.push({ x: x + (Math.random() - 0.5) * 90, y: y - 110, vx: 0, vy: 420, t: 0, life: 0.25, col: '#c9ccd6', g: 0, streak: true }); fxArea(x, y - 10, 50, 1.9 + 0.104 * lv, 6, null, '#c9ccd6'); }); sfx.shoot(); } });
 
 // =====================================================================
 //  gear rule: equipment for levels ending in 5 is crafted, never sold;
@@ -1777,7 +1778,7 @@ function grantCrown(floor) {
 function NS(id, o) { SKILLS[id] = Object.assign({ max: 10 }, o); }
 // Castaway skills: everyone keeps these for good
 NS('stone_toss', { cls: 'castaway', name: 'Stone Toss', kind: 'attack', max: 5, unlock: 1, mp: () => 4,
-  desc: lv => `Throw a stone up to 150px for ${pc(1.0 + 0.1 * lv)} damage.`, fx: lv => { fxShot('stone', 1.0 + 0.1 * lv); sfx.shoot(); } });
+  desc: lv => `Throw a stone up to 150px for ${pc(1.6 + 0.13 * lv)} damage.`, fx: lv => { fxShot('stone', 1.6 + 0.13 * lv); sfx.shoot(); } });
 NS('quick_feet', { cls: 'castaway', name: 'Quick Feet', kind: 'passive', max: 5, unlock: 1, desc: lv => `Walking speed +${2 * lv}.`, passive: lv => ({ speed: 2 * lv }) });
 NS('recovery', { cls: 'castaway', name: 'Recovery', kind: 'passive', max: 5, unlock: 1, desc: lv => `Recover ${(0.4 * lv).toFixed(1)} more HP and ${(0.2 * lv).toFixed(1)} more MP per second.`, passive: lv => ({ hpRegen: 0.4 * lv, mpRegen: 0.2 * lv }) });
 // castaways keep only these three; their training ends by level 8, when they choose a class
@@ -1919,42 +1920,42 @@ const BOOK_CHANCE = 1 / 50;
 function BK(id, o) { SKILLS[id] = Object.assign({ max: 10, book: true, unlock: SPECS[o.cls] ? 42 : 18 }, o); }
 const qline = (lv, mult, n, col) => { const x0 = P.x, f = P.face, y = P.y; for (let i = 0; i < 4; i++) after(i * 0.09, () => { fxArea(x0 + f * (30 + 34 * i), y - 8, 22, mult, n, null, col); burst(x0 + f * (30 + 34 * i), y - 2, 8, col, 60, 0.4, 300); }); shake = 3; sfx.stomp(); };
 // ---- first job
-BK('quake_line', { cls: 'vanguard', name: 'Quake Line', kind: 'attack', mp: lv => 12 + lv, desc: lv => `Drive your blade into the ground: four quakes roll forward, each hitting up to 3 enemies for ${pc(0.9 + 0.05 * lv)}.`, fx: lv => qline(lv, 0.9 + 0.05 * lv, 3, '#c28569') });
-BK('arcane_orb', { cls: 'arcanist', name: 'Arcane Orb', kind: 'attack', mp: lv => 12 + lv, desc: lv => `A slow orb that passes through every enemy in its path for ${pc(1.6 + 0.1 * lv)}.`, fx: lv => { fxShot('bolt', 1.6 + 0.1 * lv, { pierce: true, range: 200, home: false }); sfx.magic(); } });
+BK('quake_line', { cls: 'vanguard', name: 'Quake Line', kind: 'attack', mp: lv => 12 + lv, desc: lv => `Drive your blade into the ground: four quakes roll forward, each hitting up to 3 enemies for ${pc(1.45 + 0.065 * lv)}.`, fx: lv => qline(lv, 1.45 + 0.065 * lv, 3, '#c28569') });
+BK('arcane_orb', { cls: 'arcanist', name: 'Arcane Orb', kind: 'attack', mp: lv => 12 + lv, desc: lv => `A slow orb that passes through every enemy in its path for ${pc(2.55 + 0.13 * lv)}.`, fx: lv => { fxShot('bolt', 2.55 + 0.13 * lv, { pierce: true, range: 200, home: false }); sfx.magic(); } });
 BK('double_draw', { cls: 'ranger', name: 'Double Draw', kind: 'buff', mp: () => 18, dur: () => 60, desc: lv => `For 60s, every arrow you fire is followed by a second for ${30 + 3 * lv}% damage.`, buff: lv => ({ partnerArrow: 0.3 + 0.03 * lv }) });
-BK('smoke_bomb', { cls: 'shade', name: 'Smoke Bomb', kind: 'attack', mp: () => 14, desc: lv => `A burst of smoke around you: up to 4 enemies take ${pc(0.8 + 0.05 * lv)} and are stunned for ${(1.2 + 0.08 * lv).toFixed(1)}s, and you can't be hit for 1s.`,
-  fx: lv => { fxArea(P.x, P.y - 10, 50, 0.8 + 0.05 * lv, 4, m => stunMob(m, 1.2 + 0.08 * lv), '#94b0c2'); P.invuln = Math.max(P.invuln, 1); burst(P.x, P.y - 10, 30, '#566c86', 70, 0.9, -20); sfx.blink(); } });
+BK('smoke_bomb', { cls: 'shade', name: 'Smoke Bomb', kind: 'attack', mp: () => 14, desc: lv => `A burst of smoke around you: up to 4 enemies take ${pc(1.3 + 0.065 * lv)} and are stunned for ${(1.2 + 0.08 * lv).toFixed(1)}s, and you can't be hit for 1s.`,
+  fx: lv => { fxArea(P.x, P.y - 10, 50, 1.3 + 0.065 * lv, 4, m => stunMob(m, 1.2 + 0.08 * lv), '#94b0c2'); P.invuln = Math.max(P.invuln, 1); burst(P.x, P.y - 10, 30, '#566c86', 70, 0.9, -20); sfx.blink(); } });
 // ---- Bastion
-BK('shield_throw', { cls: 'bastion', name: 'Shield Throw', kind: 'attack', mp: lv => 16 + lv, desc: lv => `Hurl your shield: it bounces between up to 3 enemies for ${pc(2 + 0.12 * lv)} each.`, fx: lv => { fxShot('stone', 2 + 0.12 * lv, { chain: 2, home: true, range: 200 }); sfx.swing(); } });
+BK('shield_throw', { cls: 'bastion', name: 'Shield Throw', kind: 'attack', mp: lv => 16 + lv, desc: lv => `Hurl your shield: it bounces between up to 3 enemies for ${pc(3.2 + 0.156 * lv)} each.`, fx: lv => { fxShot('stone', 3.2 + 0.156 * lv, { chain: 2, home: true, range: 200 }); sfx.swing(); } });
 BK('last_stand', { cls: 'bastion', name: 'Last Stand', kind: 'buff', mp: () => 26, dur: () => 30, desc: lv => `For 30s: recover ${4 + lv} HP per second even in a fight, and defence +${20 + 2 * lv}%.`, buff: lv => ({ hpRegenAlways: 4 + lv, defPct: 20 + 2 * lv }) });
 // ---- Reaver
-BK('cyclone_dash', { cls: 'reaver', name: 'Cyclone Dash', kind: 'move', mp: () => 18, dist: lv => 90 + 4 * lv, desc: lv => `Spin forward ${90 + 4 * lv}px, cutting through up to 8 enemies for ${pc(1.6 + 0.1 * lv)}.`,
-  fx: lv => { const d = 90 + 4 * lv; P.dash = { t: 0.3, v: P.face * d / 0.3, hit: new Set(), mult: 1.6 + 0.1 * lv, max: 8 }; P.invuln = Math.max(P.invuln, 0.35); sfx.swing(); } });
-BK('execution', { cls: 'reaver', name: 'Execution', kind: 'attack', mp: lv => 24 + lv, desc: lv => `A slow overhead blow on up to 3 enemies for ${pc(3.4 + 0.2 * lv)}.`, fx: lv => { fxMelee(46, 3.4 + 0.2 * lv, 3, '#e43b44'); shake = 4; sfx.stomp(); } });
+BK('cyclone_dash', { cls: 'reaver', name: 'Cyclone Dash', kind: 'move', mp: () => 18, dist: lv => 90 + 4 * lv, desc: lv => `Spin forward ${90 + 4 * lv}px, cutting through up to 8 enemies for ${pc(2.55 + 0.13 * lv)}.`,
+  fx: lv => { const d = 90 + 4 * lv; P.dash = { t: 0.3, v: P.face * d / 0.3, hit: new Set(), mult: 2.55 + 0.13 * lv, max: 8 }; P.invuln = Math.max(P.invuln, 0.35); sfx.swing(); } });
+BK('execution', { cls: 'reaver', name: 'Execution', kind: 'attack', mp: lv => 24 + lv, desc: lv => `A slow overhead blow on up to 3 enemies for ${pc(5.45 + 0.26 * lv)}.`, fx: lv => { fxMelee(46, 5.45 + 0.26 * lv, 3, '#e43b44'); shake = 4; sfx.stomp(); } });
 // ---- Pyromancer
-BK('ember_barrage', { cls: 'pyromancer', name: 'Ember Barrage', kind: 'attack', mp: lv => 16 + lv, desc: lv => `Three homing embers, each for ${pc(1.1 + 0.07 * lv)}.`, fx: lv => { for (let i = 0; i < 3; i++) after(i * 0.08, () => fxShot('ember', 1.1 + 0.07 * lv, { vy: (i - 1) * 40 })); sfx.magic(); } });
-BK('inferno', { cls: 'pyromancer', name: 'Inferno', kind: 'attack', mp: lv => 30 + lv, desc: lv => `Set the ground on both sides of you alight for 5s: enemies in it take ${pc(0.6 + 0.04 * lv)} every half second.`,
-  fx: lv => { addZone(P.x - 90, P.x + 90, P.y, 5, 0.6 + 0.04 * lv, 8, '#ef7d57'); sfx.magic(); shake = 2; } });
+BK('ember_barrage', { cls: 'pyromancer', name: 'Ember Barrage', kind: 'attack', mp: lv => 16 + lv, desc: lv => `Three homing embers, each for ${pc(1.75 + 0.091 * lv)}.`, fx: lv => { for (let i = 0; i < 3; i++) after(i * 0.08, () => fxShot('ember', 1.75 + 0.091 * lv, { dy: (i - 1) * 5 })); sfx.magic(); } });
+BK('inferno', { cls: 'pyromancer', name: 'Inferno', kind: 'attack', mp: lv => 30 + lv, desc: lv => `Set the ground on both sides of you alight for 5s: enemies in it take ${pc(0.95 + 0.052 * lv)} every half second.`,
+  fx: lv => { addZone(P.x - 90, P.x + 90, P.y, 5, 0.95 + 0.052 * lv, 8, '#ef7d57'); sfx.magic(); shake = 2; } });
 // ---- Lumen Cleric
-BK('smite', { cls: 'cleric', name: 'Smite', kind: 'attack', mp: lv => 18 + lv, desc: lv => `A pillar of light strikes the nearest enemy within 200px for ${pc(3.6 + 0.2 * lv)}.`,
+BK('smite', { cls: 'cleric', name: 'Smite', kind: 'attack', mp: lv => 18 + lv, desc: lv => `A pillar of light strikes the nearest enemy within 200px for ${pc(5.75 + 0.26 * lv)}.`,
   fx: lv => { const m = nearestMob(P.x, P.y - 12, 200); if (!m) { num(P.x, P.y - 34, 'NO TARGET', 'miss'); return; } const y = m.d.ai === 'float' ? m.y : m.y - m.h / 2;
-    for (let i = 0; i < 14; i++) parts.push({ x: m.x + rnd(-3, 3), y: y - 120 + i * 8, vx: 0, vy: 300, t: 0, life: 0.3, col: '#fff6c9', g: 0, streak: true }); fxArea(m.x, y, 14, 3.6 + 0.2 * lv, 1, null, '#fff6c9'); sfx.lantern(); } });
+    for (let i = 0; i < 14; i++) parts.push({ x: m.x + rnd(-3, 3), y: y - 120 + i * 8, vx: 0, vy: 300, t: 0, life: 0.3, col: '#fff6c9', g: 0, streak: true }); fxArea(m.x, y, 14, 5.75 + 0.26 * lv, 1, null, '#fff6c9'); sfx.lantern(); } });
 BK('divine_shield', { cls: 'cleric', name: 'Divine Shield', kind: 'buff', mp: () => 24, dur: () => 45, desc: lv => `For 45s, ${12 + lv}% of hits against you are turned aside completely.`, buff: lv => ({ block: 12 + lv }) });
 // ---- Warden
-BK('hawkeye', { cls: 'warden', name: 'Hawkeye Shot', kind: 'attack', mp: lv => 26 + lv, desc: lv => `A slow, perfect shot that crosses the screen, passing through every enemy for ${pc(3.2 + 0.18 * lv)}.`, fx: lv => { fxShot('arrow', 3.2 + 0.18 * lv, { pierce: true, range: 380 }); sfx.shoot(); shake = 2; } });
-BK('volley_step', { cls: 'warden', name: 'Volley Step', kind: 'move', mp: () => 16, dist: lv => 60 + 2 * lv, desc: lv => `Leap back ${60 + 2 * lv}px, loosing three arrows for ${pc(0.9 + 0.06 * lv)} each as you go.`,
-  fx: lv => { const d = 60 + 2 * lv; P.vx = -P.face * d / 0.5; P.vy = -230; P.onGround = false; P.ground = null; P.vaultT = 0.5; for (let i = 0; i < 3; i++) after(0.05 + i * 0.1, () => fxShot('arrow', 0.9 + 0.06 * lv, { vy: 20 + i * 10 })); sfx.jump(); } });
+BK('hawkeye', { cls: 'warden', name: 'Hawkeye Shot', kind: 'attack', mp: lv => 26 + lv, desc: lv => `A slow, perfect shot that crosses the screen, passing through every enemy for ${pc(5.1 + 0.234 * lv)}.`, fx: lv => { fxShot('arrow', 5.1 + 0.234 * lv, { pierce: true, range: 380 }); sfx.shoot(); shake = 2; } });
+BK('volley_step', { cls: 'warden', name: 'Volley Step', kind: 'move', mp: () => 16, dist: lv => 60 + 2 * lv, desc: lv => `Leap back ${60 + 2 * lv}px, loosing three arrows for ${pc(1.45 + 0.078 * lv)} each as you go.`,
+  fx: lv => { const d = 60 + 2 * lv; P.vx = -P.face * d / 0.5; P.vy = -230; P.onGround = false; P.ground = null; P.vaultT = 0.5; for (let i = 0; i < 3; i++) after(0.05 + i * 0.1, () => fxShot('arrow', 1.45 + 0.078 * lv, {})); sfx.jump(); } });
 // ---- Trapper
-BK('caltrops', { cls: 'trapper', name: 'Caltrops', kind: 'attack', mp: lv => 16 + lv, desc: lv => `Scatter caltrops ahead for 6s: enemies walking over them take ${pc(0.45 + 0.03 * lv)} every half second.`,
-  fx: lv => { addZone(P.x + P.face * 30, P.x + P.face * 130, P.y, 6, 0.45 + 0.03 * lv, 6, '#a0a7b8'); sfx.swing(); } });
-BK('chain_bolt', { cls: 'trapper', name: 'Chain Bolt', kind: 'attack', mp: lv => 18 + lv, desc: lv => `A barbed bolt that jumps between up to 4 enemies for ${pc(1.6 + 0.1 * lv)} each.`, fx: lv => { fxShot('arrow', 1.6 + 0.1 * lv, { chain: 3, home: true }); sfx.shoot(); } });
+BK('caltrops', { cls: 'trapper', name: 'Caltrops', kind: 'attack', mp: lv => 16 + lv, desc: lv => `Scatter caltrops ahead for 6s: enemies walking over them take ${pc(0.7 + 0.039 * lv)} every half second.`,
+  fx: lv => { addZone(P.x + P.face * 30, P.x + P.face * 130, P.y, 6, 0.7 + 0.039 * lv, 6, '#a0a7b8'); sfx.swing(); } });
+BK('chain_bolt', { cls: 'trapper', name: 'Chain Bolt', kind: 'attack', mp: lv => 18 + lv, desc: lv => `A barbed bolt that jumps between up to 4 enemies for ${pc(2.55 + 0.13 * lv)} each.`, fx: lv => { fxShot('arrow', 2.55 + 0.13 * lv, { chain: 3, home: true }); sfx.shoot(); } });
 // ---- Duelist
-BK('blade_dance', { cls: 'duelist', name: 'Blade Dance', kind: 'move', mp: () => 16, dist: lv => 80 + 3 * lv, desc: lv => `Dance ${80 + 3 * lv}px forward through up to 5 enemies, cutting each for ${pc(1.8 + 0.1 * lv)}.`,
-  fx: lv => { const d = 80 + 3 * lv; P.dash = { t: 0.22, v: P.face * d / 0.22, hit: new Set(), mult: 1.8 + 0.1 * lv, max: 5 }; P.invuln = Math.max(P.invuln, 0.3); sfx.blink(); } });
-BK('vital_strike', { cls: 'duelist', name: 'Vital Strike', kind: 'attack', mp: lv => 22 + lv, desc: lv => `Strike one enemy where it hurts: ${pc(2.2 + 0.12 * lv)}, always counted as a critical hit.`,
-  fx: lv => fxMelee(38, (2.2 + 0.12 * lv) * ST.critDmg, 1, '#ffcd75') });
+BK('blade_dance', { cls: 'duelist', name: 'Blade Dance', kind: 'move', mp: () => 16, dist: lv => 80 + 3 * lv, desc: lv => `Dance ${80 + 3 * lv}px forward through up to 5 enemies, cutting each for ${pc(2.9 + 0.13 * lv)}.`,
+  fx: lv => { const d = 80 + 3 * lv; P.dash = { t: 0.22, v: P.face * d / 0.22, hit: new Set(), mult: 2.9 + 0.13 * lv, max: 5 }; P.invuln = Math.max(P.invuln, 0.3); sfx.blink(); } });
+BK('vital_strike', { cls: 'duelist', name: 'Vital Strike', kind: 'attack', mp: lv => 22 + lv, desc: lv => `Strike one enemy where it hurts: ${pc(3.5 + 0.156 * lv)}, always counted as a critical hit.`,
+  fx: lv => fxMelee(38, (3.5 + 0.156 * lv) * ST.critDmg, 1, '#ffcd75') });
 // ---- Starthrower
-BK('trick_shot', { cls: 'starthrower', name: 'Trick Shot', kind: 'attack', mp: lv => 18 + lv, desc: lv => `A homing star that bursts on the first enemy, hitting up to 5 for ${pc(1.8 + 0.1 * lv)}.`, fx: lv => { fxShot('star', 0, { home: true, explode: { r: 40, mult: 1.8 + 0.1 * lv, max: 5, col: '#c9ccd6' } }); sfx.shoot(); } });
+BK('trick_shot', { cls: 'starthrower', name: 'Trick Shot', kind: 'attack', mp: lv => 18 + lv, desc: lv => `A homing star that bursts on the first enemy, hitting up to 5 for ${pc(2.9 + 0.13 * lv)}.`, fx: lv => { fxShot('star', 0, { home: true, explode: { r: 40, mult: 2.9 + 0.13 * lv, max: 5, col: '#c9ccd6' } }); sfx.shoot(); } });
 BK('smoke_veil', { cls: 'starthrower', name: 'Smoke Veil', kind: 'buff', mp: () => 20, dur: () => 60, desc: lv => `For 60s, slip ${10 + lv}% of hits and move ${5 + Math.floor(lv / 2)} faster.`, buff: lv => ({ dodge: 10 + lv, speed: 5 + Math.floor(lv / 2) }) });
 
 // ---- the books themselves
@@ -2276,24 +2277,9 @@ let AC = null, muted = false, musicOn = true;
 function audioInit() {
   if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { AC = null; } }
   if (AC && AC.state === 'suspended') AC.resume();
+  if (AC && typeof busInit === 'function') { busInit(); musicForMap(); }
 }
-function tone(f, dur, type = 'square', vol = 0.05, slide = 0, delay = 0) {
-  if (!AC || muted) return;
-  const t = AC.currentTime + delay, o = AC.createOscillator(), g = AC.createGain();
-  o.type = type; o.frequency.setValueAtTime(f, t);
-  if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(30, f + slide), t + dur);
-  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  o.connect(g).connect(AC.destination); o.start(t); o.stop(t + dur + 0.03);
-}
-let noiseBuf = null;
-function noise(dur, vol = 0.06, freq = 1800) {
-  if (!AC || muted) return;
-  if (!noiseBuf) { noiseBuf = AC.createBuffer(1, AC.sampleRate * 0.3, AC.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
-  const s = AC.createBufferSource(), f = AC.createBiquadFilter(), g = AC.createGain(), t = AC.currentTime;
-  s.buffer = noiseBuf; f.type = 'bandpass'; f.frequency.value = freq;
-  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  s.connect(f).connect(g).connect(AC.destination); s.start(t); s.stop(t + dur + 0.02);
-}
+// tone() and noise() live in 11c_audio.js, routed through the sound-effects bus
 const sfx = {
   jump: () => tone(260, 0.12, 'square', 0.035, 260),
   swing: () => noise(0.09, 0.05, 2600),
@@ -2495,6 +2481,209 @@ addEventListener('gamepadconnected', () => audioInit());
 
 
 // =====================================================================
+//  audio: mixing, sound effects and music
+//  Everything is synthesised in the browser (no audio files), so it works the same on the web and in the app.
+//  Buses: sfx and music each have their own volume (Menu, Sound / Music), both pass through a little reverb
+//  and a limiter. Music is composed per area from a seed: a chord loop, bass, an arpeggio and a lead melody
+//  built from a short motif that repeats and varies (A A' B A''), with a quieter "breather" pass in between.
+// =====================================================================
+let BUS = null;
+const AUD = (() => { try { const a = JSON.parse(localStorage.getItem('vael_audio') || 'null'); if (a) return { sfx: a.sfx ?? 0.75, music: a.music ?? 0.5 }; } catch (e) {} return { sfx: 0.75, music: 0.5 }; })();
+const VOL_STEPS = [0, 0.25, 0.5, 0.75, 1];
+function audioSave() { try { localStorage.setItem('vael_audio', JSON.stringify(AUD)); } catch (e) {} }
+function busInit() {
+  if (BUS || !AC) return BUS;
+  const master = AC.createGain(), lim = AC.createDynamicsCompressor();
+  lim.threshold.value = -10; lim.knee.value = 6; lim.ratio.value = 8; lim.attack.value = 0.003; lim.release.value = 0.2;
+  // a gentle soft clip after the limiter, so drum transients round off instead of crackling
+  const clip = AC.createWaveShaper(), cv = new Float32Array(1024); for (let i = 0; i < 1024; i++) { const x = i / 511.5 - 1; cv[i] = Math.tanh(x * 1.2) / Math.tanh(1.2); } clip.curve = cv;
+  master.connect(lim).connect(clip).connect(AC.destination);
+  // a short, soft room
+  const len = Math.floor(AC.sampleRate * 1.4), ir = AC.createBuffer(2, len, AC.sampleRate);
+  for (let ch = 0; ch < 2; ch++) { const d = ir.getChannelData(ch); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3.2); }
+  const verb = AC.createConvolver(); verb.buffer = ir; const verbOut = AC.createGain(); verbOut.gain.value = 0.6; verb.connect(verbOut).connect(master);
+  const sfxG = AC.createGain(), musG = AC.createGain();
+  sfxG.connect(master); musG.connect(master);
+  const sfxSend = AC.createGain(); sfxSend.gain.value = 0.12; sfxG.connect(sfxSend).connect(verb);
+  const musSend = AC.createGain(); musSend.gain.value = 0.28; musG.connect(musSend).connect(verb);
+  BUS = { master, sfx: sfxG, music: musG };
+  sfxG.gain.value = muted ? 0 : AUD.sfx * 8; musG.gain.value = muted ? 0 : AUD.music * 2.6;
+  return BUS;
+}
+function busVolumes() { if (!BUS) return; const t = AC.currentTime; BUS.sfx.gain.setTargetAtTime(muted ? 0 : AUD.sfx * 8, t, 0.05); BUS.music.gain.setTargetAtTime(muted ? 0 : AUD.music * 2.6, t, 0.3); }
+const sfxOut = () => (busInit() || {}).sfx || AC.destination;
+
+// ---------------------------------------------------------------- building blocks for sound effects
+function env(g, t, a, peak, dur) { g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(peak, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + dur); }
+function osc(type, f, t, dur, peak, opts = {}) {
+  if (!AC || muted || (!opts.out && AUD.sfx <= 0)) return;
+  const o = AC.createOscillator(), g = AC.createGain(); o.type = type; o.frequency.setValueAtTime(f, t);
+  if (opts.to) o.frequency.exponentialRampToValueAtTime(Math.max(20, opts.to), t + (opts.slideT || dur));
+  if (opts.detune) o.detune.value = opts.detune;
+  let n = o; if (opts.lp) { const fl = AC.createBiquadFilter(); fl.type = 'lowpass'; fl.frequency.value = opts.lp; o.connect(fl); n = fl; }
+  env(g, t, opts.a || 0.004, peak, dur); n.connect(g).connect(opts.out || sfxOut()); o.start(t); o.stop(t + dur + 0.05);
+}
+let NB = null;
+function nz(t, dur, peak, type, f, opts = {}) {
+  if (!AC || muted || (!opts.out && AUD.sfx <= 0)) return;
+  if (!NB) { NB = AC.createBuffer(1, AC.sampleRate, AC.sampleRate); const d = NB.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
+  const s = AC.createBufferSource(), fl = AC.createBiquadFilter(), g = AC.createGain();
+  s.buffer = NB; s.playbackRate.value = opts.rate || 1; fl.type = type; fl.frequency.setValueAtTime(f, t); fl.Q.value = opts.q || 1;
+  if (opts.to) fl.frequency.exponentialRampToValueAtTime(opts.to, t + dur);
+  env(g, t, opts.a || 0.002, peak, dur); s.connect(fl).connect(g).connect(opts.out || sfxOut()); s.start(t, Math.random() * 0.5); s.stop(t + dur + 0.05);
+}
+const anow = () => AC.currentTime;
+const notef = m => 440 * Math.pow(2, (m - 69) / 12);
+// route the old helpers through the sfx bus too
+function tone(f, dur, type = 'square', vol = 0.05, slide = 0, delay = 0) { if (!AC) return; osc(type, f, anow() + delay, dur, vol, slide ? { to: f + slide } : {}); }
+function noise(dur, vol = 0.06, freq = 1800) { if (!AC) return; nz(anow(), dur, vol, 'bandpass', freq); }
+
+// ---------------------------------------------------------------- the sound effects
+let lastHit = -1;
+Object.assign(sfx, {
+  jump: () => { if (!AC) return; const t = anow(); osc('square', 300, t, 0.13, 0.03, { to: 560, lp: 2200 }); nz(t, 0.06, 0.02, 'highpass', 3000); },
+  land: () => { if (!AC) return; nz(anow(), 0.07, 0.035, 'lowpass', 500); },
+  swing: () => { if (!AC) return; const t = anow(); nz(t, 0.14, 0.07, 'bandpass', 900, { to: 3200, q: 1.4 }); osc('sine', 140, t, 0.08, 0.04, { to: 70 }); },
+  shoot: () => { if (!AC) return; const t = anow(); osc('triangle', 980, t, 0.09, 0.05, { to: 420 }); osc('square', 196, t, 0.05, 0.02, { lp: 900 }); nz(t + 0.01, 0.1, 0.03, 'highpass', 4500, { to: 2000 }); },
+  magic: () => { if (!AC) return; const t = anow(); [0, 4, 7, 12].forEach((s, i) => osc('sine', notef(76 + s), t + i * 0.025, 0.28, 0.025)); osc('triangle', 520, t, 0.2, 0.03, { to: 1040 }); nz(t, 0.2, 0.02, 'highpass', 6000); },
+  hit: () => { if (!AC) return; const t = anow(); if (t - lastHit < 0.03) return; lastHit = t; osc('sine', 190, t, 0.12, 0.09, { to: 60 }); nz(t, 0.07, 0.07, 'bandpass', 1200, { q: 0.8 }); osc('square', 90, t, 0.05, 0.03, { lp: 600 }); },
+  crit: () => { if (!AC) return; const t = anow(); osc('sine', 240, t, 0.16, 0.1, { to: 55 }); nz(t, 0.12, 0.09, 'bandpass', 2400, { q: 0.7 }); osc('square', 1320, t, 0.08, 0.025, { lp: 4000 }); osc('square', 1760, t + 0.04, 0.1, 0.02, { lp: 4000 }); },
+  kill: () => { if (!AC) return; const t = anow(); osc('triangle', 660, t, 0.1, 0.05, { to: 330 }); nz(t, 0.18, 0.05, 'lowpass', 1600, { to: 300 }); osc('sine', 880, t + 0.05, 0.14, 0.03); },
+  coin: () => { if (!AC) return; const t = anow(); osc('square', 1568, t, 0.06, 0.022, { lp: 5000 }); osc('square', 2093, t + 0.055, 0.16, 0.022, { lp: 5000 }); },
+  pot: () => { if (!AC) return; const t = anow(); for (let i = 0; i < 4; i++) osc('sine', 500 + i * 160 + Math.random() * 60, t + i * 0.045, 0.1, 0.04); nz(t, 0.25, 0.015, 'bandpass', 2500, { q: 3 }); },
+  hurt: () => { if (!AC) return; const t = anow(); osc('sawtooth', 260, t, 0.22, 0.05, { to: 110, lp: 1400 }); nz(t, 0.12, 0.05, 'lowpass', 900); },
+  miss: () => { if (!AC) return; nz(anow(), 0.12, 0.04, 'bandpass', 2600, { to: 900, q: 2 }); },
+  level: () => { if (!AC) return; const t = anow(); [60, 64, 67, 72, 76, 79, 84].forEach((m, i) => { osc('square', notef(m), t + i * 0.07, 0.35, 0.03, { lp: 3500 }); osc('triangle', notef(m - 12), t + i * 0.07, 0.3, 0.03); }); [72, 76, 79].forEach(m => osc('sine', notef(m), t + 0.55, 1.2, 0.03)); },
+  lantern: () => { if (!AC) return; const t = anow(); [67, 71, 74, 79].forEach((m, i) => { osc('sine', notef(m), t + i * 0.11, 1.6, 0.035); osc('sine', notef(m) * 2.76, t + i * 0.11, 0.5, 0.008); }); },
+  ko: () => { if (!AC) return; const t = anow(); [67, 63, 60, 55].forEach((m, i) => osc('triangle', notef(m), t + i * 0.2, 0.4, 0.05)); },
+  spawn: () => { if (!AC) return; const t = anow(); nz(t, 0.4, 0.04, 'bandpass', 300, { to: 2400, q: 2 }); osc('triangle', 160, t, 0.4, 0.04, { to: 420 }); },
+  portal: () => { if (!AC) return; const t = anow(); nz(t, 0.5, 0.05, 'bandpass', 400, { to: 3000, q: 3 }); osc('sine', 330, t, 0.45, 0.04, { to: 990 }); },
+  equip: () => { if (!AC) return; const t = anow(); nz(t, 0.05, 0.05, 'bandpass', 3000, { q: 2 }); osc('square', 330, t + 0.03, 0.07, 0.025, { lp: 1500 }); },
+  quest: () => { if (!AC) return; const t = anow(); [74, 79].forEach((m, i) => osc('triangle', notef(m), t + i * 0.1, 0.25, 0.05)); },
+  questDone: () => { if (!AC) return; const t = anow(); [72, 76, 79, 84].forEach((m, i) => { osc('triangle', notef(m), t + i * 0.1, 0.4, 0.05); osc('sine', notef(m + 12), t + i * 0.1, 0.25, 0.015); }); },
+  buff: () => { if (!AC) return; const t = anow(); osc('sine', 392, t, 0.5, 0.05, { to: 784 }); osc('sine', 588, t + 0.05, 0.5, 0.03, { to: 1176 }); nz(t, 0.4, 0.015, 'highpass', 5000); },
+  blink: () => { if (!AC) return; const t = anow(); osc('sine', 1400, t, 0.14, 0.04, { to: 300 }); nz(t, 0.12, 0.04, 'bandpass', 5000, { to: 1200, q: 2 }); },
+  boss: () => { if (!AC) return; const t = anow(); osc('sawtooth', 55, t, 1.2, 0.07, { lp: 400 }); osc('square', 82, t + 0.05, 1, 0.04, { lp: 600 }); nz(t, 0.8, 0.05, 'lowpass', 300); },
+  stomp: () => { if (!AC) return; const t = anow(); osc('sine', 110, t, 0.35, 0.12, { to: 35 }); nz(t, 0.3, 0.09, 'lowpass', 600, { to: 120 }); },
+  click: () => { if (!AC) return; osc('square', 880, anow(), 0.04, 0.018, { lp: 3000 }); },
+  rope: () => { if (!AC) return; nz(anow(), 0.05, 0.02, 'bandpass', 1500, { q: 3 }); }
+});
+
+// ---------------------------------------------------------------- music
+const SCALES = { major: [0, 2, 4, 5, 7, 9, 11], minor: [0, 2, 3, 5, 7, 8, 10], dorian: [0, 2, 3, 5, 7, 9, 10], mixo: [0, 2, 4, 5, 7, 9, 10], phryg: [0, 1, 3, 5, 7, 8, 10], lydian: [0, 2, 4, 6, 7, 9, 11] };
+// prog: scale degree (0-based) of each bar's chord. drums: null, 'soft', 'drive' or 'boss'. lead: 'pulse', 'bell' or 'flute'
+const SONGS = {
+  shore:   { bpm: 100, root: 60, scale: 'major', prog: [0, 4, 5, 3, 0, 4, 3, 4], drums: 'soft', lead: 'pulse', seed: 11 },
+  kettle:  { bpm: 88, root: 65, scale: 'major', prog: [0, 3, 4, 0, 5, 3, 1, 4], drums: null, lead: 'bell', seed: 3 },
+  hollow:  { bpm: 96, root: 62, scale: 'dorian', prog: [0, 6, 3, 0, 0, 6, 4, 4], drums: 'soft', lead: 'flute', seed: 21 },
+  crag:    { bpm: 112, root: 57, scale: 'mixo', prog: [0, 6, 3, 0, 0, 6, 4, 0], drums: 'drive', lead: 'pulse', seed: 7 },
+  lumen:   { bpm: 84, root: 64, scale: 'lydian', prog: [0, 1, 0, 4, 5, 1, 3, 4], drums: null, lead: 'bell', seed: 44 },
+  salt:    { bpm: 104, root: 67, scale: 'major', prog: [0, 5, 1, 4, 0, 5, 3, 4], drums: 'soft', lead: 'pulse', seed: 9 },
+  thorn:   { bpm: 116, root: 58, scale: 'major', prog: [0, 4, 5, 3, 0, 4, 3, 4], drums: 'drive', lead: 'pulse', seed: 15 },
+  pond:    { bpm: 90, root: 62, scale: 'major', prog: [0, 3, 0, 4, 5, 3, 1, 4], drums: 'soft', lead: 'flute', seed: 27 },
+  roots:   { bpm: 84, root: 50, scale: 'minor', prog: [0, 5, 3, 4, 0, 5, 6, 4], drums: 'soft', lead: 'flute', seed: 33 },
+  boss:    { bpm: 144, root: 52, scale: 'minor', prog: [0, 0, 5, 6, 0, 0, 3, 4], drums: 'boss', lead: 'pulse', seed: 66 },
+  gloam:   { bpm: 78, root: 57, scale: 'minor', prog: [0, 5, 2, 6, 0, 5, 3, 4], drums: null, lead: 'bell', seed: 51 },
+  canopy:  { bpm: 92, root: 61, scale: 'dorian', prog: [0, 3, 6, 4, 0, 3, 5, 4], drums: 'soft', lead: 'flute', seed: 18 },
+  ember:   { bpm: 86, root: 63, scale: 'major', prog: [0, 5, 3, 4, 0, 5, 1, 4], drums: null, lead: 'bell', seed: 72 },
+  mire:    { bpm: 74, root: 54, scale: 'minor', prog: [0, 6, 5, 6, 0, 3, 4, 4], drums: 'soft', lead: 'flute', seed: 39 },
+  mireTown:{ bpm: 82, root: 59, scale: 'major', prog: [0, 5, 3, 4, 5, 3, 1, 4], drums: null, lead: 'bell', seed: 58 },
+  weep:    { bpm: 68, root: 55, scale: 'minor', prog: [0, 5, 0, 6, 3, 5, 4, 4], drums: null, lead: 'bell', seed: 61 },
+  ash:     { bpm: 100, root: 50, scale: 'phryg', prog: [0, 1, 0, 6, 0, 1, 3, 6], drums: 'drive', lead: 'pulse', seed: 84 },
+  deep:    { bpm: 72, root: 53, scale: 'minor', prog: [0, 3, 5, 4, 0, 3, 6, 4], drums: null, lead: 'flute', seed: 93 },
+  belfry:  { bpm: 80, root: 56, scale: 'minor', prog: [0, 5, 3, 6, 0, 5, 4, 4], drums: 'soft', lead: 'bell', seed: 77 }
+};
+const THEME_SONG = { beach: 'shore', meadow: 'kettle', forest: 'hollow', cliffs: 'crag', lake: 'lumen', harbour: 'salt', outskirts: 'thorn', pond: 'pond', roots: 'roots',
+  gloam: 'gloam', canopy: 'canopy', ember: 'ember', mire: 'mire', mireTown: 'mireTown', weep: 'weep', ash: 'ash', deep: 'deep', belfry: 'belfry' };
+function songFor(m) {
+  if (!m) return null;
+  if (m.kind === 'boss') return 'boss';
+  if (m.theme === 'meadow' && m.kind !== 'town') return 'thorn';
+  return THEME_SONG[m.theme] || (m.kind === 'town' ? 'kettle' : 'thorn');
+}
+// a seeded random, so each song is always the same tune
+function mrng(seed) { let s = seed * 9301 + 49297; return () => { s = (s * 16807) % 2147483647; return (s & 0xffff) / 0x10000; }; }
+const RHYTHMS = [
+  [[0, 4], [4, 2], [6, 2], [8, 4], [12, 4]], [[0, 3], [3, 3], [6, 2], [8, 6], [14, 2]], [[0, 2], [2, 2], [4, 4], [8, 2], [10, 2], [12, 4]],
+  [[0, 6], [6, 2], [8, 8]], [[0, 4], [4, 4], [8, 2], [10, 2], [12, 2], [14, 2]], [[2, 2], [4, 4], [8, 4], [12, 4]], [[0, 8], [8, 4], [12, 4]]
+];
+function compose(def) {
+  const r = mrng(def.seed), sc = SCALES[def.scale];
+  const deg = d => def.root + 12 * Math.floor(d / 7) + sc[((d % 7) + 7) % 7];
+  const chordDegs = b => { const c = def.prog[b % def.prog.length]; return [c, c + 2, c + 4]; };
+  // melody in scale degrees, centred an octave and a bit above the root
+  let cur = 7 + 2;
+  const bar = (b, rh) => {
+    const out = [], cd = chordDegs(b).map(d => d + 7);
+    for (const [st, len] of rh) {
+      if (st % 4 === 0) { // strong beats land on a chord tone close to where the tune is
+        const opts = []; for (const d of cd) for (const o of [-7, 0, 7]) opts.push(d + o);
+        opts.sort((a, c) => Math.abs(a - cur) - Math.abs(c - cur) + (r() - 0.5) * 1.5); cur = opts[0];
+      } else cur += [-2, -1, -1, 1, 1, 2][Math.floor(r() * 6)];
+      cur = clamp(cur, 3, 15); out.push({ st, len, d: cur });
+    }
+    return out;
+  };
+  const pick = () => RHYTHMS[Math.floor(r() * RHYTHMS.length)];
+  const rA = [pick(), pick()], rB = [pick(), pick()];
+  const A = [bar(0, rA[0]), bar(1, rA[1])];
+  const A2 = [A[0].map(n => ({ ...n })), bar(3, pick())];
+  const B = [bar(4, rB[0]), bar(5, rB[1])];
+  const end = [A[0].map(n => ({ ...n })), [{ st: 0, len: 12, d: 7 }]];
+  const mel = [...A, ...A2, ...B, ...end];
+  // shift repeated bars to fit their own chord where a note clashes badly
+  return { mel, deg, chordDegs };
+}
+let MUS = { id: null, def: null, comp: null, step: 0, next: 0, timer: null, gain: null, pass: 0 };
+function voice(kind, f, t, dur, vol, out) {
+  if (kind === 'pulse') { osc('square', f, t, dur, vol * 0.55, { lp: 2600, a: 0.008, out }); osc('square', f, t, dur, vol * 0.25, { lp: 2600, detune: 8, a: 0.008, out }); }
+  else if (kind === 'bell') { osc('sine', f, t, dur + 0.6, vol, { a: 0.003, out }); osc('sine', f * 2.76, t, 0.4, vol * 0.18, { out }); osc('sine', f * 2, t, dur, vol * 0.25, { out }); }
+  else if (kind === 'flute') { osc('triangle', f, t, dur, vol * 0.9, { a: 0.04, out }); osc('sine', f * 2, t, dur, vol * 0.15, { a: 0.05, out }); nz(t, Math.min(dur, 0.12), vol * 0.06, 'bandpass', f * 2, { q: 4, out }); }
+  else if (kind === 'bass') { osc('triangle', f, t, dur, vol, { a: 0.005, out }); osc('square', f, t, dur * 0.6, vol * 0.18, { lp: 500, out }); }
+  else if (kind === 'arp') osc('triangle', f, t, dur, vol, { a: 0.003, out });
+  else if (kind === 'pad') { osc('sawtooth', f, t, dur, vol, { lp: 800, a: 0.4, out }); osc('sawtooth', f, t, dur, vol, { lp: 800, a: 0.4, detune: -9, out }); }
+}
+function drum(kind, t, vol, out) {
+  if (kind === 'k') { osc('sine', 130, t, 0.22, vol, { to: 42, slideT: 0.12, out }); }
+  else if (kind === 's') { nz(t, 0.16, vol * 0.7, 'bandpass', 1900, { q: 0.7, out }); osc('triangle', 190, t, 0.08, vol * 0.4, { to: 140, out }); }
+  else if (kind === 'h') nz(t, 0.035, vol * 0.35, 'highpass', 7500, { out });
+}
+const DRUMS = {
+  soft: { k: [0, 10], s: [8], h: [4, 12] },
+  drive: { k: [0, 6, 8], s: [4, 12], h: [0, 2, 4, 6, 8, 10, 12, 14] },
+  boss: { k: [0, 3, 6, 8, 11, 14], s: [4, 12], h: [0, 2, 4, 6, 8, 10, 12, 14] }
+};
+function musicTick(horizon = 0.2) {
+  if (!AC || !MUS.def) return;
+  const def = MUS.def, sd = 60 / def.bpm / 4, out = MUS.gain;
+  while (MUS.next < AC.currentTime + horizon) {
+    const t = MUS.next, s = MUS.step % 16, bar = Math.floor(MUS.step / 16), b8 = bar % 8, pass = Math.floor(bar / 8);
+    const { deg, chordDegs, mel } = MUS.comp, ch = chordDegs(b8), breather = pass % 2 === 1;
+    if (AUD.music > 0 && !muted) {
+      if (s === 0) { for (const d of ch) voice('pad', notef(deg(d) - 12), t, sd * 16, breather ? 0.012 : 0.009, out); }
+      if (s % 8 === 0 || (def.drums && s === 6) || (def.drums === 'boss' && s % 4 === 2)) voice('bass', notef(deg(ch[s === 8 && def.bpm < 100 ? 2 : 0]) - 24), t, sd * (s % 8 === 0 ? 3.5 : 1.5), 0.06, out);
+      if (s % 2 === 0) { const a = [0, 1, 2, 1][(s / 2) % 4]; voice('arp', notef(deg(ch[a]) + (s >= 8 ? 12 : 0)), t, sd * 1.6, breather ? 0.03 : 0.018, out); }
+      if (!breather) for (const n of mel[b8]) if (n.st === s) voice(def.lead, notef(deg(n.d)), t, sd * n.len * 0.9, 0.05, out);
+      if (def.drums && !(breather && def.drums === 'soft')) { const p = DRUMS[def.drums]; if (p.k.includes(s)) drum('k', t, 0.04, out); if (p.s.includes(s)) drum('s', t, 0.045, out); if (p.h.includes(s)) drum('h', t, 0.04, out); }
+    }
+    MUS.step++; MUS.next += sd;
+  }
+}
+function playMusic(id) {
+  if (!AC) return;
+  busInit();
+  if (MUS.id === id) return;
+  const old = MUS.gain;
+  if (old) { old.gain.setTargetAtTime(0.0001, AC.currentTime, 0.4); setTimeout(() => old.disconnect(), 2500); }
+  MUS.id = id; MUS.def = id ? SONGS[id] : null;
+  if (!id) return;
+  MUS.comp = compose(MUS.def); MUS.step = 0; MUS.next = AC.currentTime + 0.4;
+  MUS.gain = AC.createGain(); MUS.gain.gain.setValueAtTime(0.0001, AC.currentTime); MUS.gain.gain.setTargetAtTime(1, AC.currentTime + 0.3, 0.5); MUS.gain.connect(BUS.music);
+  if (!MUS.timer) MUS.timer = setInterval(musicTick, 40);
+}
+function musicForMap() { if (typeof M !== 'undefined' && M && screen === 'play') playMusic(songFor(M)); }
+
+// =====================================================================
 //  the world at runtime: current map, player, monsters, loot, combat
 // =====================================================================
 let screen = 'start', T = 0, shake = 0, fade = 0;
@@ -2587,7 +2776,7 @@ function loadMap(id, how) {
     M.dyn.puzzle = tops.map(sg => ({ x: Math.round((sg.x1 + sg.x2) / 2), y: sg.y, lit: !!S.flags.lampHeart }));
   }
   if (SNUFF_LANTERNS[id] && questActive('m9') && !S.flags[SNUFF_LANTERNS[id]]) { const t = topSeg(M); M.dyn.snuff = { x: Math.round((t.x1 + t.x2) / 2), y: t.y, flag: SNUFF_LANTERNS[id] }; }
-  f2OnLoad();
+  f2OnLoad(); musicForMap();
   if (M.travel) { if (!S.travel[id]) { S.travel[id] = true; after(1.2, () => toast('LANTERN LIT', '#ffcd75', 'FAST TRAVEL POINT: ' + M.name.toUpperCase())); } S.town = id; }
   else S.town = M.town || S.town;
   if (id === 'k1' && fromMap === 'd7' && !S.flags.bridgeBurnt) { S.flags.bridgeBurnt = true; after(1.5, () => { toast('THE BRIDGE BURNS', '#ef7d57', 'THERE IS NO WAY BACK TO DRIFTWOOD ISLE FOR NOW'); sfx.ko(); }); }
@@ -2855,12 +3044,27 @@ function nearestMob(x, y, range, exclude) {
   for (const m of mobs) { if (m.dead || m.appear > 0 || (exclude && exclude.has(m))) continue; const d = Math.hypot(m.x - x, (m.d.ai === 'float' ? m.y : m.y - m.h / 2) - y); if (d < bd) { bd = d; best = m; } }
   return best;
 }
+// Auto-aim: a shot heads for the nearest enemy within about 30 degrees of straight ahead (up or down),
+// so jump shots hit monsters below and near misses on a nearby platform still land. Volleys stay parallel.
+const AIM_TAN = Math.tan(32 * Math.PI / 180);
+function aimSlope(x, y, face, range) {
+  let best = null, bd = 1e9;
+  for (const m of mobs) {
+    if (m.dead || m.appear > 0 || m.dmgMult === 0 || m.d.dmgMult === 0) continue;
+    const dx = (m.x - x) * face; if (dx < 2 || dx > range + m.w / 2) continue;
+    const ty = m.d.ai === 'float' ? m.y : m.y - Math.min(m.h, 24) / 2, dy = ty - y;
+    if (Math.abs(dy) > dx * AIM_TAN + 6) continue;
+    if (dx < bd) { bd = dx; best = dy / dx; }
+  }
+  return best === null ? 0 : clamp(best, -AIM_TAN, AIM_TAN);
+}
 function shoot(kind, mult, opts = {}, copy) {
   const y = P.y - 13 + (opts.dy || 0);
   const speeds = { stone: 260, arrow: 330, knife: 300, bolt: 220, ember: 200, chain: 260, star: 320 };
   const ranges = { stone: 150, arrow: 210, knife: 160, bolt: 110, ember: 180, chain: 160, star: 190 };
   const sp = speeds[kind];
-  projs.push({ owner: 'p', kind, x: P.x + P.face * 8, y: y + (copy ? -6 : 0), vx: P.face * sp, vy: opts.vy || 0, life: (opts.range || ranges[kind]) / sp, mult, home: opts.home !== undefined ? opts.home : (kind === 'bolt' || kind === 'ember' || kind === 'chain'), hits: new Set(), chain: opts.chain || 0, pierce: !!opts.pierce, explode: opts.explode, knock: opts.knock, ghost: !!copy });
+  const slope = opts.vy !== undefined ? 0 : aimSlope(P.x, P.y - 13, P.face, opts.range || ranges[kind]);
+  projs.push({ owner: 'p', kind, x: P.x + P.face * 8, y: y + (copy ? -6 : 0), vx: P.face * sp / Math.hypot(1, slope), vy: opts.vy !== undefined ? opts.vy : sp * slope / Math.hypot(1, slope), life: (opts.range || ranges[kind]) / sp, mult, home: opts.home !== undefined ? opts.home : (kind === 'bolt' || kind === 'ember' || kind === 'chain'), hits: new Set(), chain: opts.chain || 0, pierce: !!opts.pierce, explode: opts.explode, knock: opts.knock, ghost: !!copy });
   if (!copy && ST.partner && (kind === 'star' || kind === 'knife')) after(0.08, () => shoot(kind, mult * ST.partner, opts, true));
   if (!copy && ST.partnerArrow && kind === 'arrow') after(0.1, () => shoot(kind, mult * ST.partnerArrow, opts, true));
 }
@@ -2881,7 +3085,7 @@ function attackHit() {
   else if (k === 'ember_bolt') { shoot('ember', sk.mult(lv)); sfx.magic(); }
   else if (k === 'chain_spark') { shoot('chain', sk.mult(lv), { chain: sk.targets(lv) - 1 }); sfx.magic(); }
   else if (k === 'twin_shot') { shoot('arrow', sk.mult(lv), { dy: -2 }); after(0.08, () => shoot('arrow', sk.mult(lv), { dy: 2 })); sfx.shoot(); }
-  else if (k === 'fan_of_knives') { for (const vy of [-45, 0, 45]) shoot('knife', sk.mult(lv), { vy }); sfx.shoot(); }
+  else if (k === 'fan_of_knives') { [-5, 0, 5].forEach((dy, i) => after(i * 0.04, () => shoot('knife', sk.mult(lv), { dy }))); sfx.shoot(); }
   else if (k === 'arrow_rain') {
     const x0 = P.x + P.face * 20, x1 = P.x + P.face * (20 + sk.reach), lo = Math.min(x0, x1), hi = Math.max(x0, x1), py = P.y;
     for (let i = 0; i < 16; i++) parts.push({ x: rnd(lo, hi), y: py - 90 - rnd(0, 40), vx: 0, vy: 380, t: 0, life: 0.3, col: '#c28569', g: 0, streak: true });
@@ -2896,7 +3100,7 @@ function attackHit() {
 function meleeHit(reach, mult, maxT, col, around, onHit) {
   const x1 = around ? P.x - reach : P.face > 0 ? P.x - 4 : P.x - reach, x2 = around ? P.x + reach : P.face > 0 ? P.x + reach : P.x + 4;
   // in the air, a swing reaches down to monsters below you: a jump attack
-  const y1 = P.y - 32, y2 = P.y + (P.onGround ? 6 : 30);
+  const y1 = P.y - 32, y2 = P.y + (P.onGround ? 6 : 44);
   let tg = mobs.filter(m => !m.dead && m.appear <= 0 && m.x + m.w / 2 > x1 && m.x - m.w / 2 < x2 && (m.d.ai === 'float' ? m.y + m.h / 2 > y1 && m.y - m.h / 2 < y2 : m.y > y1 && m.y - m.h < y2));
   tg.sort((a, b) => Math.abs(a.x - P.x) - Math.abs(b.x - P.x));
   for (const m of tg.slice(0, maxT)) { if (hitMob(m, mult) && onHit) onHit(m); }
@@ -3121,7 +3325,7 @@ function updatePlayer(dt) {
     else { p.vy = -(JUMPV + st.jump * 6); p.onGround = false; p.ground = null; sfx.jump(); }
     p.jumpBuf = 0; p.coyote = 0;
   } else if (p.jumpBuf > 0 && !p.onGround && !p.doubleUsed && skLv('shadow_hop') && p.stun <= 0) {
-    p.doubleUsed = true; p.jumpBuf = 0; p.vy = -240; p.vx = p.face * (spd + 30 + 4 * skLv('shadow_hop')); sfx.jump();
+    p.doubleUsed = true; p.jumpBuf = 0; p.vy = -295; p.vx = p.face * (spd + 30 + 4 * skLv('shadow_hop')); sfx.jump();
     burst(p.x, p.y, 10, '#566c86', 40, 0.4, 0);
   }
   if (p.vaultT > 0) p.vaultT -= dt;
@@ -4440,7 +4644,7 @@ PANELS.menu = () => {
   const alert = (n) => n ? ' •' : '';
   let body = h('div', 'class="menu"', [
     btn('Bag', 'p|inventory'), btn('Skills' + alert(trainableCount()), 'p|skills'), btn('Shortcuts', 'p|keys'), btn('Stats' + alert(S.apFree), 'p|stats'), btn('Quests', 'p|quests'),
-    btn('Bestiary', 'p|bestiary'), btn('Appearance', 'p|look'), btn('Controls', 'p|help'), btn('Controller', 'p|pad'), btn('Zoom: ' + Math.round(ZOOM * 100) + '%', 'zoom'), btn(muted ? 'Sound: off' : 'Sound: on', 'mute'), btn(S.opts && S.opts.overlay ? 'Session overlay: on' : 'Session overlay: off', 'overlay'), btn('Save code', 'p|saves')
+    btn('Bestiary', 'p|bestiary'), btn('Appearance', 'p|look'), btn('Controls', 'p|help'), btn('Controller', 'p|pad'), btn('Zoom: ' + Math.round(ZOOM * 100) + '%', 'zoom'), btn('Sound: ' + Math.round(AUD.sfx * 100) + '%', 'vol|sfx'), btn('Music: ' + Math.round(AUD.music * 100) + '%', 'vol|music'), btn(S.opts && S.opts.overlay ? 'Session overlay: on' : 'Session overlay: off', 'overlay'), btn('Save code', 'p|saves')
   ].join(''));
   body += h('p', 'class="money"', esc('Total time played: ' + fmtDur(S.playTime) + ' · this session: ' + fmtDur(SESSION.t)));
   body += h('p', 'class="note"', esc('Progress saves automatically in this browser or app. Use a save code to back it up or move it to another device.'));
@@ -4448,7 +4652,8 @@ PANELS.menu = () => {
 };
 ACTIONS.p = (name, pick) => openPanel(name, pick ? { pick } : undefined);
 ACTIONS.zoom = () => { ZOOM = ZOOMS[(ZOOMS.indexOf(ZOOM) + 1) % ZOOMS.length]; try { localStorage.setItem('vael_zoom', ZOOM); } catch (e) {} buildScene(); rerender(); };
-ACTIONS.mute = () => { muted = !muted; rerender(); };
+ACTIONS.mute = () => { muted = !muted; busVolumes(); rerender(); };
+ACTIONS.vol = k => { audioInit(); AUD[k] = VOL_STEPS[(VOL_STEPS.indexOf(AUD[k]) + 1) % VOL_STEPS.length]; if (!VOL_STEPS.includes(AUD[k])) AUD[k] = 0.5; audioSave(); busVolumes(); if (k === 'sfx') sfx.coin(); rerender(); };
 ACTIONS.overlay = () => { S.opts = S.opts || {}; S.opts.overlay = !S.opts.overlay; save(); rerender(); };
 PANELS.help = () => ({ title: 'Controls', body: h('div', 'class="list"', (padOn ? [
   ['Move', 'Left stick or D-pad'], ['Climb a rope', 'Up (jump to grab it)'], ['Talk, doors, posts', padKeyOf('interact') + ' (or up)'], ['Jump / drop through', padKeyOf('jump') + ' (down + ' + padKeyOf('jump') + ' to drop)'], ['Attack', padKeyOf('atk') + ' (hold to keep attacking; works in the air too)'],
@@ -4616,8 +4821,8 @@ function updateTrapsZones(dt) {
     const m = mobs.find(m => !m.dead && m.appear <= 0 && Math.abs(m.x - tp.x) < m.w / 2 + 6 && Math.abs((m.d.ai === 'float' ? m.y + m.h / 2 : m.y) - tp.y) < 14);
     if (m && tp.t > 0) {
       tp.t = 0;
-      if (tp.kind === 'bear') { if (hitMob(m, 2.5 + 0.15 * tp.lv)) stunMob(m, 2); burst(tp.x, tp.y - 4, 12, '#a0a7b8', 50, 0.4, 200); sfx.hit(); }
-      else { fxArea(tp.x, tp.y - 10, 55, 3 + 0.18 * tp.lv, 6, null, '#ef7d57'); shake = 4; sfx.stomp(); }
+      if (tp.kind === 'bear') { if (hitMob(m, 4 + 0.195 * tp.lv)) stunMob(m, 2); burst(tp.x, tp.y - 4, 12, '#a0a7b8', 50, 0.4, 200); sfx.hit(); }
+      else { fxArea(tp.x, tp.y - 10, 55, 4.8 + 0.234 * tp.lv, 6, null, '#ef7d57'); shake = 4; sfx.stomp(); }
     }
   }
   traps = traps.filter(t => t.t > 0);

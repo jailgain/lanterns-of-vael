@@ -330,7 +330,7 @@ PANELS.menu = () => {
   const alert = (n) => n ? ' •' : '';
   let body = h('div', 'class="menu"', [
     btn('Bag', 'p|inventory'), btn('Skills' + alert(trainableCount()), 'p|skills'), btn('Shortcuts', 'p|keys'), btn('Stats' + alert(S.apFree), 'p|stats'), btn('Quests', 'p|quests'),
-    btn('Bestiary', 'p|bestiary'), btn('Appearance', 'p|look'), btn('Controls', 'p|help'), btn('Controller', 'p|pad'), btn('Zoom: ' + Math.round(ZOOM * 100) + '%', 'zoom'), btn(muted ? 'Sound: off' : 'Sound: on', 'mute'), btn(S.opts && S.opts.overlay ? 'Session overlay: on' : 'Session overlay: off', 'overlay'), btn('Save code', 'p|saves')
+    btn('Bestiary', 'p|bestiary'), btn('Appearance', 'p|look'), btn('Controls', 'p|help'), btn('Controller', 'p|pad'), btn('Zoom: ' + Math.round(ZOOM * 100) + '%', 'zoom'), btn('Sound: ' + Math.round(AUD.sfx * 100) + '%', 'vol|sfx'), btn('Music: ' + Math.round(AUD.music * 100) + '%', 'vol|music'), btn(S.opts && S.opts.overlay ? 'Session overlay: on' : 'Session overlay: off', 'overlay'), btn('Save code', 'p|saves')
   ].join(''));
   body += h('p', 'class="money"', esc('Total time played: ' + fmtDur(S.playTime) + ' · this session: ' + fmtDur(SESSION.t)));
   body += h('p', 'class="note"', esc('Progress saves automatically in this browser or app. Use a save code to back it up or move it to another device.'));
@@ -338,7 +338,8 @@ PANELS.menu = () => {
 };
 ACTIONS.p = (name, pick) => openPanel(name, pick ? { pick } : undefined);
 ACTIONS.zoom = () => { ZOOM = ZOOMS[(ZOOMS.indexOf(ZOOM) + 1) % ZOOMS.length]; try { localStorage.setItem('vael_zoom', ZOOM); } catch (e) {} buildScene(); rerender(); };
-ACTIONS.mute = () => { muted = !muted; rerender(); };
+ACTIONS.mute = () => { muted = !muted; busVolumes(); rerender(); };
+ACTIONS.vol = k => { audioInit(); AUD[k] = VOL_STEPS[(VOL_STEPS.indexOf(AUD[k]) + 1) % VOL_STEPS.length]; if (!VOL_STEPS.includes(AUD[k])) AUD[k] = 0.5; audioSave(); busVolumes(); if (k === 'sfx') sfx.coin(); rerender(); };
 ACTIONS.overlay = () => { S.opts = S.opts || {}; S.opts.overlay = !S.opts.overlay; save(); rerender(); };
 PANELS.help = () => ({ title: 'Controls', body: h('div', 'class="list"', (padOn ? [
   ['Move', 'Left stick or D-pad'], ['Climb a rope', 'Up (jump to grab it)'], ['Talk, doors, posts', padKeyOf('interact') + ' (or up)'], ['Jump / drop through', padKeyOf('jump') + ' (down + ' + padKeyOf('jump') + ' to drop)'], ['Attack', padKeyOf('atk') + ' (hold to keep attacking; works in the air too)'],

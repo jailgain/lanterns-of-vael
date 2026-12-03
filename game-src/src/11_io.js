@@ -5,24 +5,9 @@ let AC = null, muted = false, musicOn = true;
 function audioInit() {
   if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { AC = null; } }
   if (AC && AC.state === 'suspended') AC.resume();
+  if (AC && typeof busInit === 'function') { busInit(); musicForMap(); }
 }
-function tone(f, dur, type = 'square', vol = 0.05, slide = 0, delay = 0) {
-  if (!AC || muted) return;
-  const t = AC.currentTime + delay, o = AC.createOscillator(), g = AC.createGain();
-  o.type = type; o.frequency.setValueAtTime(f, t);
-  if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(30, f + slide), t + dur);
-  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  o.connect(g).connect(AC.destination); o.start(t); o.stop(t + dur + 0.03);
-}
-let noiseBuf = null;
-function noise(dur, vol = 0.06, freq = 1800) {
-  if (!AC || muted) return;
-  if (!noiseBuf) { noiseBuf = AC.createBuffer(1, AC.sampleRate * 0.3, AC.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
-  const s = AC.createBufferSource(), f = AC.createBiquadFilter(), g = AC.createGain(), t = AC.currentTime;
-  s.buffer = noiseBuf; f.type = 'bandpass'; f.frequency.value = freq;
-  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  s.connect(f).connect(g).connect(AC.destination); s.start(t); s.stop(t + dur + 0.02);
-}
+// tone() and noise() live in 11c_audio.js, routed through the sound-effects bus
 const sfx = {
   jump: () => tone(260, 0.12, 'square', 0.035, 260),
   swing: () => noise(0.09, 0.05, 2600),

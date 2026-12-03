@@ -7,7 +7,7 @@
 function NS(id, o) { SKILLS[id] = Object.assign({ max: 10 }, o); }
 // Castaway skills: everyone keeps these for good
 NS('stone_toss', { cls: 'castaway', name: 'Stone Toss', kind: 'attack', max: 5, unlock: 1, mp: () => 4,
-  desc: lv => `Throw a stone up to 150px for ${pc(1.0 + 0.1 * lv)} damage.`, fx: lv => { fxShot('stone', 1.0 + 0.1 * lv); sfx.shoot(); } });
+  desc: lv => `Throw a stone up to 150px for ${pc(1.6 + 0.13 * lv)} damage.`, fx: lv => { fxShot('stone', 1.6 + 0.13 * lv); sfx.shoot(); } });
 NS('quick_feet', { cls: 'castaway', name: 'Quick Feet', kind: 'passive', max: 5, unlock: 1, desc: lv => `Walking speed +${2 * lv}.`, passive: lv => ({ speed: 2 * lv }) });
 NS('recovery', { cls: 'castaway', name: 'Recovery', kind: 'passive', max: 5, unlock: 1, desc: lv => `Recover ${(0.4 * lv).toFixed(1)} more HP and ${(0.2 * lv).toFixed(1)} more MP per second.`, passive: lv => ({ hpRegen: 0.4 * lv, mpRegen: 0.2 * lv }) });
 // castaways keep only these three; their training ends by level 8, when they choose a class

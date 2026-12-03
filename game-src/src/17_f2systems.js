@@ -27,8 +27,8 @@ function updateTrapsZones(dt) {
     const m = mobs.find(m => !m.dead && m.appear <= 0 && Math.abs(m.x - tp.x) < m.w / 2 + 6 && Math.abs((m.d.ai === 'float' ? m.y + m.h / 2 : m.y) - tp.y) < 14);
     if (m && tp.t > 0) {
       tp.t = 0;
-      if (tp.kind === 'bear') { if (hitMob(m, 2.5 + 0.15 * tp.lv)) stunMob(m, 2); burst(tp.x, tp.y - 4, 12, '#a0a7b8', 50, 0.4, 200); sfx.hit(); }
-      else { fxArea(tp.x, tp.y - 10, 55, 3 + 0.18 * tp.lv, 6, null, '#ef7d57'); shake = 4; sfx.stomp(); }
+      if (tp.kind === 'bear') { if (hitMob(m, 4 + 0.195 * tp.lv)) stunMob(m, 2); burst(tp.x, tp.y - 4, 12, '#a0a7b8', 50, 0.4, 200); sfx.hit(); }
+      else { fxArea(tp.x, tp.y - 10, 55, 4.8 + 0.234 * tp.lv, 6, null, '#ef7d57'); shake = 4; sfx.stomp(); }
     }
   }
   traps = traps.filter(t => t.t > 0);

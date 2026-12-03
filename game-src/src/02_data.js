@@ -107,7 +107,8 @@ const weaponAtLevel = L => L < 5 ? 15 : L < 10 ? 24 : L < 15 ? 30 : L < 20 ? 40 
 // The level base means moving points out of your main stat costs less damage than it used to.
 const statPower = (L, main, sec) => (8 * L + 3 * main + sec) / 100;
 function basicHitAt(L) { const main = 12 + 4 * (L - 1), sec = 5 + (L - 1); return 0.9 * weaponAtLevel(L) * statPower(L, main, sec); }
-const mobHP = L => Math.round(3 * basicHitAt(L));
+// 4.5 basic hits: a basic attack is the fallback, skills are the main way to fight (MapleStory-style)
+const mobHP = L => Math.round(4.5 * basicHitAt(L));
 const mobDMG = L => Math.round(4 + 1.6 * L);
 const mobXP = L => Math.round(3 + 1.6 * Math.pow(L, 1.35));
 const MON = {};
