@@ -108,8 +108,16 @@ const weaponAtLevel = L => L < 5 ? 15 : L < 10 ? 24 : L < 15 ? 30 : L < 20 ? 40 
 const statPower = (L, main, sec) => (8 * L + 3 * main + sec) / 100;
 function basicHitAt(L) { const main = 12 + 4 * (L - 1), sec = 5 + (L - 1); return 0.9 * weaponAtLevel(L) * statPower(L, main, sec); }
 // 4.5 basic hits: a basic attack is the fallback, skills are the main way to fight (MapleStory-style)
-// basic hits to kill a monster: 4.5 at level 1, rising evenly to 9 at level 100
-const HITS_TO_KILL = L => 4.5 + 4.5 * clamp((L - 1) / 99, 0, 1);
+// Basic hits to kill a monster, set so a job's typical main attack (the median, counting every line of a volley)
+// kills in about 1.9 casts at rank 1 when the job starts and 1.6 casts at rank 10 when it ends: the 1.5-2 cast band.
+// First job: median 262% -> 391%. Second job: 404% -> 573%. Past 58 the curve keeps the second job's slope;
+// third- and fourth-job skills are to be built to fit it (rank 1 about HTK/1.9, rank 10 about HTK/1.6).
+const HTK_POINTS = [[1, 4.5], [8, 4.98], [28, 6.26], [30, 7.68], [58, 9.17], [100, 11.4]];
+function HITS_TO_KILL(L) {
+  const P_ = HTK_POINTS; if (L <= P_[0][0]) return P_[0][1];
+  for (let i = 1; i < P_.length; i++) if (L <= P_[i][0]) { const [a, va] = P_[i - 1], [b, vb] = P_[i]; return va + (vb - va) * (L - a) / (b - a); }
+  return P_[P_.length - 1][1];
+}
 const mobHP = L => Math.round(HITS_TO_KILL(L) * basicHitAt(L));
 const mobDMG = L => Math.round(4 + 1.6 * L);
 const mobXP = L => Math.round(3 + 1.6 * Math.pow(L, 1.35));
