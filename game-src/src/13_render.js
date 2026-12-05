@@ -259,9 +259,10 @@ function texturesInit() {
   TX.vgrad = TEX(vg, true);
 }
 function sizeHud() {
-  VH = Math.round(243 / ZOOM);
-  VW = Math.max(300, Math.round(VH * innerWidth / Math.max(1, innerHeight)));
-  cv.width = VW; cv.height = VH; ctx.imageSmoothingEnabled = false;
+  const asp = innerWidth / Math.max(1, innerHeight);
+  VH = Math.round(243 / ZOOM); VW = Math.max(250, Math.round(VH * asp));
+  HH = 260; HW = Math.max(280, Math.round(HH * asp));
+  cv.width = HW; cv.height = HH; ctx.imageSmoothingEnabled = false;
 }
 const ctx = cv.getContext('2d');
 sizeHud();

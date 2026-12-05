@@ -97,7 +97,7 @@ cv.addEventListener('pointerdown', e => {
   e.preventDefault(); audioInit();
   if (screen === 'start') { startGame(); return; }
   const b = cv.getBoundingClientRect();
-  const p = { x: (e.clientX - b.left) / b.width * VW, y: (e.clientY - b.top) / b.height * VH };
+  const p = { x: (e.clientX - b.left) / b.width * HW, y: (e.clientY - b.top) / b.height * HH };
   for (const r of HUD_HITS) if (p.x >= r.x && p.x < r.x + r.w && p.y >= r.y && p.y < r.y + r.h) { r.fn(); return; }
 });
 const HUD_HITS = [];

@@ -55,6 +55,7 @@ function ropeNear(x, y, mode) {
 function loadMap(id, how) {
   const fromMap = S.map;
   S.map = id; M = layoutMap(id); prepRopes(M);
+  S.visited = S.visited || {}; S.visited[id] = 1;
   mobs = []; items = []; projs = []; parts = []; nums = []; spawners = []; rareMob = null;
   toasts = toasts.filter(t => /LEVEL|QUEST|SKILL|CLASS|YOU ARE/.test(t.msg));
   rareT = M.rare ? rnd(90, 180) : 0;
@@ -73,7 +74,12 @@ function loadMap(id, how) {
   for (const [type, count] of (M.mobs || [])) {
     for (let i = 0; i < count * SPAWN_MULT; i++) {
       const d = MON[type];
-      if (d.ai === 'float') { spawners.push({ type, x: rnd(60, M.w - 60), fy: rnd(60, M.segs[0].y - 30), timer: 0 }); continue; }
+      // flying monsters hover 20-34px above a platform, within reach of a swing or a short jump
+      if (d.ai === 'float') {
+        let r = Math.random() * total, fg = ground[0]; for (const g of ground) { r -= g.x2 - g.x1; if (r <= 0) { fg = g; break; } }
+        const fx = rnd(Math.max(40, fg.x1 + 10), Math.min(M.w - 40, fg.x2 - 10));
+        spawners.push({ type, x: fx, fy: sy(fg, fx) - rnd(20, 34), timer: 0 }); continue;
+      }
       let r = Math.random() * total, sg = ground[0];
       for (const g of ground) { r -= g.x2 - g.x1; if (r <= 0) { sg = g; break; } }
       const x = rnd(sg.x1 + d.w / 2 + 4, sg.x2 - d.w / 2 - 4);
@@ -156,7 +162,11 @@ function updateMobs(dt) {
     else if (d.ai === 'float') {
       const dx = P.x - m.x, dy = (P.y - 14) - m.y, dist = Math.hypot(dx, dy);
       if ((m.aggro > 0 || dist < 120) && alive) { m.x += dx / (dist || 1) * d.speed * dt; m.y += dy / (dist || 1) * d.speed * dt; m.dir = dx > 0 ? 1 : -1; }
-      else { m.x = m.homeX + Math.sin(T * 0.6 + m.anim) * 40; m.y = m.homeY + Math.sin(T * 1.1 + m.anim * 2) * 12; m.dir = Math.cos(T * 0.6 + m.anim) > 0 ? 1 : -1; }
+      else {
+        // drift around home: a gentle bob, and a glide back after a chase rather than a snap
+        const tx = m.homeX + Math.sin(T * 0.6 + m.anim) * 30, ty = m.homeY + Math.sin(T * 1.1 + m.anim * 2) * 6, k = Math.min(1, dt * 2.5);
+        m.x += (tx - m.x) * k; m.y += (ty - m.y) * k; m.dir = tx > m.x ? 1 : Math.cos(T * 0.6 + m.anim) > 0 ? 1 : -1;
+      }
       m.x = clamp(m.x, 20, M.w - 20); m.y = clamp(m.y, 30, M.segs[0].y - 4);
     } else if (d.ai === 'shoot') {
       m.dir = P.x > m.x ? 1 : -1;
@@ -361,22 +371,25 @@ function nearestMob(x, y, range, exclude) {
 }
 // Auto-aim: a shot heads for the nearest enemy within about 30 degrees of straight ahead (up or down),
 // so jump shots hit monsters below and near misses on a nearby platform still land. Volleys stay parallel.
-const AIM_TAN = Math.tan(32 * Math.PI / 180);
+const AIM_TAN = Math.tan(32 * Math.PI / 180), AIM_DOWN_AIR = Math.tan(52 * Math.PI / 180);
 function aimSlope(x, y, face, range) {
   let best = null, bd = 1e9;
   for (const m of mobs) {
     if (m.dead || m.appear > 0 || m.dmgMult === 0 || m.d.dmgMult === 0) continue;
     const dx = (m.x - x) * face; if (dx < 2 || dx > range + m.w / 2) continue;
     const ty = m.d.ai === 'float' ? m.y : m.y - Math.min(m.h, 24) / 2, dy = ty - y;
-    if (Math.abs(dy) > dx * AIM_TAN + 6) continue;
+    // about 30 degrees up or down; in the air you can aim further down (50 degrees), so jump attacks land
+    const down = P.onGround ? AIM_TAN : AIM_DOWN_AIR;
+    if (dy < 0 ? -dy > dx * AIM_TAN + 6 : dy > dx * down + 6) continue;
     if (dx < bd) { bd = dx; best = dy / dx; }
   }
-  return best === null ? 0 : clamp(best, -AIM_TAN, AIM_TAN);
+  return best === null ? 0 : clamp(best, -AIM_TAN, P.onGround ? AIM_TAN : AIM_DOWN_AIR);
 }
 function shoot(kind, mult, opts = {}, copy) {
   const y = P.y - 13 + (opts.dy || 0);
   const speeds = { stone: 260, arrow: 330, knife: 300, bolt: 220, ember: 200, chain: 260, star: 320 };
-  const ranges = { stone: 150, arrow: 210, knife: 160, bolt: 110, ember: 180, chain: 160, star: 190 };
+  // halved in build 22 so attacks fit the 120% view
+  const ranges = { stone: 75, arrow: 105, knife: 80, bolt: 55, ember: 90, chain: 80, star: 95 };
   const sp = speeds[kind];
   const slope = opts.vy !== undefined ? 0 : aimSlope(P.x, P.y - 13, P.face, opts.range || ranges[kind]);
   projs.push({ owner: 'p', kind, x: P.x + P.face * 8, y: y + (copy ? -6 : 0), vx: P.face * sp / Math.hypot(1, slope), vy: opts.vy !== undefined ? opts.vy : sp * slope / Math.hypot(1, slope), life: (opts.range || ranges[kind]) / sp, mult, home: opts.home !== undefined ? opts.home : (kind === 'bolt' || kind === 'ember' || kind === 'chain'), hits: new Set(), chain: opts.chain || 0, pierce: !!opts.pierce, explode: opts.explode, knock: opts.knock, ghost: !!copy });
@@ -407,7 +420,7 @@ function attackHit() {
     after(0.25, () => { let n = 0; for (const m of mobs) { if (n >= sk.targets(lv)) break; if (!m.dead && m.x > lo && m.x < hi && m.y > py - 70 && m.y < py + 30) { hitMob(m, sk.mult(lv)); n++; } } });
     sfx.shoot();
   } else if (k === 'mark') {
-    const m = nearestMob(P.x, P.y - 12, 170);
+    const m = nearestMob(P.x, P.y - 12, 85);
     if (m) { m.mark = { t: 20, pct: (20 + 3 * lv) / 100 }; num(m.x, m.y - m.h - 8, 'MARKED', 'mark'); sfx.magic(); }
     else num(P.x, P.y - 34, 'NO TARGET', 'miss');
   }
@@ -466,7 +479,8 @@ function killMob(m) {
   const special = d.boss || d.rare, dm = special ? 1 : DROP_MULT;
   const [c0, c1] = d.coins;
   const coins = irnd(c0, c1);
-  const gp = 1 + (ST.glimPct || 0) / 100;
+  // ordinary monsters drop half as much glim as bosses and mini-bosses would at their level
+  const gp = (1 + (ST.glimPct || 0) / 100) * (special ? 1 : 0.5);
   for (let i = 0; i < coins; i++) if (Math.random() < dm) dropItem('glim', m.x, m.y - 6, Math.round(irnd(m.lvl * 2, m.lvl * 4) * gp));
   const by = d.ai === 'float' ? m.y + 8 : m.y - 6;
   const roll = tier => Math.random() < RARITY[tier] * (window.LOOT_TEST || 1);

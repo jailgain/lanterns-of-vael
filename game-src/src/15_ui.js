@@ -330,7 +330,7 @@ PANELS.menu = () => {
   const alert = (n) => n ? ' •' : '';
   let body = h('div', 'class="menu"', [
     btn('Bag', 'p|inventory'), btn('Skills' + alert(trainableCount()), 'p|skills'), btn('Shortcuts', 'p|keys'), btn('Stats' + alert(S.apFree), 'p|stats'), btn('Quests', 'p|quests'),
-    btn('Bestiary', 'p|bestiary'), btn('Appearance', 'p|look'), btn('Controls', 'p|help'), btn('Controller', 'p|pad'), btn('Zoom: ' + Math.round(ZOOM * 100) + '%', 'zoom'), btn('Sound: ' + Math.round(AUD.sfx * 100) + '%', 'vol|sfx'), btn('Music: ' + Math.round(AUD.music * 100) + '%', 'vol|music'), btn(S.opts && S.opts.overlay ? 'Session overlay: on' : 'Session overlay: off', 'overlay'), btn('Save code', 'p|saves')
+    btn('World map', 'p|worldmap'), btn('Bestiary', 'p|bestiary'), btn('Appearance', 'p|look'), btn('Controls', 'p|help'), btn('Controller', 'p|pad'), btn('Zoom: ' + Math.round(ZOOM * 100) + '%', 'zoom'), btn('Sound: ' + Math.round(AUD.sfx * 100) + '%', 'vol|sfx'), btn('Music: ' + Math.round(AUD.music * 100) + '%', 'vol|music'), btn(S.opts && S.opts.overlay ? 'Session overlay: on' : 'Session overlay: off', 'overlay'), btn('Save code', 'p|saves')
   ].join(''));
   body += h('p', 'class="money"', esc('Total time played: ' + fmtDur(S.playTime) + ' · this session: ' + fmtDur(SESSION.t)));
   body += h('p', 'class="note"', esc('Progress saves automatically in this browser or app. Use a save code to back it up or move it to another device.'));

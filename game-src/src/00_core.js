@@ -6,8 +6,11 @@
 window.addEventListener('error', e => { const d = document.getElementById('err'); if (d) { d.style.display = 'block'; d.textContent = 'Error: ' + e.message + ' (line ' + e.lineno + ')'; } });
 
 let VW = 432, VH = 243;
+// the interface has its own resolution: world zoom never resizes it. 260 units tall = about 7% smaller than the old 243.
+let HW = 560, HH = 260;
 const ZOOMS = [1, 1.1, 1.2, 1.3];
-let ZOOM = (() => { const z = +(localStorage.getItem('vael_zoom') || 1); return ZOOMS.includes(z) ? z : 1; })();          // internal pixel-art units; VW follows the screen's shape
+// 120% is the size the game is designed at; everyone is moved to it once (vael_zoom2)
+let ZOOM = (() => { if (!localStorage.getItem('vael_zoom2')) { try { localStorage.setItem('vael_zoom2', '1'); localStorage.setItem('vael_zoom', '1.2'); } catch (e) {} return 1.2; } const z = +(localStorage.getItem('vael_zoom') || 1.2); return ZOOMS.includes(z) ? z : 1.2; })();
 const STEP = 1 / 120;
 const FIRST_JOB = 8;
 const SESSION = { t: 0, xp: [] };   // this sitting: play time and recent EXP gains

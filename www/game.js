@@ -6,8 +6,11 @@
 window.addEventListener('error', e => { const d = document.getElementById('err'); if (d) { d.style.display = 'block'; d.textContent = 'Error: ' + e.message + ' (line ' + e.lineno + ')'; } });
 
 let VW = 432, VH = 243;
+// the interface has its own resolution: world zoom never resizes it. 260 units tall = about 7% smaller than the old 243.
+let HW = 560, HH = 260;
 const ZOOMS = [1, 1.1, 1.2, 1.3];
-let ZOOM = (() => { const z = +(localStorage.getItem('vael_zoom') || 1); return ZOOMS.includes(z) ? z : 1; })();          // internal pixel-art units; VW follows the screen's shape
+// 120% is the size the game is designed at; everyone is moved to it once (vael_zoom2)
+let ZOOM = (() => { if (!localStorage.getItem('vael_zoom2')) { try { localStorage.setItem('vael_zoom2', '1'); localStorage.setItem('vael_zoom', '1.2'); } catch (e) {} return 1.2; } const z = +(localStorage.getItem('vael_zoom') || 1.2); return ZOOMS.includes(z) ? z : 1.2; })();
 const STEP = 1 / 120;
 const FIRST_JOB = 8;
 const SESSION = { t: 0, xp: [] };   // this sitting: play time and recent EXP gains
@@ -567,9 +570,9 @@ for (const id in MON) {
 const CLASSES = {
   castaway: { name: 'Castaway', main: 'str', sec: 'dex', hp: [10, 13], mp: [3, 5], basic: 'melee', reach: 30, town: null },
   vanguard: { name: 'Vanguard', main: 'str', sec: 'dex', hp: [15, 19], mp: [3, 5], basic: 'melee', reach: 32, town: 'c1', blurb: 'Sword and shield. Close range, high health, knocks enemies back.' },
-  arcanist: { name: 'Arcanist', main: 'int', sec: 'luk', hp: [7, 10], mp: [11, 15], basic: 'bolt', reach: 110, town: 'l1', blurb: 'Lantern-light magic. Medium range, homing bolts, blinks short distances.' },
-  ranger: { name: 'Ranger', main: 'dex', sec: 'str', hp: [11, 14], mp: [5, 8], basic: 'arrow', reach: 210, town: 'h1', blurb: 'Bow and arrow. Longest range, leaps away from danger.' },
-  shade: { name: 'Shade', main: 'luk', sec: 'dex', hp: [11, 14], mp: [5, 8], basic: 'knife', reach: 160, town: 's1', blurb: 'Thrown knives. Fast, critical hits, double jump.' }
+  arcanist: { name: 'Arcanist', main: 'int', sec: 'luk', hp: [7, 10], mp: [11, 15], basic: 'bolt', reach: 55, town: 'l1', blurb: 'Lantern-light magic. Medium range, homing bolts, blinks short distances.' },
+  ranger: { name: 'Ranger', main: 'dex', sec: 'str', hp: [11, 14], mp: [5, 8], basic: 'arrow', reach: 105, town: 'h1', blurb: 'Bow and arrow. Longest range, leaps away from danger.' },
+  shade: { name: 'Shade', main: 'luk', sec: 'dex', hp: [11, 14], mp: [5, 8], basic: 'knife', reach: 80, town: 's1', blurb: 'Thrown knives. Fast, critical hits, double jump.' }
 };
 const STAT_NAMES = { str: 'Strength', dex: 'Dexterity', int: 'Intelligence', luk: 'Luck' };
 // what each stat does for everyone, on top of damage for the classes that use it
@@ -614,7 +617,7 @@ const SKILLS = {
     dur: lv => 90, desc: lv => `Critical chance +${10 + 2 * lv}% for 90 seconds.` },
   bow_mastery: { cls: 'ranger', name: 'Bow Mastery', kind: 'passive', max: 10, unlock: 8, desc: lv => `Damage +${3 * lv}%, and fewer misses against stronger monsters.` },
   arrow_rain: { cls: 'ranger', name: 'Arrow Rain', kind: 'attack', max: 10, unlock: 20, mp: lv => 14 + lv, cd: 1.8,
-    mult: lv => 2.4 + 0.156 * lv, targets: () => 6, reach: 90, desc: lv => `Arrows fall on a patch in front of you, hitting up to 6 enemies for ${pc(2.4 + 0.156 * lv)}.` },
+    mult: lv => 2.4 + 0.156 * lv, targets: () => 6, reach: 45, desc: lv => `Arrows fall on a patch in front of you, hitting up to 6 enemies for ${pc(2.4 + 0.156 * lv)}.` },
   // Shade
   fan_of_knives: { cls: 'shade', name: 'Fan of Knives', kind: 'attack', max: 10, unlock: 8, mp: lv => 5 + Math.floor(lv / 3), cd: 0.1,
     mult: lv => 1.45 + 0.091 * lv, desc: lv => `Throw three knives in parallel lines, each for ${pc(1.45 + 0.091 * lv)}.` },
@@ -1616,7 +1619,7 @@ SK('lumen_mastery', { cls: 'cleric', name: 'Lumen Mastery', kind: 'passive', des
 SK('sanctuary', { cls: 'cleric', name: 'Sanctuary', kind: 'attack', unlock: 32, mp: lv => 34 + lv, cd: 4, desc: lv => `Holy ground: up to 6 enemies within 80px take ${pct(3.5 + 0.195 * lv)}, and you heal 15%.`,
   fx: lv => { fxArea(P.x, P.y - 12, 80, 3.5 + 0.195 * lv, 6, null, '#fff6c9'); healPct(0.15); sfx.lantern(); } });
 // ---- Warden
-SK('piercing_arrow', { cls: 'warden', name: 'Piercing Arrow', kind: 'attack', mp: lv => 10 + lv, cd: 0.3, desc: lv => `An arrow that passes through every enemy in a line for ${pct(3.2 + 0.156 * lv)}.`, fx: lv => { fxShot('arrow', 3.2 + 0.156 * lv, { pierce: true, range: 280 }); sfx.shoot(); } });
+SK('piercing_arrow', { cls: 'warden', name: 'Piercing Arrow', kind: 'attack', mp: lv => 10 + lv, cd: 0.3, desc: lv => `An arrow that passes through every enemy in a line for ${pct(3.2 + 0.156 * lv)}.`, fx: lv => { fxShot('arrow', 3.2 + 0.156 * lv, { pierce: true, range: 140 }); sfx.shoot(); } });
 SK('strafe', { cls: 'warden', name: 'Strafe', kind: 'attack', mp: lv => 12 + lv, cd: 0.3, desc: lv => `Four rapid arrows, each for ${pct(1.3 + 0.065 * lv)}.`, fx: lv => { for (let i = 0; i < 4; i++) after(i * 0.07, () => fxShot('arrow', 1.3 + 0.065 * lv, { dy: (i % 2) * 2 - 1 })); sfx.shoot(); } });
 SK('eagle_eye', { cls: 'warden', name: 'Eagle Eye', kind: 'passive', desc: lv => `Critical chance +${lv}%, damage +${2 * lv}%.`, passive: lv => ({ crit: lv, dmgPct: 2 * lv }) });
 SK('focus', { cls: 'warden', name: 'Focus', kind: 'buff', mp: () => 16, cd: 1, dur: () => 90, desc: lv => `Damage +${10 + lv}% for 90s.`, buff: lv => ({ dmgPct: 10 + lv }) });
@@ -1633,11 +1636,11 @@ SK('blast_trap', { cls: 'trapper', name: 'Blast Trap', kind: 'attack', unlock: 3
 SK('twin_fang', { cls: 'duelist', name: 'Twin Fang', kind: 'attack', mp: lv => 8 + lv, cd: 0.1, desc: lv => `Two quick dagger strikes on up to 2 enemies, each for ${pct(2.1 + 0.104 * lv)}.`, fx: lv => { fxMelee(32, 2.1 + 0.104 * lv, 2, '#c9ccd6'); after(0.1, () => fxMelee(32, 2.1 + 0.104 * lv, 2, '#c9ccd6')); } });
 SK('flurry', { cls: 'duelist', name: 'Flurry', kind: 'attack', mp: lv => 12 + lv, cd: 0.4, desc: lv => `Four strikes on one enemy, each for ${pct(1.45 + 0.078 * lv)}.`, fx: lv => { for (let i = 0; i < 4; i++) after(i * 0.07, () => fxMelee(30, 1.45 + 0.078 * lv, 1, '#c9ccd6')); } });
 SK('shadow_step', { cls: 'duelist', name: 'Shadow Step', kind: 'move', mp: () => 10, cd: lv => 2.5 - lv * 0.1, dist: () => 0, desc: lv => `Vanish and reappear behind the nearest enemy within ${120 + 5 * lv}px.`,
-  fx: lv => { const m = nearestMob(P.x, P.y - 12, 120 + 5 * lv); if (!m) { num(P.x, P.y - 34, 'NO TARGET', 'miss'); return; } burst(P.x, P.y - 12, 14, '#566c86', 40, 0.5, 0); P.x = clamp(m.x - (m.x > P.x ? -1 : 1) * (m.w / 2 + 8), 8, M.w - 8); P.face = m.x > P.x ? 1 : -1; P.invuln = Math.max(P.invuln, 0.4); sfx.blink(); burst(P.x, P.y - 12, 14, '#566c86', 40, 0.5, 0); } });
+  fx: lv => { const m = nearestMob(P.x, P.y - 12, 60 + 2.5 * lv); if (!m) { num(P.x, P.y - 34, 'NO TARGET', 'miss'); return; } burst(P.x, P.y - 12, 14, '#566c86', 40, 0.5, 0); P.x = clamp(m.x - (m.x > P.x ? -1 : 1) * (m.w / 2 + 8), 8, M.w - 8); P.face = m.x > P.x ? 1 : -1; P.invuln = Math.max(P.invuln, 0.4); sfx.blink(); burst(P.x, P.y - 12, 14, '#566c86', 40, 0.5, 0); } });
 SK('dagger_mastery', { cls: 'duelist', name: 'Dagger Mastery', kind: 'passive', desc: lv => `Damage +${3 * lv}%, critical damage +${5 * lv}%.`, passive: lv => ({ dmgPct: 3 * lv, critDmg: 0.05 * lv }) });
 SK('assassinate', { cls: 'duelist', name: 'Assassinate', kind: 'attack', unlock: 32, mp: lv => 30 + lv, cd: 4, desc: lv => `One enormous strike for ${pct(8 + 0.39 * lv)} on a single enemy.`, fx: lv => fxMelee(34, 8 + 0.39 * lv, 1, '#e43b44') });
 // ---- Starthrower
-SK('star_volley', { cls: 'starthrower', name: 'Star Volley', kind: 'attack', mp: lv => 8 + lv, cd: 0.1, desc: lv => `Throw three stars in a line, each for ${pct(1.75 + 0.091 * lv)}, out to 240px.`, fx: lv => { for (let i = 0; i < 3; i++) after(i * 0.06, () => fxShot('star', 1.75 + 0.091 * lv, { range: 240 })); sfx.shoot(); } });
+SK('star_volley', { cls: 'starthrower', name: 'Star Volley', kind: 'attack', mp: lv => 8 + lv, cd: 0.1, desc: lv => `Throw three stars in a line, each for ${pct(1.75 + 0.091 * lv)}, out to 120px.`, fx: lv => { for (let i = 0; i < 3; i++) after(i * 0.06, () => fxShot('star', 1.75 + 0.091 * lv, { range: 120 })); sfx.shoot(); } });
 SK('ricochet', { cls: 'starthrower', name: 'Ricochet Star', kind: 'attack', mp: lv => 12 + lv, cd: 0.4, desc: lv => `A star that bounces between up to ${4 + Math.floor(lv / 4)} enemies for ${pct(2.1 + 0.104 * lv)} each.`, fx: lv => { fxShot('star', 2.1 + 0.104 * lv, { chain: 3 + Math.floor(lv / 4), home: true }); sfx.shoot(); } });
 SK('shadow_partner', { cls: 'starthrower', name: 'Shadow Partner', kind: 'buff', mp: () => 24, cd: 1, dur: () => 60, desc: lv => `A shadow copies your throws for ${30 + 3 * lv}% damage for 60s.`, buff: lv => ({ partner: 0.3 + 0.03 * lv }) });
 SK('star_mastery', { cls: 'starthrower', name: 'Star Mastery', kind: 'passive', desc: lv => `Damage +${3 * lv}%, critical chance +${lv}%.`, passive: lv => ({ dmgPct: 3 * lv, crit: lv }) });
@@ -1788,7 +1791,7 @@ function grantCrown(floor) {
 function NS(id, o) { SKILLS[id] = Object.assign({ max: 10 }, o); }
 // Castaway skills: everyone keeps these for good
 NS('stone_toss', { cls: 'castaway', name: 'Stone Toss', kind: 'attack', max: 5, unlock: 1, mp: () => 4,
-  desc: lv => `Throw a stone up to 150px for ${pc(1.6 + 0.13 * lv)} damage.`, fx: lv => { fxShot('stone', 1.6 + 0.13 * lv); sfx.shoot(); } });
+  desc: lv => `Throw a stone up to 75px for ${pc(1.6 + 0.13 * lv)} damage.`, fx: lv => { fxShot('stone', 1.6 + 0.13 * lv); sfx.shoot(); } });
 NS('quick_feet', { cls: 'castaway', name: 'Quick Feet', kind: 'passive', max: 5, unlock: 1, desc: lv => `Walking speed +${2 * lv}.`, passive: lv => ({ speed: 2 * lv }) });
 NS('recovery', { cls: 'castaway', name: 'Recovery', kind: 'passive', max: 5, unlock: 1, desc: lv => `Recover ${(0.4 * lv).toFixed(1)} more HP and ${(0.2 * lv).toFixed(1)} more MP per second.`, passive: lv => ({ hpRegen: 0.4 * lv, mpRegen: 0.2 * lv }) });
 // castaways keep only these three; their training ends by level 8, when they choose a class
@@ -1931,12 +1934,12 @@ function BK(id, o) { SKILLS[id] = Object.assign({ max: 10, book: true, unlock: S
 const qline = (lv, mult, n, col) => { const x0 = P.x, f = P.face, y = P.y; for (let i = 0; i < 4; i++) after(i * 0.09, () => { fxArea(x0 + f * (30 + 34 * i), y - 8, 22, mult, n, null, col); burst(x0 + f * (30 + 34 * i), y - 2, 8, col, 60, 0.4, 300); }); shake = 3; sfx.stomp(); };
 // ---- first job
 BK('quake_line', { cls: 'vanguard', name: 'Quake Line', kind: 'attack', mp: lv => 12 + lv, desc: lv => `Drive your blade into the ground: four quakes roll forward, each hitting up to 3 enemies for ${pc(1.45 + 0.065 * lv)}.`, fx: lv => qline(lv, 1.45 + 0.065 * lv, 3, '#c28569') });
-BK('arcane_orb', { cls: 'arcanist', name: 'Arcane Orb', kind: 'attack', mp: lv => 12 + lv, desc: lv => `A slow orb that passes through every enemy in its path for ${pc(2.55 + 0.13 * lv)}.`, fx: lv => { fxShot('bolt', 2.55 + 0.13 * lv, { pierce: true, range: 200, home: false }); sfx.magic(); } });
+BK('arcane_orb', { cls: 'arcanist', name: 'Arcane Orb', kind: 'attack', mp: lv => 12 + lv, desc: lv => `A slow orb that passes through every enemy in its path for ${pc(2.55 + 0.13 * lv)}.`, fx: lv => { fxShot('bolt', 2.55 + 0.13 * lv, { pierce: true, range: 100, home: false }); sfx.magic(); } });
 BK('double_draw', { cls: 'ranger', name: 'Double Draw', kind: 'buff', mp: () => 18, dur: () => 60, desc: lv => `For 60s, every arrow you fire is followed by a second for ${30 + 3 * lv}% damage.`, buff: lv => ({ partnerArrow: 0.3 + 0.03 * lv }) });
 BK('smoke_bomb', { cls: 'shade', name: 'Smoke Bomb', kind: 'attack', mp: () => 14, desc: lv => `A burst of smoke around you: up to 4 enemies take ${pc(1.3 + 0.065 * lv)} and are stunned for ${(1.2 + 0.08 * lv).toFixed(1)}s, and you can't be hit for 1s.`,
   fx: lv => { fxArea(P.x, P.y - 10, 50, 1.3 + 0.065 * lv, 4, m => stunMob(m, 1.2 + 0.08 * lv), '#94b0c2'); P.invuln = Math.max(P.invuln, 1); burst(P.x, P.y - 10, 30, '#566c86', 70, 0.9, -20); sfx.blink(); } });
 // ---- Bastion
-BK('shield_throw', { cls: 'bastion', name: 'Shield Throw', kind: 'attack', mp: lv => 16 + lv, desc: lv => `Hurl your shield: it bounces between up to 3 enemies for ${pc(3.2 + 0.156 * lv)} each.`, fx: lv => { fxShot('stone', 3.2 + 0.156 * lv, { chain: 2, home: true, range: 200 }); sfx.swing(); } });
+BK('shield_throw', { cls: 'bastion', name: 'Shield Throw', kind: 'attack', mp: lv => 16 + lv, desc: lv => `Hurl your shield: it bounces between up to 3 enemies for ${pc(3.2 + 0.156 * lv)} each.`, fx: lv => { fxShot('stone', 3.2 + 0.156 * lv, { chain: 2, home: true, range: 100 }); sfx.swing(); } });
 BK('last_stand', { cls: 'bastion', name: 'Last Stand', kind: 'buff', mp: () => 26, dur: () => 30, desc: lv => `For 30s: recover ${4 + lv} HP per second even in a fight, and defence +${20 + 2 * lv}%.`, buff: lv => ({ hpRegenAlways: 4 + lv, defPct: 20 + 2 * lv }) });
 // ---- Reaver
 BK('cyclone_dash', { cls: 'reaver', name: 'Cyclone Dash', kind: 'move', mp: () => 18, dist: lv => 90 + 4 * lv, desc: lv => `Spin forward ${90 + 4 * lv}px, cutting through up to 8 enemies for ${pc(2.55 + 0.13 * lv)}.`,
@@ -1947,12 +1950,12 @@ BK('ember_barrage', { cls: 'pyromancer', name: 'Ember Barrage', kind: 'attack', 
 BK('inferno', { cls: 'pyromancer', name: 'Inferno', kind: 'attack', mp: lv => 30 + lv, desc: lv => `Set the ground on both sides of you alight for 5s: enemies in it take ${pc(0.95 + 0.052 * lv)} every half second.`,
   fx: lv => { addZone(P.x - 90, P.x + 90, P.y, 5, 0.95 + 0.052 * lv, 8, '#ef7d57'); sfx.magic(); shake = 2; } });
 // ---- Lumen Cleric
-BK('smite', { cls: 'cleric', name: 'Smite', kind: 'attack', mp: lv => 18 + lv, desc: lv => `A pillar of light strikes the nearest enemy within 200px for ${pc(5.75 + 0.26 * lv)}.`,
-  fx: lv => { const m = nearestMob(P.x, P.y - 12, 200); if (!m) { num(P.x, P.y - 34, 'NO TARGET', 'miss'); return; } const y = m.d.ai === 'float' ? m.y : m.y - m.h / 2;
+BK('smite', { cls: 'cleric', name: 'Smite', kind: 'attack', mp: lv => 18 + lv, desc: lv => `A pillar of light strikes the nearest enemy within 100px for ${pc(5.75 + 0.26 * lv)}.`,
+  fx: lv => { const m = nearestMob(P.x, P.y - 12, 100); if (!m) { num(P.x, P.y - 34, 'NO TARGET', 'miss'); return; } const y = m.d.ai === 'float' ? m.y : m.y - m.h / 2;
     for (let i = 0; i < 14; i++) parts.push({ x: m.x + rnd(-3, 3), y: y - 120 + i * 8, vx: 0, vy: 300, t: 0, life: 0.3, col: '#fff6c9', g: 0, streak: true }); fxArea(m.x, y, 14, 5.75 + 0.26 * lv, 1, null, '#fff6c9'); sfx.lantern(); } });
 BK('divine_shield', { cls: 'cleric', name: 'Divine Shield', kind: 'buff', mp: () => 24, dur: () => 45, desc: lv => `For 45s, ${12 + lv}% of hits against you are turned aside completely.`, buff: lv => ({ block: 12 + lv }) });
 // ---- Warden
-BK('hawkeye', { cls: 'warden', name: 'Hawkeye Shot', kind: 'attack', mp: lv => 26 + lv, desc: lv => `A slow, perfect shot that crosses the screen, passing through every enemy for ${pc(5.1 + 0.234 * lv)}.`, fx: lv => { fxShot('arrow', 5.1 + 0.234 * lv, { pierce: true, range: 380 }); sfx.shoot(); shake = 2; } });
+BK('hawkeye', { cls: 'warden', name: 'Hawkeye Shot', kind: 'attack', mp: lv => 26 + lv, desc: lv => `A slow, perfect shot that flies twice as far as your other arrows, passing through every enemy for ${pc(5.1 + 0.234 * lv)}.`, fx: lv => { fxShot('arrow', 5.1 + 0.234 * lv, { pierce: true, range: 190 }); sfx.shoot(); shake = 2; } });
 BK('volley_step', { cls: 'warden', name: 'Volley Step', kind: 'move', mp: () => 16, dist: lv => 60 + 2 * lv, desc: lv => `Leap back ${60 + 2 * lv}px, loosing three arrows for ${pc(1.45 + 0.078 * lv)} each as you go.`,
   fx: lv => { const d = 60 + 2 * lv; P.vx = -P.face * d / 0.5; P.vy = -230; P.onGround = false; P.ground = null; P.vaultT = 0.5; for (let i = 0; i < 3; i++) after(0.05 + i * 0.1, () => fxShot('arrow', 1.45 + 0.078 * lv, {})); sfx.jump(); } });
 // ---- Trapper
@@ -2379,7 +2382,7 @@ cv.addEventListener('pointerdown', e => {
   e.preventDefault(); audioInit();
   if (screen === 'start') { startGame(); return; }
   const b = cv.getBoundingClientRect();
-  const p = { x: (e.clientX - b.left) / b.width * VW, y: (e.clientY - b.top) / b.height * VH };
+  const p = { x: (e.clientX - b.left) / b.width * HW, y: (e.clientY - b.top) / b.height * HH };
   for (const r of HUD_HITS) if (p.x >= r.x && p.x < r.x + r.w && p.y >= r.y && p.y < r.y + r.h) { r.fn(); return; }
 });
 const HUD_HITS = [];
@@ -2750,6 +2753,7 @@ function ropeNear(x, y, mode) {
 function loadMap(id, how) {
   const fromMap = S.map;
   S.map = id; M = layoutMap(id); prepRopes(M);
+  S.visited = S.visited || {}; S.visited[id] = 1;
   mobs = []; items = []; projs = []; parts = []; nums = []; spawners = []; rareMob = null;
   toasts = toasts.filter(t => /LEVEL|QUEST|SKILL|CLASS|YOU ARE/.test(t.msg));
   rareT = M.rare ? rnd(90, 180) : 0;
@@ -2768,7 +2772,12 @@ function loadMap(id, how) {
   for (const [type, count] of (M.mobs || [])) {
     for (let i = 0; i < count * SPAWN_MULT; i++) {
       const d = MON[type];
-      if (d.ai === 'float') { spawners.push({ type, x: rnd(60, M.w - 60), fy: rnd(60, M.segs[0].y - 30), timer: 0 }); continue; }
+      // flying monsters hover 20-34px above a platform, within reach of a swing or a short jump
+      if (d.ai === 'float') {
+        let r = Math.random() * total, fg = ground[0]; for (const g of ground) { r -= g.x2 - g.x1; if (r <= 0) { fg = g; break; } }
+        const fx = rnd(Math.max(40, fg.x1 + 10), Math.min(M.w - 40, fg.x2 - 10));
+        spawners.push({ type, x: fx, fy: sy(fg, fx) - rnd(20, 34), timer: 0 }); continue;
+      }
       let r = Math.random() * total, sg = ground[0];
       for (const g of ground) { r -= g.x2 - g.x1; if (r <= 0) { sg = g; break; } }
       const x = rnd(sg.x1 + d.w / 2 + 4, sg.x2 - d.w / 2 - 4);
@@ -2851,7 +2860,11 @@ function updateMobs(dt) {
     else if (d.ai === 'float') {
       const dx = P.x - m.x, dy = (P.y - 14) - m.y, dist = Math.hypot(dx, dy);
       if ((m.aggro > 0 || dist < 120) && alive) { m.x += dx / (dist || 1) * d.speed * dt; m.y += dy / (dist || 1) * d.speed * dt; m.dir = dx > 0 ? 1 : -1; }
-      else { m.x = m.homeX + Math.sin(T * 0.6 + m.anim) * 40; m.y = m.homeY + Math.sin(T * 1.1 + m.anim * 2) * 12; m.dir = Math.cos(T * 0.6 + m.anim) > 0 ? 1 : -1; }
+      else {
+        // drift around home: a gentle bob, and a glide back after a chase rather than a snap
+        const tx = m.homeX + Math.sin(T * 0.6 + m.anim) * 30, ty = m.homeY + Math.sin(T * 1.1 + m.anim * 2) * 6, k = Math.min(1, dt * 2.5);
+        m.x += (tx - m.x) * k; m.y += (ty - m.y) * k; m.dir = tx > m.x ? 1 : Math.cos(T * 0.6 + m.anim) > 0 ? 1 : -1;
+      }
       m.x = clamp(m.x, 20, M.w - 20); m.y = clamp(m.y, 30, M.segs[0].y - 4);
     } else if (d.ai === 'shoot') {
       m.dir = P.x > m.x ? 1 : -1;
@@ -3056,22 +3069,25 @@ function nearestMob(x, y, range, exclude) {
 }
 // Auto-aim: a shot heads for the nearest enemy within about 30 degrees of straight ahead (up or down),
 // so jump shots hit monsters below and near misses on a nearby platform still land. Volleys stay parallel.
-const AIM_TAN = Math.tan(32 * Math.PI / 180);
+const AIM_TAN = Math.tan(32 * Math.PI / 180), AIM_DOWN_AIR = Math.tan(52 * Math.PI / 180);
 function aimSlope(x, y, face, range) {
   let best = null, bd = 1e9;
   for (const m of mobs) {
     if (m.dead || m.appear > 0 || m.dmgMult === 0 || m.d.dmgMult === 0) continue;
     const dx = (m.x - x) * face; if (dx < 2 || dx > range + m.w / 2) continue;
     const ty = m.d.ai === 'float' ? m.y : m.y - Math.min(m.h, 24) / 2, dy = ty - y;
-    if (Math.abs(dy) > dx * AIM_TAN + 6) continue;
+    // about 30 degrees up or down; in the air you can aim further down (50 degrees), so jump attacks land
+    const down = P.onGround ? AIM_TAN : AIM_DOWN_AIR;
+    if (dy < 0 ? -dy > dx * AIM_TAN + 6 : dy > dx * down + 6) continue;
     if (dx < bd) { bd = dx; best = dy / dx; }
   }
-  return best === null ? 0 : clamp(best, -AIM_TAN, AIM_TAN);
+  return best === null ? 0 : clamp(best, -AIM_TAN, P.onGround ? AIM_TAN : AIM_DOWN_AIR);
 }
 function shoot(kind, mult, opts = {}, copy) {
   const y = P.y - 13 + (opts.dy || 0);
   const speeds = { stone: 260, arrow: 330, knife: 300, bolt: 220, ember: 200, chain: 260, star: 320 };
-  const ranges = { stone: 150, arrow: 210, knife: 160, bolt: 110, ember: 180, chain: 160, star: 190 };
+  // halved in build 22 so attacks fit the 120% view
+  const ranges = { stone: 75, arrow: 105, knife: 80, bolt: 55, ember: 90, chain: 80, star: 95 };
   const sp = speeds[kind];
   const slope = opts.vy !== undefined ? 0 : aimSlope(P.x, P.y - 13, P.face, opts.range || ranges[kind]);
   projs.push({ owner: 'p', kind, x: P.x + P.face * 8, y: y + (copy ? -6 : 0), vx: P.face * sp / Math.hypot(1, slope), vy: opts.vy !== undefined ? opts.vy : sp * slope / Math.hypot(1, slope), life: (opts.range || ranges[kind]) / sp, mult, home: opts.home !== undefined ? opts.home : (kind === 'bolt' || kind === 'ember' || kind === 'chain'), hits: new Set(), chain: opts.chain || 0, pierce: !!opts.pierce, explode: opts.explode, knock: opts.knock, ghost: !!copy });
@@ -3102,7 +3118,7 @@ function attackHit() {
     after(0.25, () => { let n = 0; for (const m of mobs) { if (n >= sk.targets(lv)) break; if (!m.dead && m.x > lo && m.x < hi && m.y > py - 70 && m.y < py + 30) { hitMob(m, sk.mult(lv)); n++; } } });
     sfx.shoot();
   } else if (k === 'mark') {
-    const m = nearestMob(P.x, P.y - 12, 170);
+    const m = nearestMob(P.x, P.y - 12, 85);
     if (m) { m.mark = { t: 20, pct: (20 + 3 * lv) / 100 }; num(m.x, m.y - m.h - 8, 'MARKED', 'mark'); sfx.magic(); }
     else num(P.x, P.y - 34, 'NO TARGET', 'miss');
   }
@@ -3161,7 +3177,8 @@ function killMob(m) {
   const special = d.boss || d.rare, dm = special ? 1 : DROP_MULT;
   const [c0, c1] = d.coins;
   const coins = irnd(c0, c1);
-  const gp = 1 + (ST.glimPct || 0) / 100;
+  // ordinary monsters drop half as much glim as bosses and mini-bosses would at their level
+  const gp = (1 + (ST.glimPct || 0) / 100) * (special ? 1 : 0.5);
   for (let i = 0; i < coins; i++) if (Math.random() < dm) dropItem('glim', m.x, m.y - 6, Math.round(irnd(m.lvl * 2, m.lvl * 4) * gp));
   const by = d.ai === 'float' ? m.y + 8 : m.y - 6;
   const roll = tier => Math.random() < RARITY[tier] * (window.LOOT_TEST || 1);
@@ -3754,9 +3771,10 @@ function texturesInit() {
   TX.vgrad = TEX(vg, true);
 }
 function sizeHud() {
-  VH = Math.round(243 / ZOOM);
-  VW = Math.max(300, Math.round(VH * innerWidth / Math.max(1, innerHeight)));
-  cv.width = VW; cv.height = VH; ctx.imageSmoothingEnabled = false;
+  const asp = innerWidth / Math.max(1, innerHeight);
+  VH = Math.round(243 / ZOOM); VW = Math.max(250, Math.round(VH * asp));
+  HH = 260; HW = Math.max(280, Math.round(HH * asp));
+  cv.width = HW; cv.height = HH; ctx.imageSmoothingEnabled = false;
 }
 const ctx = cv.getContext('2d');
 sizeHud();
@@ -4164,8 +4182,8 @@ function drawHUD() {
   const st = ST;
   // exp strip
   const fr = S.xp / need(S.lvl);
-  ctx.fillStyle = '#1a1c2c'; ctx.fillRect(0, 0, VW, 3);
-  ctx.fillStyle = '#ffcd75'; ctx.fillRect(0, 0, Math.round(VW * fr), 2);
+  ctx.fillStyle = '#1a1c2c'; ctx.fillRect(0, 0, HW, 3);
+  ctx.fillStyle = '#ffcd75'; ctx.fillRect(0, 0, Math.round(HW * fr), 2);
   // character
   text(ctx, 'LV ' + S.lvl, 6, 7, '#ffcd75', 2);
   text(ctx, className(), 6 + textW('LV ' + S.lvl, 2) + 6, 12, '#f4f4f4');
@@ -4183,8 +4201,9 @@ function drawHUD() {
   let bx = 46;
   for (const k in P.buffs) { const b = P.buffs[k]; box(bx, 56, 12, 12, SKILL_COL.buff, '#a7f070'); text(ctx, skillAbbr(k), bx + 2, 59, '#f4f4f4', 1, 'left', null); text(ctx, Math.ceil(b.t), bx + 6, 70, '#a7f070', 1, 'center'); bx += 15; }
   // minimap
-  const mm = minimap(), mx = VW - 100, my = 6;
+  const mm = minimap(), mx = HW - 100, my = 6;
   ctx.drawImage(mm, mx, my);
+  HUD_HITS.push({ x: mx, y: my, w: mm.width, h: mm.height + 10, fn: () => openPanel('worldmap') });
   for (const m of mobs) if (!m.dead) { ctx.fillStyle = m.boss || m.d.rare ? '#ff77a8' : '#e43b44'; ctx.fillRect(mx + Math.round(m.x * mm.sx), my + Math.round(m.y * mm.sy) - 2, 1, 1); }
   for (const p of portals) { if (portalHidden(p)) continue; ctx.fillStyle = '#73eff7'; ctx.fillRect(mx + Math.round(p.x * mm.sx), my + Math.round(p.y * mm.sy) - 3, 1, 2); }
   for (const n of npcsHere) { ctx.fillStyle = npcMarker(n.id) ? '#ffcd75' : '#a7f070'; ctx.fillRect(mx + Math.round(n.x * mm.sx), my + Math.round(n.y * mm.sy) - 3, 1, 2); }
@@ -4197,7 +4216,7 @@ function drawHUD() {
   if (q) {
     text(ctx, (questComplete(q) ? 'DONE: ' : '') + q.name, mx, qy, questComplete(q) ? '#a7f070' : '#ffcd75'); qy += 8;
     if (questComplete(q)) { text(ctx, 'RETURN TO ' + NPCS[q.to].name, mx, qy, '#f4f4f4'); }
-    else q.goal.forEach((g, i) => { if (qy < VH - 40) { const t = goalText(q, g, i); text(ctx, t.length > 25 ? t.slice(0, 24) + '.' : t, mx, qy, goalMet(q, g, i) ? '#a7f070' : '#f4f4f4'); qy += 7; } });
+    else q.goal.forEach((g, i) => { if (qy < HH * 0.46) { const t = goalText(q, g, i); text(ctx, t.length > 25 ? t.slice(0, 24) + '.' : t, mx, qy, goalMet(q, g, i) ? '#a7f070' : '#f4f4f4'); qy += 7; } });
     HUD_HITS.push({ x: mx, y: my + mm.height + 10, w: 100, h: 30, fn: () => openPanel('quests') });
   }
   // trial status
@@ -4206,18 +4225,18 @@ function drawHUD() {
     let line = '';
     if (trial) line = ['', 'LIGHT SHARDS ' + trial.shards + '/20', 'LIGHT THREE LANTERNS', 'HOLD THE FLAME ' + Math.ceil(trial.flameT) + 'S  -  FLAME ' + Math.ceil(trial.flameHP) + '%', 'THE TRIAL WARDEN' + (trial.headLit ? '' : '  -  HEAD DARK'), 'PASSED'][trial.stage];
     else line = 'DARK MARBLES ' + countItem('dark_marble') + '/30';
-    text(ctx, clock, VW / 2, 24, tt < 30 ? '#ef7d57' : '#fff6c9', 2, 'center'); text(ctx, line, VW / 2, 38, '#ffcd75', 1, 'center');
+    text(ctx, clock, HW / 2, 24, tt < 30 ? '#ef7d57' : '#fff6c9', 2, 'center'); text(ctx, line, HW / 2, 38, '#ffcd75', 1, 'center');
   }
   // boss bar
   const boss = mobs.find(m => m.boss && !m.dead);
   if (boss) {
-    const bw = Math.min(200, VW - 230), bxx = Math.round(VW / 2 - bw / 2);
-    text(ctx, boss.d.name + (boss.immune ? '  -  IMMUNE' : ''), VW / 2, 7, boss.immune ? '#94b0c2' : '#ff77a8', 1, 'center');
+    const bw = Math.min(200, HW - 230), bxx = Math.round(HW / 2 - bw / 2);
+    text(ctx, boss.d.name + (boss.immune ? '  -  IMMUNE' : ''), HW / 2, 7, boss.immune ? '#94b0c2' : '#ff77a8', 1, 'center');
     bar(bxx, 15, bw, 4, boss.hp / boss.mhp, '#e43b44');
   }
   // hotbar: the five skill shortcuts, then the three hotbar shortcuts; any of them can hold a skill or an item
   const HB = ['sk4', 'sk5', 'sk1', 'sk2', 'sk3', 'it1', 'it2', 'it3'];
-  const sz = 18, gap = 3, hbw = HB.length * sz + (HB.length - 1) * gap + 8, hx = Math.round(VW / 2 - hbw / 2), hy = VH - sz - 5;
+  const sz = 18, gap = 3, hbw = HB.length * sz + (HB.length - 1) * gap + 8, hx = Math.round(HW / 2 - hbw / 2), hy = HH - sz - 5;
   HB.forEach((k, i) => {
     const x = hx + i * (sz + gap) + (i >= 5 ? 8 : 0), y = hy, v = S.binds[k];
     box(x, y, sz, sz, 'rgba(26,28,44,0.78)', i < 5 ? '#41a6f6' : '#ffcd75');
@@ -4235,15 +4254,15 @@ function drawHUD() {
   });
   // log, above the hotbar
   let ly = hy - 10;
-  for (let i = logs.length - 1; i >= 0; i--) { const l = logs[i]; ctx.globalAlpha = l.t > 5 ? 6 - l.t : 1; text(ctx, l.msg, VW / 2, ly, l.col, 1, 'center'); ly -= 8; }
+  for (let i = logs.length - 1; i >= 0; i--) { const l = logs[i]; ctx.globalAlpha = l.t > 5 ? 6 - l.t : 1; text(ctx, l.msg, HW / 2, ly, l.col, 1, 'center'); ly -= 8; }
   ctx.globalAlpha = 1;
   // area title
   if (areaTitle) {
     const a = areaTitle.t < 0.4 ? areaTitle.t / 0.4 : areaTitle.t > 2.8 ? (3.5 - areaTitle.t) / 0.7 : 1;
     ctx.globalAlpha = clamp(a, 0, 1);
-    text(ctx, areaTitle.area, VW / 2, 34, '#94b0c2', 1, 'center');
-    text(ctx, areaTitle.name, VW / 2, 42, '#fff6c9', 2, 'center');
-    if (areaTitle.lvl) text(ctx, areaTitle.lvl, VW / 2, 56, '#ffcd75', 1, 'center');
+    text(ctx, areaTitle.area, HW / 2, 34, '#94b0c2', 1, 'center');
+    text(ctx, areaTitle.name, HW / 2, 42, '#fff6c9', 2, 'center');
+    if (areaTitle.lvl) text(ctx, areaTitle.lvl, HW / 2, 56, '#ffcd75', 1, 'center');
     ctx.globalAlpha = 1;
   }
   // toasts
@@ -4251,38 +4270,39 @@ function drawHUD() {
     const t = toasts[0], a = t.t < 0.2 ? t.t / 0.2 : t.t > 2.2 ? (2.6 - t.t) / 0.4 : 1;
     ctx.globalAlpha = clamp(a, 0, 1);
     const yy = 76 - (t.t < 0.2 ? (0.2 - t.t) * 40 : 0);
-    text(ctx, t.msg, VW / 2, yy, t.col, textW(t.msg, 3) > VW - 230 ? 2 : 3, 'center');
-    if (t.sub) text(ctx, t.sub, VW / 2, yy + 20, '#f4f4f4', 1, 'center');
+    text(ctx, t.msg, HW / 2, yy, t.col, textW(t.msg, 3) > HW - 230 ? 2 : 3, 'center');
+    if (t.sub) text(ctx, t.sub, HW / 2, yy + 20, '#f4f4f4', 1, 'center');
     ctx.globalAlpha = 1;
   }
-  if (P.ko > 0) text(ctx, 'KNOCKED OUT...', VW / 2, VH / 2 - 10, '#ff77a8', 2, 'center');
+  if (P.ko > 0) text(ctx, 'KNOCKED OUT...', HW / 2, HH / 2 - 10, '#ff77a8', 2, 'center');
 }
 function drawWorldText() {
-  const cx = cam.x, cy = cam.y;
+  // world positions -> interface positions
+  const k = HH / VH, wx = x => (x - cam.x) * k, wy = y => (y - cam.y) * k;
   for (const n of npcsHere) {
     const mk = npcMarker(n.id);
-    text(ctx, NPCS[n.id].name, n.x - cx, n.y + 3 - cy, '#fff6c9', 1, 'center');
-    if (mk) text(ctx, mk, n.x - cx, n.y - 34 - cy + Math.round(Math.sin(T * 4) * 2), mk === '?' ? '#a7f070' : '#ffcd75', 2, 'center');
+    text(ctx, NPCS[n.id].name, wx(n.x), wy(n.y + 3), '#fff6c9', 1, 'center');
+    if (mk) text(ctx, mk, wx(n.x), wy(n.y - 34) + Math.round(Math.sin(T * 4) * 2), mk === '?' ? '#a7f070' : '#ffcd75', 2, 'center');
   }
   for (const p of portals) {
     if (portalHidden(p)) continue;
     const shut = GATES[p.key] && GATES[p.key]();
     const lab = (p.side === 'l' ? '< ' : '') + p.label + (p.side === 'r' ? ' >' : '') + (shut ? ' (SHUT)' : '');
     const bob = Math.round(Math.sin(T * 2.5 + p.x) * 1.5);
-    text(ctx, lab, p.x - cx, p.y - 52 - cy + bob, shut ? '#94b0c2' : p.door ? '#ffcd75' : '#9fe8ff', 1, 'center');
+    text(ctx, lab, wx(p.x), wy(p.y - 52) + bob, shut ? '#94b0c2' : p.door ? '#ffcd75' : '#9fe8ff', 1, 'center');
   }
-  if (P.hint && P.ko <= 0) text(ctx, (isTouch ? 'PUSH UP: ' : 'UP: ') + P.hint.label, P.x - cx, P.y - 40 - cy, '#a7f070', 1, 'center');
+  if (P.hint && P.ko <= 0) text(ctx, (isTouch ? 'PUSH UP: ' : 'UP: ') + P.hint.label, wx(P.x), wy(P.y - 40), '#a7f070', 1, 'center');
   for (const m of mobs) {
     const d = m.d;
     if (m.boss) continue;
     const top = d.ai === 'float' ? m.y - m.h / 2 : m.y - m.h;
-    if (m.state === 'tell') text(ctx, '!', m.x - cx, top - 10 - cy, '#ffcd75', 1, 'center');
+    if (m.state === 'tell') text(ctx, '!', wx(m.x), wy(top) - 10, '#ffcd75', 1, 'center');
     if (!m.dead && (m.hp < m.mhp || d.rare)) {
-      const bw = d.rare ? 34 : 18, bx = Math.round(m.x - bw / 2 - cx), byy = Math.round(top - 5 - cy);
+      const bw = d.rare ? 34 : 18, bx = Math.round(wx(m.x) - bw / 2), byy = Math.round(wy(top) - 5);
       ctx.fillStyle = '#1a1c2c'; ctx.fillRect(bx - 1, byy - 1, bw + 2, 4);
       ctx.fillStyle = '#b13e53'; ctx.fillRect(bx, byy, bw, 2);
       ctx.fillStyle = '#38b764'; ctx.fillRect(bx, byy, Math.round(bw * m.hp / m.mhp), 2);
-      if (d.rare) text(ctx, d.name + '  LV ' + d.lvl, m.x - cx, byy - 8, '#ff77a8', 1, 'center');
+      if (d.rare) text(ctx, d.name + '  LV ' + d.lvl, wx(m.x), byy - 8, '#ff77a8', 1, 'center');
     }
   }
   const COLS = { hit: '#ef7d57', crit: '#ffcd75', hurt: '#b26ef0', miss: '#94b0c2', coin: '#ffcd75', heal: '#a7f070', mana: '#73eff7', xp: '#fff6c9', mark: '#e43b44' };
@@ -4290,20 +4310,20 @@ function drawWorldText() {
     const a = nn.t > 0.7 ? (1 - nn.t) / 0.3 : 1, y = nn.y - nn.t * 22;
     ctx.globalAlpha = clamp(a, 0, 1);
     const sc = nn.kind === 'crit' ? 3 : nn.kind === 'coin' || nn.kind === 'miss' || nn.kind === 'xp' || nn.kind === 'mark' ? 1 : 2;
-    text(ctx, nn.v, nn.x - cx, y - cy, COLS[nn.kind], sc, 'center');
+    text(ctx, nn.v, wx(nn.x), wy(y), COLS[nn.kind], sc, 'center');
   }
   ctx.globalAlpha = 1;
 }
 function drawStart() {
-  ctx.fillStyle = 'rgba(14,10,26,0.78)'; ctx.fillRect(0, 0, VW, VH);
-  text(ctx, 'LANTERNS OF VAEL', VW / 2, 40, '#ffcd75', 3, 'center');
-  text(ctx, 'FLOOR 1: THORNMERE', VW / 2, 62, '#73eff7', 1, 'center');
+  ctx.fillStyle = 'rgba(14,10,26,0.78)'; ctx.fillRect(0, 0, HW, HH);
+  text(ctx, 'LANTERNS OF VAEL', HW / 2, 40, '#ffcd75', 3, 'center');
+  text(ctx, 'FLOOR 1: THORNMERE', HW / 2, 62, '#73eff7', 1, 'center');
   const lines = isTouch
     ? ['LEFT PAD: MOVE. PUSH UP TO CLIMB, TALK OR USE A DOOR.', 'JUMP, ATK, AND THREE SKILL BUTTONS ON THE RIGHT.', 'TAP THE HOTBAR AT THE BOTTOM TO USE ITEMS.', 'MENU (TOP LEFT): BAG, SKILLS, STATS, QUESTS, SAVE.']
     : ['ARROWS: MOVE. UP: CLIMB, TALK, USE A DOOR.', 'SPACE: JUMP. Z: ATTACK. A S D: SKILLS. 1 2 3: ITEMS.', 'I: BAG. K: SKILLS. C: STATS. Q: QUESTS. B: BESTIARY.', 'ESC: MENU, SAVE CODES AND SETTINGS.'];
-  lines.forEach((l, i) => text(ctx, l, VW / 2, 92 + i * 12, '#f4f4f4', 1, 'center'));
-  text(ctx, S.lvl > 1 || S.map !== 'd1' ? 'WELCOME BACK: LEVEL ' + S.lvl + ' ' + cls().name.toUpperCase() + ', ' + MAPS[S.map].name.toUpperCase() : 'A NEW CLIMB BEGINS', VW / 2, 154, '#a7f070', 1, 'center');
-  if (Math.floor(performance.now() / 500) % 2 === 0) text(ctx, isTouch ? 'TAP TO START' : 'PRESS ANY KEY TO START', VW / 2, 176, '#ffcd75', 1, 'center');
+  lines.forEach((l, i) => text(ctx, l, HW / 2, 92 + i * 12, '#f4f4f4', 1, 'center'));
+  text(ctx, S.lvl > 1 || S.map !== 'd1' ? 'WELCOME BACK: LEVEL ' + S.lvl + ' ' + cls().name.toUpperCase() + ', ' + MAPS[S.map].name.toUpperCase() : 'A NEW CLIMB BEGINS', HW / 2, 154, '#a7f070', 1, 'center');
+  if (Math.floor(performance.now() / 500) % 2 === 0) text(ctx, isTouch ? 'TAP TO START' : 'PRESS ANY KEY TO START', HW / 2, 176, '#ffcd75', 1, 'center');
 }
 
 // optional overlay: this session's play time, EXP per minute over the last five minutes, time to the next level
@@ -4654,7 +4674,7 @@ PANELS.menu = () => {
   const alert = (n) => n ? ' •' : '';
   let body = h('div', 'class="menu"', [
     btn('Bag', 'p|inventory'), btn('Skills' + alert(trainableCount()), 'p|skills'), btn('Shortcuts', 'p|keys'), btn('Stats' + alert(S.apFree), 'p|stats'), btn('Quests', 'p|quests'),
-    btn('Bestiary', 'p|bestiary'), btn('Appearance', 'p|look'), btn('Controls', 'p|help'), btn('Controller', 'p|pad'), btn('Zoom: ' + Math.round(ZOOM * 100) + '%', 'zoom'), btn('Sound: ' + Math.round(AUD.sfx * 100) + '%', 'vol|sfx'), btn('Music: ' + Math.round(AUD.music * 100) + '%', 'vol|music'), btn(S.opts && S.opts.overlay ? 'Session overlay: on' : 'Session overlay: off', 'overlay'), btn('Save code', 'p|saves')
+    btn('World map', 'p|worldmap'), btn('Bestiary', 'p|bestiary'), btn('Appearance', 'p|look'), btn('Controls', 'p|help'), btn('Controller', 'p|pad'), btn('Zoom: ' + Math.round(ZOOM * 100) + '%', 'zoom'), btn('Sound: ' + Math.round(AUD.sfx * 100) + '%', 'vol|sfx'), btn('Music: ' + Math.round(AUD.music * 100) + '%', 'vol|music'), btn(S.opts && S.opts.overlay ? 'Session overlay: on' : 'Session overlay: off', 'overlay'), btn('Save code', 'p|saves')
   ].join(''));
   body += h('p', 'class="money"', esc('Total time played: ' + fmtDur(S.playTime) + ' · this session: ' + fmtDur(SESSION.t)));
   body += h('p', 'class="note"', esc('Progress saves automatically in this browser or app. Use a save code to back it up or move it to another device.'));
@@ -4760,6 +4780,105 @@ ACTIONS.padstyle = () => { const o = Object.keys(PAD_STYLE_NAME); padCfg.style =
 ACTIONS.padreset = () => { padCfg.map = Object.assign({}, PAD_DEFAULT); padListen = null; padSave(); rerender(); };
 
 // =====================================================================
+//  world map: tap the minimap (or Menu, World map)
+//  Each floor's maps are laid out from how they link (right, left, up, down), with the routes between them.
+//  Towns, bosses and mini-bosses are marked. The finder lights up every map a chosen monster lives on.
+//  Maps you haven't visited are faded; secret maps stay hidden until found.
+// =====================================================================
+const mapFloor = id => MAPS[id].floor || 1;
+const sideVec = s => s.startsWith('r') ? [1, 0] : s.startsWith('l') ? [-1, 0] : s.startsWith('t') ? [0, -1] : [0, 1];
+const WM_LAYOUT = {};
+function wmLayout(floor) {
+  if (WM_LAYOUT[floor]) return WM_LAYOUT[floor];
+  const ids = Object.keys(MAPS).filter(id => mapFloor(id) === floor);
+  const inF = new Set(ids), adj = {};
+  for (const id of ids) adj[id] = [];
+  for (const [a, sa, b, sb] of LINKS) if (inF.has(a) && inF.has(b)) { adj[a].push([b, sideVec(sa)]); adj[b].push([a, sideVec(sb)]); }
+  const pos = {}, used = new Set(), key = (x, y) => x + ',' + y;
+  const place = (id, x, y, d) => {
+    // the spot the link points at; if taken, step sideways into the next row (keeps branches next to their parent)
+    const p1 = [-d[1], d[0]], p2 = [d[1], -d[0]];
+    for (let r = 0; r < 12; r++) for (const [tx, ty] of r ? [[p2[0] * r, p2[1] * r], [p1[0] * r, p1[1] * r], [d[0] * r, d[1] * r]] : [[0, 0]]) {
+      const px = x + tx, py = y + ty; if (!used.has(key(px, py))) { pos[id] = [px, py]; used.add(key(px, py)); return; }
+    }
+    for (let r = 1; ; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if (!used.has(key(x + dx, y + dy))) { pos[id] = [x + dx, y + dy]; used.add(key(x + dx, y + dy)); return; }
+  };
+
+  for (const start of ids) {
+    if (pos[start]) continue;
+    const base = Object.keys(pos).length ? [Math.max(...Object.values(pos).map(p => p[0])) + 2, 0] : [0, 0];
+    place(start, base[0], base[1], [1, 0]);
+    const q = [start];
+    while (q.length) { const a = q.shift(); for (const [b, d] of adj[a]) if (!pos[b]) { place(b, pos[a][0] + d[0], pos[a][1] + d[1], d); q.push(b); } }
+  }
+  const xs = Object.values(pos).map(p => p[0]), ys = Object.values(pos).map(p => p[1]);
+  const lay = { pos, ids, minX: Math.min(...xs), minY: Math.min(...ys), maxX: Math.max(...xs), maxY: Math.max(...ys), edges: LINKS.filter(([a, , b]) => inF.has(a) && inF.has(b)) };
+  WM_LAYOUT[floor] = lay; return lay;
+}
+const mapMonsters = id => (MAPS[id].mobs || []).map(([t]) => t).filter(t => MON[t]);
+const mapMinis = id => [MAPS[id].rare, MAPS[id].fieldBoss].filter(t => t && MON[t]);
+const mapBoss = id => MAPS[id].boss && MON[MAPS[id].boss] ? MAPS[id].boss : null;
+const mapSeen = id => !!(S.visited && S.visited[id]) || id === S.map;
+function mapLevels(id) { const l = mapMonsters(id).map(t => MON[t].lvl); return l.length ? [Math.min(...l), Math.max(...l)] : null; }
+const shortName = n => n.replace(/^The /, '').length > 13 ? n.replace(/^The /, '').slice(0, 12) + '.' : n.replace(/^The /, '');
+PANELS.worldmap = o => {
+  o = o || {}; S.visited = S.visited || {};
+  const floors = [...new Set(Object.keys(MAPS).map(mapFloor))].sort().filter(f => f === mapFloor(S.map) || Object.keys(S.visited).some(id => MAPS[id] && mapFloor(id) === f));
+  const fl = +(o.floor || mapFloor(S.map)), lay = wmLayout(fl), sel = o.mon, pick = o.map;
+  const shown = lay.ids.filter(id => !MAPS[id].secret || mapSeen(id));
+  const CW = 62, CH = 26, NW = 56, NH = 18, pad = 8;
+  const X = id => pad + (lay.pos[id][0] - lay.minX) * CW, Y = id => pad + (lay.pos[id][1] - lay.minY) * CH;
+  const W = pad * 2 + (lay.maxX - lay.minX) * CW + NW, Ht = pad * 2 + (lay.maxY - lay.minY) * CH + NH;
+  let svg = '';
+  for (const [a, , b] of lay.edges) if (shown.includes(a) && shown.includes(b)) svg += `<line x1="${X(a) + NW / 2}" y1="${Y(a) + NH / 2}" x2="${X(b) + NW / 2}" y2="${Y(b) + NH / 2}" stroke="#566c86" stroke-width="1.5"/>`;
+  for (const id of shown) {
+    const m = MAPS[id], seen = mapSeen(id), here = id === S.map, hit = sel && (mapMonsters(id).includes(sel) || mapMinis(id).includes(sel) || mapBoss(id) === sel);
+    const fill = hit ? '#5d275d' : m.kind === 'town' ? '#5a4524' : m.kind === 'boss' ? '#4a1a2a' : '#1d2b45';
+    const stroke = here ? '#fff6c9' : hit ? '#ff77a8' : id === pick ? '#73eff7' : m.kind === 'town' ? '#ffcd75' : m.kind === 'boss' ? '#e43b44' : '#41a6f6';
+    svg += `<g data-act="wmmap|${id}" style="cursor:pointer" opacity="${seen ? 1 : 0.45}"><rect x="${X(id)}" y="${Y(id)}" width="${NW}" height="${NH}" rx="3" fill="${fill}" stroke="${stroke}" stroke-width="${here || hit ? 2 : 1}"/>`;
+    svg += `<text x="${X(id) + NW / 2}" y="${Y(id) + 12}" text-anchor="middle" font-size="7.5" font-family="ui-monospace,monospace" fill="${seen ? '#f4f4f4' : '#94b0c2'}">${esc(seen ? shortName(m.name) : '???')}</text>`;
+    if (mapMinis(id).length) svg += `<text x="${X(id) + NW - 2}" y="${Y(id) + 6}" text-anchor="end" font-size="8" fill="#ff77a8">★</text>`;
+    if (here) svg += `<circle cx="${X(id) + 4}" cy="${Y(id) + 4}" r="2.5" fill="#fff6c9"/>`;
+    svg += '</g>';
+  }
+  let body = floors.length > 1 ? tabs(floors.map(f => [String(f), 'Floor ' + f]), String(fl), 'wmfloor') : '';
+  const zm = 1.15, focus = pick && lay.pos[pick] ? pick : lay.pos[S.map] ? S.map : null;
+  body += h('div', 'id="wmbox" style="overflow:auto;max-height:52vh;border:1px solid #333c57;border-radius:6px;background:#12101e"', `<svg width="${W * zm}" height="${Ht * zm}" viewBox="0 0 ${W} ${Ht}" style="display:block">${svg}</svg>`);
+  // open centred on where you are (or the map you tapped)
+  if (focus) setTimeout(() => { const el = document.getElementById('wmbox'); if (el) { el.scrollLeft = (X(focus) + NW / 2) * zm - el.clientWidth / 2; el.scrollTop = (Y(focus) + NH / 2) * zm - el.clientHeight / 2; } }, 0);
+  body += h('p', 'class="note"', esc('You are at the bright square. ★ = mini-boss. Faded maps are ones you haven\'t visited. Tap a map for details, or a monster below to find it.'));
+  if (pick && MAPS[pick]) {
+    const m = MAPS[pick], lv = mapLevels(pick), seen = mapSeen(pick);
+    let info = h('b', '', esc(seen ? m.name : 'Unexplored')) + (m.area ? ' <small>' + esc(m.area) + '</small>' : '');
+    if (lv) info += '<br>' + esc('Monsters level ' + (lv[0] === lv[1] ? lv[0] : lv[0] + '-' + lv[1]) + ': ' + mapMonsters(pick).map(t => MON[t].name).join(', '));
+    if (mapMinis(pick).length) info += '<br>' + esc('Mini-boss: ' + mapMinis(pick).map(t => MON[t].name + ' (level ' + MON[t].lvl + ')').join(', '));
+    if (mapBoss(pick)) info += '<br>' + esc('Boss: ' + MON[mapBoss(pick)].name);
+    if (m.kind === 'town') info += '<br>' + esc('Town' + (m.npcs ? ': ' + m.npcs.map(([n]) => NPCS[n] && NPCS[n].name).filter(Boolean).join(', ') : ''));
+    body += h('div', 'class="say"', info);
+  }
+  // the finder: every monster on this floor, mini-bosses first
+  const mons = new Set(), minis = new Set();
+  for (const id of shown) { mapMonsters(id).forEach(t => mons.add(t)); mapMinis(id).forEach(t => minis.add(t)); if (mapBoss(id)) minis.add(mapBoss(id)); }
+  const mbtn = t => btn((MON[t].boss ? '♛ ' : minis.has(t) ? '★ ' : '') + MON[t].name + ' ' + MON[t].lvl, 'wmmon|' + t, t === sel ? 'go' : '');
+  body += h('p', 'class="note"', esc('Mini-bosses and bosses:')) + h('div', 'class="row" style="flex-wrap:wrap"', [...minis].sort((a, b) => MON[a].lvl - MON[b].lvl).map(mbtn).join(''));
+  body += h('p', 'class="note"', esc('Monsters:')) + h('div', 'class="row" style="flex-wrap:wrap"', [...mons].sort((a, b) => MON[a].lvl - MON[b].lvl).map(mbtn).join(''));
+  if (sel) { const where = shown.filter(id => mapMonsters(id).includes(sel) || mapMinis(id).includes(sel) || mapBoss(id) === sel); body += h('div', 'class="say"', esc(MON[sel].name + ' lives in: ' + where.map(id => mapSeen(id) ? MAPS[id].name : 'an unexplored map').join(', ') + '.')); }
+  return { title: 'World map', body };
+};
+ACTIONS.wmfloor = f => { panelOpts = { floor: f }; rerender(); };
+ACTIONS.wmmap = id => { panelOpts = Object.assign({}, panelOpts, { map: id }); rerender(); };
+ACTIONS.wmmon = t => { panelOpts = Object.assign({}, panelOpts, { mon: panelOpts && panelOpts.mon === t ? null : t }); rerender(); };
+
+// saves from before the world map: count earlier floors as visited, and any map here whose monsters you've fought
+function migrateVisited() {
+  if (S.visited) return;
+  S.visited = {}; const here = mapFloor(S.map), k = S.kills || {};
+  for (const id in MAPS) { if (MAPS[id].secret) continue; const f = mapFloor(id);
+    if (f < here || (f === here && (mapMonsters(id).some(t => k[t]) || MAPS[id].kind === 'town'))) S.visited[id] = 1; }
+  S.visited[S.map] = 1;
+}
+
+// =====================================================================
 //  start-up and main loop
 // =====================================================================
 function startGame() {
@@ -4772,7 +4891,7 @@ async function boot() {
   if (!window.PIXI) throw new Error('The graphics library did not load. Check your connection and reload.');
   if (!load()) newGame();
   // older saves may lack newer fields
-  S.flags = S.flags || {}; S.kills = S.kills || {}; S.travel = S.travel || {}; migrateBinds(); migrateSkills(); if (S.flags.gatewarden && !S.flags.crown1) grantCrown(1); S.look = S.look || { skin: 0, hair: 0, hairCol: 0, eyes: 0 };
+  S.flags = S.flags || {}; S.kills = S.kills || {}; S.travel = S.travel || {}; migrateBinds(); migrateSkills(); migrateVisited(); if (S.flags.gatewarden && !S.flags.crown1) grantCrown(1); S.look = S.look || { skin: 0, hair: 0, hairCol: 0, eyes: 0 };
   recalc();
   app = new PIXI.Application();
   await app.init({ width: 320, height: 180, background: '#120e1f', antialias: false, resolution: 1, autoDensity: false, preference: 'webgl', powerPreference: 'high-performance' });
@@ -4793,7 +4912,7 @@ async function boot() {
     if (screen === 'play' && !panelOpen()) { acc += d; while (acc >= STEP) { update(STEP); acc -= STEP; } }
     else { acc = 0; T += d * 0.5; for (const k in press) press[k] = false; }
     renderScene();
-    ctx.clearRect(0, 0, VW, VH);
+    ctx.clearRect(0, 0, HW, HH);
     if (screen === 'play') { drawWorldText(); drawHUD(); } else drawStart();
     if ((touchSync += d) > 0.5) { touchSync = 0; refreshTouchSkills(); }
     requestAnimationFrame(frame);
