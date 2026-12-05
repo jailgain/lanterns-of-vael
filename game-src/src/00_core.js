@@ -14,7 +14,9 @@ let ZOOM = (() => { if (!localStorage.getItem('vael_zoom2')) { try { localStorag
 const STEP = 1 / 120;
 const FIRST_JOB = 8;
 const SESSION = { t: 0, xp: [] };   // this sitting: play time and recent EXP gains
-const SPEED = 85, JUMPV = 362, GRAV = 1700, FALLX = 1.35, MAXFALL = 520, CLIMB = 55;
+// the player falls under lighter gravity than the world (1088 v 1700) with launches x0.8: same jump height, ~25% more hang time
+const PGRAV = 1088;
+const SPEED = 85, JUMPV = 290, GRAV = 1700, FALLX = 1.35, MAXFALL = 520, CLIMB = 55;
 const isTouch = ('ontouchstart' in window) || navigator.maxTouchPoints > 0;
 if (isTouch) document.body.classList.add('touch');
 

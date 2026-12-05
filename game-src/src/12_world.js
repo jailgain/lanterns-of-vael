@@ -326,7 +326,7 @@ function hurt(dmg, fromX, src) {
   if (st.spores) { for (const o of mobs) if (!o.dead && !o.boss && Math.abs(o.x - P.x) < 50 && Math.abs(o.y - P.y) < 40) hitMob(o, st.spores); burst(P.x, P.y - 10, 16, '#e8b4d8', 60, 0.6, 30); }
   P.invuln = 1.2; P.sinceHit = 0;
   if (P.state !== 'climb' && !st.steady) {
-    P.stun = 0.18; P.vx = (P.x < fromX ? -1 : 1) * 65; P.vy = -100; P.dash = null;
+    P.stun = 0.18; P.vx = (P.x < fromX ? -1 : 1) * 65; P.vy = -80; P.dash = null;
     P.onGround = false; P.ground = null; P.atkT = 0;
   }
   sfx.hurt(); shake = 2;
@@ -362,7 +362,7 @@ function castSkill(id) {
   const dist = sk.dist(lv);
   if (id === 'charge') { P.dash = { t: 0.24, v: P.face * dist / 0.24, hit: new Set(), mult: sk.mult(lv), max: 4 }; P.invuln = Math.max(P.invuln, 0.3); sfx.swing(); }
   if (id === 'blink') { const nx = clamp(P.x + P.face * dist, 8, M.w - 8); burst(P.x, P.y - 12, 14, '#b26ef0', 40, 0.5, 0); P.x = nx; P.invuln = Math.max(P.invuln, 0.25); sfx.blink(); burst(P.x, P.y - 12, 14, '#73eff7', 40, 0.5, 0); if (P.onGround && P.ground && (P.x < P.ground.x1 - 2 || P.x > P.ground.x2 + 2)) { P.onGround = false; P.ground = null; } }
-  if (id === 'vault') { P.vx = -P.face * dist / 0.5; P.vy = -230; P.onGround = false; P.ground = null; P.vaultT = 0.5; sfx.jump(); }
+  if (id === 'vault') { P.vx = -P.face * dist / 0.5; P.vy = -184; P.onGround = false; P.ground = null; P.vaultT = 0.5; sfx.jump(); }
 }
 function nearestMob(x, y, range, exclude) {
   let best = null, bd = range;
@@ -436,6 +436,9 @@ function meleeHit(reach, mult, maxT, col, around, onHit) {
 }
 function hitMob(m, mult, isDash) {
   if (m.dead) return;
+  // a bad multiplier must never poison a monster's HP (once seen in testing, not reproduced): skip it and say where it came from
+  if (!Number.isFinite(mult)) { console.warn('hitMob: bad multiplier', mult, new Error().stack); return false; }
+  if (!Number.isFinite(m.hp)) m.hp = m.mhp;
   if (m.immune) { num(m.x, m.y - m.h - 6, 'IMMUNE', 'miss'); return false; }
   const st = ST;
   const miss = clamp((m.lvl - S.lvl) * 0.04 - st.acc / 100, 0, 0.6);
@@ -616,7 +619,7 @@ function updatePlayer(dt) {
     p.y += v * CLIMB * dt; if (v) p.climbAnim += dt;
     if (p.y <= r.top) { p.y = r.top; p.state = 'normal'; const s = segAt(r.x, r.top); if (s) land(s); }
     else if (p.y >= r.bottom) { p.y = r.bottom; p.state = 'normal'; p.vy = 0; const s = segAt(r.x, r.bottom); if (s) land(s); }
-    else if (p.jumpBuf > 0) { if (dir) { p.state = 'normal'; p.vx = dir * SPEED; p.vy = -190; p.face = dir; sfx.jump(); } p.jumpBuf = 0; }
+    else if (p.jumpBuf > 0) { if (dir) { p.state = 'normal'; p.vx = dir * SPEED; p.vy = -152; p.face = dir; sfx.jump(); } p.jumpBuf = 0; }
     return;
   }
   if (p.dash) {
@@ -625,7 +628,7 @@ function updatePlayer(dt) {
     burst(p.x - p.face * 6, p.y - 10, 1, '#c9ccd6', 20, 0.3, 0);
     if (p.dash.t <= 0) p.dash = null;
     if (p.onGround && p.ground && (p.x < p.ground.x1 - 2 || p.x > p.ground.x2 + 2)) { p.onGround = false; p.ground = null; p.coyote = 0.08; }
-    if (!p.onGround) { const py = p.y; p.vy = Math.min(MAXFALL, p.vy + GRAV * dt); p.y += p.vy * dt; if (p.vy >= 0) { const s = landCheck(p.x, py, p.y, null); if (s) { p.y = sy(s, p.x); land(s); } } }
+    if (!p.onGround) { const py = p.y; p.vy = Math.min(MAXFALL, p.vy + PGRAV * dt); p.y += p.vy * dt; if (p.vy >= 0) { const s = landCheck(p.x, py, p.y, null); if (s) { p.y = sy(s, p.x); land(s); } } }
     return;
   }
   for (const k of KEY_SLOTS) if (press[k] && !S.binds[k]) { openPanel('keys', { slot: k }); return; }
@@ -651,14 +654,14 @@ function updatePlayer(dt) {
 
   if (p.jumpBuf > 0 && (p.onGround || p.coyote > 0) && p.stun <= 0) {
     if (D && p.onGround && p.ground && !p.ground.floor) { p.dropSeg = p.ground; p.dropT = 0.3; p.onGround = false; p.ground = null; p.y += 1; p.vy = 20; }
-    else { p.vy = -(JUMPV + st.jump * 6); p.onGround = false; p.ground = null; sfx.jump(); }
+    else { p.vy = -(JUMPV + st.jump * 4.8); p.onGround = false; p.ground = null; sfx.jump(); }
     p.jumpBuf = 0; p.coyote = 0;
   } else if (p.jumpBuf > 0 && !p.onGround && !p.doubleUsed && skLv('shadow_hop') && p.stun <= 0) {
-    p.doubleUsed = true; p.jumpBuf = 0; p.vy = -295; p.vx = p.face * (spd + 30 + 4 * skLv('shadow_hop')); sfx.jump();
+    p.doubleUsed = true; p.jumpBuf = 0; p.vy = -236; p.vx = p.face * (spd + 30 + 4 * skLv('shadow_hop')); sfx.jump();
     burst(p.x, p.y, 10, '#566c86', 40, 0.4, 0);
   }
   if (p.vaultT > 0) p.vaultT -= dt;
-  if (!p.onGround) p.vy = Math.min(MAXFALL, p.vy + GRAV * (p.vy > 0 ? FALLX : 1) * dt);
+  if (!p.onGround) p.vy = Math.min(MAXFALL, p.vy + PGRAV * (p.vy > 0 ? FALLX : 1) * dt);
   const py = p.y; p.y += p.vy * dt;
   if (!p.onGround && p.vy >= 0) { const s = landCheck(p.x, py, p.y, p.dropT > 0 ? p.dropSeg : null); if (s) { p.y = sy(s, p.x); land(s); } }
   p.x = clamp(p.x + p.vx * dt, 6, M.w - 6);

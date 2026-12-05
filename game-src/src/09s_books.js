@@ -32,7 +32,7 @@ BK('divine_shield', { cls: 'cleric', name: 'Divine Shield', kind: 'buff', mp: ()
 // ---- Warden
 BK('hawkeye', { cls: 'warden', name: 'Hawkeye Shot', kind: 'attack', mp: lv => 26 + lv, desc: lv => `A slow, perfect shot that flies twice as far as your other arrows, passing through every enemy for ${pc(5.1 + 0.234 * lv)}.`, fx: lv => { fxShot('arrow', 5.1 + 0.234 * lv, { pierce: true, range: 190 }); sfx.shoot(); shake = 2; } });
 BK('volley_step', { cls: 'warden', name: 'Volley Step', kind: 'move', mp: () => 16, dist: lv => 60 + 2 * lv, desc: lv => `Leap back ${60 + 2 * lv}px, loosing three arrows for ${pc(1.45 + 0.078 * lv)} each as you go.`,
-  fx: lv => { const d = 60 + 2 * lv; P.vx = -P.face * d / 0.5; P.vy = -230; P.onGround = false; P.ground = null; P.vaultT = 0.5; for (let i = 0; i < 3; i++) after(0.05 + i * 0.1, () => fxShot('arrow', 1.45 + 0.078 * lv, {})); sfx.jump(); } });
+  fx: lv => { const d = 60 + 2 * lv; P.vx = -P.face * d / 0.5; P.vy = -184; P.onGround = false; P.ground = null; P.vaultT = 0.5; for (let i = 0; i < 3; i++) after(0.05 + i * 0.1, () => fxShot('arrow', 1.45 + 0.078 * lv, {})); sfx.jump(); } });
 // ---- Trapper
 BK('caltrops', { cls: 'trapper', name: 'Caltrops', kind: 'attack', mp: lv => 16 + lv, desc: lv => `Scatter caltrops ahead for 6s: enemies walking over them take ${pc(0.7 + 0.039 * lv)} every half second.`,
   fx: lv => { addZone(P.x + P.face * 30, P.x + P.face * 130, P.y, 6, 0.7 + 0.039 * lv, 6, '#a0a7b8'); sfx.swing(); } });
