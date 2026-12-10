@@ -11,11 +11,11 @@ const WM_LAYOUT = {};
 const WM_FIXED = { 1: {
   d1: [0, 0], d2: [1, 0], d3: [2, 0], d4: [3, 0], d5: [4, 0], d6: [5, 0], d7: [6, 0], k1: [7, 0], o1: [8, 0], o2: [9, 0],
   r1: [10, 0], r2: [11, 0], r3: [12, 0], r4: [13, 0], r5: [14, 0], r6: [15, 0], r7: [16, 0], stair: [17, 0],
-  den_d: [4, 1], den_o: [9, -1],
-  rh: [7, 1], h1: [7, 2], h2: [6, 2], den_h: [6, 3], h3: [8, 2], h4: [9, 2], h5: [9, 3], hg: [10, 3], p1: [10, 2], p2: [11, 2], p3: [12, 2], p4: [13, 2],
-  rc: [6, 1], c1: [5, 2], c2: [4, 2], c3: [3, 2], c4: [2, 2], c5: [1, 2], den_c: [1, 3],
-  rl: [7, -1], l1: [7, -2], l2: [8, -2], l3: [9, -2], l4: [10, -2], l5: [11, -2], den_l: [11, -3],
-  rs: [6, -1], s1: [5, -2], s2: [4, -2], s3: [3, -2], s4: [2, -2], s5: [1, -2], den_s: [1, -3]
+ 
+  rh: [7, 1], h1: [7, 2], h2: [6, 2], h3: [8, 2], h4: [9, 2], h5: [9, 3], hg: [10, 3], p1: [10, 2], p2: [11, 2], p3: [12, 2], p4: [13, 2],
+  rc: [6, 1], c1: [5, 2], c2: [4, 2], c3: [3, 2], c4: [2, 2], c5: [1, 2],
+  rl: [7, -1], l1: [7, -2], l2: [8, -2], l3: [9, -2], l4: [10, -2], l5: [11, -2],
+  rs: [6, -1], s1: [5, -2], s2: [4, -2], s3: [3, -2], s4: [2, -2], s5: [1, -2],
 } };
 function wmLayout(floor) {
   if (WM_LAYOUT[floor]) return WM_LAYOUT[floor];
@@ -78,11 +78,11 @@ PANELS.worldmap = o => {
   body += h('div', 'id="wmbox" style="overflow:auto;max-height:52vh;border:1px solid #333c57;border-radius:6px;background:#12101e"', `<svg width="${W * zm}" height="${Ht * zm}" viewBox="0 0 ${W} ${Ht}" style="display:block">${svg}</svg>`);
   // open centred on where you are (or the map you tapped)
   if (focus) setTimeout(() => { const el = document.getElementById('wmbox'); if (el) { el.scrollLeft = (X(focus) + NW / 2) * zm - el.clientWidth / 2; el.scrollTop = (Y(focus) + NH / 2) * zm - el.clientHeight / 2; } }, 0);
-  body += h('p', 'class="note"', esc('You are at the bright square. ★ = mini-boss. T = training ground (dense, for area skills), H = hunting ground (tough, for single-target skills), P = path, C = climb, D = den. Faded maps are ones you haven\'t visited. Tap a map for details, or a monster below to find it.'));
+  body += h('p', 'class="note"', esc('You are at the bright square. ★ = mini-boss. T = training ground (dense, for area skills), H = hunting ground (tough, for single-target skills), P = path, C = climb. Faded maps are ones you haven\'t visited. Tap a map for details, or a monster below to find it.'));
   if (pick && MAPS[pick]) {
     const m = MAPS[pick], lv = mapLevels(pick), seen = mapSeen(pick);
     let info = h('b', '', esc(seen ? m.name : 'Unexplored')) + (m.area ? ' <small>' + esc(m.area) + '</small>' : '');
-    if (mapTemplate(pick)) info += '<br>' + esc(mapTemplate(pick).name + ': ' + mapTemplate(pick).blurb);
+    if (mapTemplate(pick)) info += '<br>' + esc(mapTemplate(pick).name + ' (' + STYLE_NAMES[m.mstyle] + '): ' + mapTemplate(pick).blurb);
     if (lv) info += '<br>' + esc('Monsters level ' + (lv[0] === lv[1] ? lv[0] : lv[0] + '-' + lv[1]) + ': ' + mapMonsters(pick).map(t => MON[t].name).join(', '));
     if (mapMinis(pick).length) info += '<br>' + esc('Mini-boss: ' + mapMinis(pick).map(t => MON[t].name + ' (level ' + MON[t].lvl + ')').join(', '));
     if (mapBoss(pick)) info += '<br>' + esc('Boss: ' + MON[mapBoss(pick)].name);

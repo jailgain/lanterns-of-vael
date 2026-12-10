@@ -132,7 +132,7 @@ function layoutMap(id) {
   M.floorY = floorY;
   const segs = [{ x1: 0, x2: M.w, y: floorY, floor: true }];
   const ropes = [];
-  if (M.tpl) { genTemplate(M, segs, floorY); M.segs = segs; M.ropes = ropes; placeExtras(M); planSpawns(M); M.built = true; return M; }
+  if (M.tpl) { genTemplate(M, segs, floorY, ropes); M.segs = segs; M.ropes = ropes; placeExtras(M); planSpawns(M); M.built = true; return M; }
   if (M.fixed === 'bluff') return layoutBluff(M);
   if (M.fixed === 'trial') return layoutTrial(M);
   if (M.fixed === 'arena') {

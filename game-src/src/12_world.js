@@ -58,7 +58,7 @@ function loadMap(id, how) {
   S.visited = S.visited || {}; S.visited[id] = 1;
   mobs = []; items = []; projs = []; parts = []; nums = []; spawners = []; rareMob = null;
   toasts = toasts.filter(t => /LEVEL|QUEST|SKILL|CLASS|YOU ARE/.test(t.msg));
-  rareT = M.den ? 0.8 : M.rare ? rnd(90, 180) : 0;
+  rareT = M.rare ? (M.tpl ? rnd(RARE_FIRST[0], RARE_FIRST[1]) : rnd(90, 180)) : 0;
   portals = portalsOf(id);
   npcsHere = (M.npcs || []).map(([nid, x]) => ({ id: nid, x, y: M.segs[0].y }));
   // where the player appears
@@ -88,7 +88,7 @@ function loadMap(id, how) {
       spawners.push({ type, seg: sg, x, timer: 0 });
     }
   }
-  for (const sp of spawners) sp.mob = spawnMob(sp.type, sp.seg, sp.x, sp.fy, true);
+  for (const sp of spawners) sp.mob = spawnStretch(sp, true);
   // the Gatewarden stands again whenever you come in from the left; coming down the stair, the hall is clear
   if (M.boss && !(M.boss === 'gatewarden' && S.flags.gatewarden && P.x > M.w / 2)) spawnBoss(M.boss);
   // set pieces
@@ -137,6 +137,7 @@ function spawnMob(type, seg, x, fy, quiet) {
   if (!quiet) burst(x, m.y - 6, 6, '#f4f4f4', 20, 0.5, 0);
   return m;
 }
+function spawnStretch(sp, quiet) { const m = spawnMob(sp.type, sp.seg, sp.x, sp.fy, quiet); if (sp.lo !== undefined && m.seg) { m.minX = Math.max(m.minX, sp.lo + m.w / 2); m.maxX = Math.min(m.maxX, sp.hi - m.w / 2); } return m; }
 function spawnBoss(type) {
   const d = MON[type], F = M.segs[0];
   const m = spawnMob(type, F, M.w * 0.65, 0, true);
@@ -207,11 +208,11 @@ function updateMobs(dt) {
   mobs = mobs.filter(m => !m.remove);
   for (const sp of spawners) {
     if (sp.mob && sp.mob.remove) { sp.mob = null; sp.timer = M.respawn || 8; }
-    else if (!sp.mob) { sp.timer -= dt; if (sp.timer <= 0) sp.mob = spawnMob(sp.type, sp.seg, sp.x, sp.fy); }
+    else if (!sp.mob) { sp.timer -= dt; if (sp.timer <= 0) sp.mob = spawnStretch(sp); }
   }
   if (M.rare) {
-    if (rareMob && rareMob.remove) { rareMob = null; rareT = M.den ? 90 : rnd(180, 300); }
-    if (!rareMob) { rareT -= dt; if (rareT <= 0) { const g = M.segs[0]; rareMob = spawnMob(M.rare, g, M.den ? M.w / 2 : rnd(200, M.w - 200)); sfx.spawn(); log('Something large stirs nearby... ' + MON[M.rare].name + ' appears!', '#ff77a8'); } }
+    if (rareMob && rareMob.remove) { rareMob = null; rareT = M.tpl ? RARE_AGAIN : rnd(180, 300); }
+    if (!rareMob) { rareT -= dt; if (rareT <= 0) { const g = M.segs[0]; const spot = M.rareSpots && M.rareSpots.length ? pick(M.rareSpots) : null; rareMob = spot ? spawnMob(M.rare, spot.seg, spot.x) : spawnMob(M.rare, g, rnd(200, M.w - 200)); if (spot) { rareMob.minX = Math.max(rareMob.minX, spot.lo); rareMob.maxX = Math.min(rareMob.maxX, spot.hi); } sfx.spawn(); log('Something large stirs nearby... ' + MON[M.rare].name + ' appears!', '#ff77a8'); } }
   }
 }
 function mobShoot(m) {
