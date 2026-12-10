@@ -8,7 +8,7 @@ let spawners = [], portals = [], npcsHere = [], rareT = 0, rareMob = null;
 const cam = { x: 0, y: 0 };
 const P = {
   x: 80, y: 0, vx: 0, vy: 0, face: 1, state: 'normal', rope: null, onGround: true, ground: null, coyote: 0, jumpBuf: 0,
-  dropSeg: null, dropT: 0, invuln: 0, stun: 0, atkT: 0, atkDur: 0.4, atkKind: 'basic', atkHit: false, potCd: 0,
+  dropSeg: null, dropT: 0, invuln: 0, stun: 0, atkT: 0, atkDur: 0.4, atkKind: 'basic', atkHit: false, potCd: 0, drawCd: 0, swapT: 0, chain: null, atkDraw: false,
   anim: 0, climbAnim: 0, sinceHit: 99, ko: 0, cd: {}, buffs: {}, dash: null, vaultT: 0, doubleUsed: false, hint: null
 };
 function log(msg, col = '#f4f4f4') { logs.push({ msg, col, t: 0 }); if (logs.length > 5) logs.shift(); }
@@ -151,9 +151,11 @@ function updateMobs(dt) {
     if (m.dead > 0) { m.dead -= dt; if (m.dead <= 0) m.remove = true; continue; }
     m.anim += dt; m.flash -= dt; m.aggro -= dt; m.cool -= dt; m.t -= dt;
     if (m.mark) { m.mark.t -= dt; if (m.mark.t <= 0) m.mark = null; }
+    tickEffects(m, dt); if (m.dead > 0 || m.remove) continue;
     if (m.appear > 0) { m.appear -= dt; continue; }
     if (m.boss) { bossUpdate(m, dt); continue; }
     if (m.stun > 0) { m.stun -= dt; continue; }
+    if (m.air > 0) continue;   // knocked up: it can't act until it lands
     const d = m.d, alive = P.ko <= 0;
     const traitMoved = d.trait && m.kb <= 0 && m.state !== 'tell' && m.state !== 'charge' && mobTrait(m, dt);
     const sameTier = m.seg && Math.abs(P.y - m.y) < 28 && P.x > m.seg.x1 - 10 && P.x < m.seg.x2 + 10 && alive;
@@ -339,8 +341,8 @@ function hurt(dmg, fromX, src) {
 function respawn() { recalc(); S.hp = ST.mhp; S.mp = ST.mmp; P.ko = 0; P.invuln = 2; loadMap(S.town, 'town'); }
 
 function startAtk(kind) {
-  P.atkKind = kind; P.atkDur = kind === 'basic' ? (basicKind() === 'melee' ? 0.4 : 0.45) : ((SKILLS[kind] && SKILLS[kind].cast) || 0.5);
-  P.atkT = P.atkDur; P.atkHit = false;
+  P.atkKind = kind; P.atkDur = kind === 'basic' ? WT().dur : ((SKILLS[kind] && SKILLS[kind].cast) || 0.5) * (1 - (ST.castPct || 0) / 100);
+  P.atkT = P.atkDur; P.atkHit = false; P.atkDraw = false;
   if (basicKind() === 'melee' || kind === 'power_swing' || kind === 'cleave' || kind === 'ground_slam') sfx.swing();
 }
 function castSkill(id) {
@@ -352,6 +354,7 @@ function castSkill(id) {
   const mp = sk.mp ? Math.ceil(sk.mp(lv) * (1 - (ST.mpCut || 0) / 100)) : 0;
   if (S.mp < mp) { if (!P.noMpT || P.noMpT <= 0) { num(P.x, P.y - 34, 'NO MP', 'miss'); P.noMpT = 1; } return; }
   S.mp -= mp;
+  chainLink(curW(), sk.kind === 'move');
   const cd = typeof sk.cd === 'function' ? sk.cd(lv) : (sk.cd || 0);
   P.cd[id] = cd;
   if (sk.kind === 'attack') { startAtk(id); return; }
@@ -399,11 +402,13 @@ function shoot(kind, mult, opts = {}, copy) {
 function attackHit() {
   const k = P.atkKind, c = cls();
   if (k === 'basic') {
-    const b = basicKind();
-    if (b === 'melee') meleeHit(basicReach(), 1.2, 1);
-    else if (b === 'arrow') { shoot('arrow', 1.2); sfx.shoot(); }
-    else if (b === 'knife') { shoot(S.spec === 'starthrower' ? 'star' : 'knife', 1.2); sfx.shoot(); }
-    else if (b === 'bolt') { shoot('bolt', 1.2); sfx.magic(); }
+    const w = WT(), b = w.basic, draw = P.atkDraw, mult = w.mult * (draw ? DRAW_MULT : 1);
+    if (draw) { num(P.x, P.y - 36, 'DRAW STRIKE', 'mark'); P.atkDraw = false; }
+    if (b === 'melee') meleeHit(w.reach, mult, w.targets, draw ? w.col[1] : null);
+    else if (b === 'arrow') { shoot('arrow', mult); sfx.shoot(); }
+    else if (b === 'star') { shoot('star', mult, { dy: -3 }); after(0.05, () => shoot('star', mult, { dy: 3 })); sfx.shoot(); }
+    else if (b === 'knife') { shoot('knife', mult); sfx.shoot(); }
+    else if (b === 'bolt') { shoot('bolt', mult); sfx.magic(); }
     return;
   }
   const sk = SKILLS[k], lv = skLv(k);
@@ -448,6 +453,7 @@ function hitMob(m, mult, isDash) {
   if (crit) d *= st.critDmg;
   if (m.mark) d *= 1 + m.mark.pct;
   if (m.stun > 0 && st.vsStun) d *= 1 + st.vsStun / 100;
+  d *= 1 + chainBonus();
   if (m.boss === 'gatewarden' && m.phase === 3) d *= 1.25;
   if (m.takeMult !== undefined) d *= m.takeMult;
   let stampede = false;
@@ -526,9 +532,9 @@ function relicDrop(m, by) {
 function dropRandomEquip(m) {
   const tier = clamp(Math.floor(m.lvl / 5), 0, 4);
   const g = Math.random() < 0.05 ? 'rare' : Math.random() < 0.3 ? 'fine' : 'plain';
-  if (Math.random() < 0.3 && m.lvl >= 9) {
-    const c = pick(['vanguard', 'arcanist', 'ranger', 'shade']);
-    dropItem(c + '_w' + clamp(tier - 2, 0, 2), m.x, m.y - 6, 0, g);
+  if (Math.random() < 0.3) {
+    const L = [20, 15, 10, 5, 1].find(l => l <= Math.max(1, m.lvl));
+    dropItem(pick(WTYPE_ORDER) + '_' + L, m.x, m.y - 6, 0, g);
   } else dropItem(pick(['hat', 'top', 'bottom', 'shoes', 'gloves']) + '_' + tier, m.x, m.y - 6, 0, g);
 }
 function dropItem(id, x, y, val = 0, grade) { items.push({ id, x, y, vx: rnd(-50, 50), vy: rnd(-230, -170), val, grade, t: 0, settled: false }); }
@@ -587,6 +593,8 @@ function updatePlayer(dt) {
   const p = P;
   if (p.ko > 0) { p.ko -= dt; if (p.ko <= 0) respawn(); return; }
   p.invuln = Math.max(0, p.invuln - dt); p.stun = Math.max(0, p.stun - dt); p.dropT = Math.max(0, p.dropT - dt);
+  p.drawCd = Math.max(0, p.drawCd - dt); p.swapT = Math.max(0, p.swapT - dt);
+  if (p.chain) { p.chain.t -= dt; if (p.chain.t <= 0) p.chain = null; }
   p.coyote = Math.max(0, p.coyote - dt); p.jumpBuf = Math.max(0, p.jumpBuf - dt); p.potCd = Math.max(0, p.potCd - dt);
   if (p.noMpT) p.noMpT -= dt;
   for (const k in p.cd) p.cd[k] = Math.max(0, p.cd[k] - dt);
@@ -631,6 +639,7 @@ function updatePlayer(dt) {
     if (!p.onGround) { const py = p.y; p.vy = Math.min(MAXFALL, p.vy + PGRAV * dt); p.y += p.vy * dt; if (p.vy >= 0) { const s = landCheck(p.x, py, p.y, null); if (s) { p.y = sy(s, p.x); land(s); } } }
     return;
   }
+  if (press.swap) swapWeapon();
   for (const k of KEY_SLOTS) if (press[k] && !S.binds[k]) { openPanel('keys', { slot: k }); return; }
   if (p.atkT <= 0 && p.stun <= 0) {
     for (const k of KEY_SLOTS) {

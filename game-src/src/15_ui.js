@@ -33,7 +33,8 @@ function rerender() { const top = UIBODY.scrollTop; renderPanel(); UIBODY.scroll
 function tabs(list, cur, act) { return h('div', 'class="tabs"', list.map(([k, l]) => `<button class="tab ${k === cur ? 'on' : ''}" data-act="${act}|${k}">${esc(l)}</button>`).join('')); }
 
 // ---------------------------------------------------------------- dialogue
-function openDialog(npcId) { questTalk(npcId); openPanel('dialog', { npc: npcId }); }
+// until the weapon masters' quests arrive (beta phase 4), meeting any of them teaches the second weapon slot
+function openDialog(npcId) { questTalk(npcId); const first = WEAPON_MASTERS.includes(npcId) && (S.wslots || 1) < 2; if (first) grantSlot2(npcId); openPanel('dialog', first ? { npc: npcId, say: 'A climber with one weapon has one answer to every problem. Carry two. Swap without thinking, and let the first swing of the second weapon land while they are still looking at the first.' } : { npc: npcId }); }
 const PANELS = {};
 PANELS.dialog = o => {
   const n = NPCS[o.npc];
@@ -147,7 +148,7 @@ function equipLine(it, d) {
   const bits = [];
   if (d.relic && relicType(it.id) && MON[relicType(it.id)]) { const g = relicGear(it); return ['Legendary relic', 'Lv ' + d.lvl, 'Att ' + g.att, 'Def ' + g.def, 'HP +' + (g.hp + (it.hpUp || 0)), 'Main stat +' + g.extra, (S.lvl < g.ceiling ? 'Grows to level ' + g.ceiling : 'Peaked at level ' + g.ceiling), 'Slots ' + it.slots + (it.up ? ' (+' + it.up + ')' : '')].join(' · '); }
   if (d.lvl) bits.push('Lv ' + d.lvl);
-  bits.push(SLOT_NAMES[d.slot]);
+  bits.push(d.slot === 'weapon' ? WTYPES[wtypeOf({ id: it.id })].name : SLOT_NAMES[d.slot]);
   if (it.att) bits.push('Att ' + it.att); if (it.def) bits.push('Def ' + it.def);
   if (d.hp || it.hpUp) bits.push('HP +' + ((d.hp || 0) + (it.hpUp || 0))); if (d.mp) bits.push('MP +' + d.mp); if (d.speed) bits.push('Speed +' + d.speed); if (d.crit) bits.push('Crit +' + d.crit + '%'); if (d.jump) bits.push('Jump +');
   if (it.extra) bits.push('Main stat +' + it.extra);
@@ -170,16 +171,17 @@ PANELS.inventory = o => {
   if (o.scroll) {
     const d = ITEMS[o.scroll];
     body += h('p', 'class="note"', esc('Choose an item for the ' + d.name + '. ' + d.desc));
-    const all = Object.values(S.worn).filter(Boolean).concat(S.inv.equip);
+    const all = Object.values(S.worn).filter(Boolean).concat(S.spare ? [S.spare] : [], S.inv.equip);
     body += h('div', 'class="list"', all.map(it => h('div', 'class="it ' + it.grade + '"', iconImg(it.id) + h('div', 'class="nm"', h('b', '', esc(idef(it.id).name + (Object.values(S.worn).includes(it) ? ' (worn)' : ''))) + h('small', '', esc(equipLine(it, EQUIP[it.id])))) + btn(d.slate ? 'Restore' : 'Inscribe', 'inscribe|' + o.scroll + '|' + it.uid, (d.slate ? it.used : it.slots) ? 'go' : 'off'))).join(''));
     body += h('div', 'class="row"', btn('Cancel', 'invtab|use'));
     return { title: 'Inscribe', body };
   }
+  if ((S.wslots || 1) >= 2) body += h('div', 'class="row"', h('span', 'class="note"', esc('Slot 2: ' + (S.spare ? idef(S.spare.id).name + ' (' + WTYPES[wtypeOf(S.spare)].name + ')' : 'empty'))) + (S.spare ? btn('Swap', 'invswap', 'go') + btn('Remove', 'unspare') : ''));
   body += h('div', 'class="worn"', SLOT_ORDER.map(sl => { const it = S.worn[sl]; return h('div', 'class="slot ' + (it ? it.grade : '') + '"', h('small', '', SLOT_NAMES[sl]) + (it ? iconImg(it.id) + h('span', '', esc(idef(it.id).name)) + (sl !== 'weapon' ? btn('Remove', 'unwear|' + sl) : '') : h('span', 'class="note"', 'Empty'))); }).join(''));
   body += tabs([['equip', 'Equipment'], ['use', 'Use'], ['etc', 'Materials']], tab, 'invtab');
   const rows = [];
   if (tab === 'equip') {
-    for (const it of S.inv.equip) { const d = EQUIP[it.id], ok = canWear(it); rows.push(h('div', 'class="it ' + it.grade + '"', iconImg(it.id) + h('div', 'class="nm"', h('b', '', esc((it.grade === 'relic' ? '✦ ' : it.grade === 'rare' ? 'Rare ' : it.grade === 'fine' ? 'Fine ' : '') + d.name)) + h('small', '', esc(equipLine(it, d) + compareLine(it)))) + btn('Equip', 'wear|' + it.uid, ok ? 'go' : 'off'))); }
+    for (const it of S.inv.equip) { const d = EQUIP[it.id], ok = canWear(it); rows.push(h('div', 'class="it ' + it.grade + '"', iconImg(it.id) + h('div', 'class="nm"', h('b', '', esc((it.grade === 'relic' ? '✦ ' : it.grade === 'rare' ? 'Rare ' : it.grade === 'fine' ? 'Fine ' : '') + d.name)) + h('small', '', esc(equipLine(it, d) + compareLine(it)))) + btn('Equip', 'wear|' + it.uid, ok ? 'go' : 'off') + (d.slot === 'weapon' && (S.wslots || 1) >= 2 ? btn('Slot 2', 'spare|' + it.uid, ok ? '' : 'off') : ''))); }
   } else if (tab === 'use') {
     for (const id in S.inv.use) { const d = ITEMS[id]; rows.push(h('div', 'class="it"', iconImg(id) + h('div', 'class="nm"', h('b', '', esc(d.name + ' × ' + S.inv.use[id])) + h('small', '', esc(d.desc || ''))) + btn(d.scroll || d.slate ? 'Inscribe' : 'Use', 'use|' + id) + (d.scroll || d.slate ? '' : btn('Shortcut', 'p|keys|it:' + id)))); }
   } else {
@@ -197,6 +199,9 @@ function compareLine(it) {
 }
 ACTIONS.invtab = t => { panelOpts = { tab: t }; renderPanel(); };
 ACTIONS.wear = uid => { wear(uid); rerender(); };
+ACTIONS.spare = uid => { wearSpare(uid); refreshTouchSkills(); rerender(); };
+ACTIONS.unspare = () => { unwearSpare(); refreshTouchSkills(); rerender(); };
+ACTIONS.invswap = () => { closePanel(); swapWeapon(); };
 ACTIONS.unwear = sl => { unwear(sl); rerender(); };
 ACTIONS.use = id => { const d = ITEMS[id]; if (d.scroll || d.slate) { panelOpts = { scroll: id }; renderPanel(); return; } if (d.recall) { closePanel(); useItem(id); return; } useItem(id); rerender(); };
 ACTIONS.inscribe = (sc, uid) => { applyScroll(sc, uid); panelOpts = countItem(sc) ? { scroll: sc } : { tab: 'use' }; renderPanel(); };
@@ -253,6 +258,8 @@ ACTIONS.bindpick = k => { panelOpts = { slot: k }; renderPanel(); };
 ACTIONS.bindset = (k, v) => { setBind(k, v || null); panelOpts = {}; refreshTouchSkills(); renderPanel(); };
 function iconURL(id) { return itemIconURL(idef(id)); }
 function refreshTouchSkills() {
+  const sw = document.getElementById('b-swap');
+  if (sw && S) { const lab = (S.wslots || 1) >= 2 && S.spare ? WTYPES[wtypeOf(S.spare)].short.slice(0, 6) : 'SWAP'; if (sw.textContent !== lab) sw.textContent = lab; sw.classList.toggle('off', !((S.wslots || 1) >= 2 && S.spare)); }
   for (const k of ['atk', 'sk1', 'sk2', 'sk3', 'sk4', 'sk5']) {
     const b = document.getElementById('b-' + k), v = S && S.binds && S.binds[k];
     if (!b) continue;
@@ -268,9 +275,9 @@ function refreshTouchSkills() {
 
 // ---------------------------------------------------------------- stats
 PANELS.stats = () => {
-  const st = ST, C = cls();
-  let body = h('p', 'class="money"', esc('Level ' + S.lvl + ' ' + C.name + ' · Main stat ' + STAT_NAMES[C.main] + ', secondary ' + STAT_NAMES[C.sec]));
-  body += h('div', 'class="list"', ['str', 'dex', 'int', 'luk'].map(k => h('div', 'class="it"', h('div', 'class="nm"', h('b', '', STAT_NAMES[k] + ' ' + S.ap[k]) + h('small', '', (k === C.main ? 'Main stat: most of your damage. ' : k === C.sec ? 'Secondary: some damage. ' : '') + statEffect(k, S.ap[k]))) + (S.apFree > 0 ? btn('+', 'ap|' + k, 'go') : ''))).join(''));
+  const st = ST;
+  let body = h('p', 'class="money"', esc('Level ' + S.lvl + ' · Every stat helps every weapon. Holding: ' + WT().name + '.'));
+  body += h('div', 'class="list"', STAT_KEYS.map(k => h('div', 'class="it"', h('div', 'class="nm"', h('b', '', STAT_NAMES[k] + ' ' + S.ap[k]) + h('small', '', statEffect(k, S.ap[k]))) + (S.apFree > 0 ? btn('+', 'ap|' + k, 'go') : ''))).join(''));
   body += h('div', 'class="row"', btn(S.autoAP ? 'Auto-assign: ON' : 'Auto-assign: OFF', 'autoap', S.autoAP ? 'on' : '') + (S.apFree ? h('span', 'class="note"', S.apFree + ' points to place') : ''));
   const lo = Math.round(st.maxHit * 0.8), hi = Math.round(st.maxHit);
   body += h('div', 'class="grid"', [['Damage', lo + ' – ' + hi], ['Weapon attack', st.att], ['Defence', st.def], ['Max HP', st.mhp], ['Max MP', st.mmp], ['Critical', Math.round(st.crit) + '% for ' + Math.round(st.critDmg * 100) + '%'], ['Speed', '+' + st.speed], ['Dodge', st.dodge.toFixed(1) + '%'], ['Accuracy', Math.round(st.acc)], ['HP recovery', st.hpRegen.toFixed(1) + '/s'], ['MP recovery', st.mpRegen.toFixed(1) + '/s'], ['Play time', Math.floor(S.playTime / 3600) + 'h ' + Math.floor(S.playTime / 60 % 60) + 'm'], ['Knock-outs', S.deaths]].map(([a, b]) => h('div', '', h('small', '', a) + h('b', '', esc(String(b))))).join(''));

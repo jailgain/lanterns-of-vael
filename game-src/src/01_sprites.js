@@ -239,6 +239,8 @@ function itemIcon(item) {
   if (item.icon && item.icon.startsWith('mon:')) { const f = monTex[item.icon.slice(4)].frames[0], s = Math.min(10 / f.width, 10 / f.height); x.drawImage(f, Math.round((10 - f.width * s) / 2), Math.round((10 - f.height * s) / 2), Math.round(f.width * s), Math.round(f.height * s)); ICON_CACHE[key] = c; return c; }
   switch (item.icon) {
     case 'sword': for (let i = 0; i < 7; i++) { r(2 + i, 7 - i, 2, 2, K); } for (let i = 0; i < 6; i++) r(3 + i, 7 - i, 1, 1, lt); r(1, 7, 3, 1, '#c79a4a'); r(2, 6, 1, 3, '#c79a4a'); r(0, 9, 2, 1, '#5d3a26'); break;
+    case 'greatsword': for (let i = 0; i < 9; i++) { r(1 + i, 8 - i, 2, 2, K); } for (let i = 0; i < 8; i++) r(2 + i, 8 - i, 1, 1, lt); r(0, 7, 4, 1, '#c79a4a'); r(1, 6, 1, 3, '#c79a4a'); r(0, 9, 1, 1, '#5d3a26'); break;
+    case 'star': r(4, 0, 2, 10, K); r(0, 4, 10, 2, K); r(1, 1, 2, 2, K); r(7, 1, 2, 2, K); r(1, 7, 2, 2, K); r(7, 7, 2, 2, K); r(4, 4, 2, 2, col); r(4, 1, 1, 3, lt); break;
     case 'stick': for (let i = 0; i < 8; i++) r(1 + i, 8 - i, 2, 2, '#8f563b'); r(8, 1, 1, 1, '#c28569'); break;
     case 'staff': for (let i = 0; i < 7; i++) r(1 + i, 8 - i, 2, 2, '#8f563b'); r(6, 0, 4, 4, K); r(7, 1, 2, 2, col); break;
     case 'bow': for (let i = 0; i < 8; i++) r(2 + Math.round(Math.sin(i / 7 * Math.PI) * 4), 1 + i, 2, 1, '#8f563b'); r(2, 1, 1, 8, '#f4f4f4'); break;

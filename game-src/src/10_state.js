@@ -11,7 +11,7 @@ let uidN = 1;
 function newGame() {
   S = {
     v: 2, cls: 'castaway', lvl: 1, xp: 0,
-    ap: { str: 12, dex: 5, int: 4, luk: 4 }, apFree: 0, autoAP: true,
+    ap: autoStats('castaway', 1), apFree: 0, autoAP: true, wslots: 1, spare: null, wbinds: {},
     sp: {},
     hp: 50, mp: 20, glim: 0,
     inv: { equip: [], use: { red_potion: 3 }, etc: {} },
@@ -30,17 +30,19 @@ function mkEquip(id, grade) {
   return it;
 }
 const cls = () => CLASSES[S.cls];
-const basicKind = () => (S.spec && SPECS[S.spec].basic) || cls().basic;
-const basicReach = () => (S.spec && SPECS[S.spec].reach) || cls().reach;
+const basicKind = () => WT().basic;
+const basicReach = () => WT().reach;
 const className = () => S.spec ? SPECS[S.spec].name : cls().name;
-const mainStat = () => S.ap[cls().main], secStat = () => S.ap[cls().sec];
+const mainStat = () => S.ap.mig;
 const skRaw = id => S.sp[id] || 0;
 // no level locks on skills: every rank is open from the start; the materials are the soft lock (see 09_skills.js)
 const rankCap = id => SKILLS[id].max;
 const skLv = id => Math.min(skRaw(id), rankCap(id));
-function autoStats(c, L) { const C = CLASSES[c]; const a = { str: 4, dex: 4, int: 4, luk: 4 }; a[C.main] = 12 + 4 * (L - 1); a[C.sec] = 5 + (L - 1); return a; }
-function baseHP(L, c) { const C = CLASSES[c]; const pre = Math.min(L, 8) - 1, post = Math.max(0, L - 8); return 50 + 11 * pre + Math.round(post * (C.hp[0] + C.hp[1]) / 2); }
-function baseMP(L, c) { const C = CLASSES[c]; const pre = Math.min(L, 8) - 1, post = Math.max(0, L - 8); return 20 + 4 * pre + Math.round(post * (C.mp[0] + C.mp[1]) / 2); }
+// auto-assign: four points a level into Might, the fifth in turn into Vigour, Focus and Finesse
+function autoStats(c, L) { return { mig: 12 + 4 * (L - 1), vig: 4 + Math.floor((L + 1) / 3), foc: 4 + Math.floor(L / 3), fin: 4 + Math.floor((L - 1) / 3) }; }
+// one curve for everyone now there are no classes (about what a castaway had, plus the HP that Strength used to give)
+function baseHP(L) { return 50 + 15 * (L - 1); }
+function baseMP(L) { return 20 + 5 * (L - 1); }
 
 // everything that depends on gear, skills and buffs, worked out in one place
 function stats() {
@@ -67,16 +69,17 @@ function stats() {
   if (S.flags && S.flags.hallJoined && !(S.companions || []).length) st.dmgPct += 15;
   relicStats(st);
   // every stat does something for every class; damage still comes from the class's main and secondary stat
-  const ap = S.ap;
-  st.hp += Math.floor(ap.str * STAT_FX.strHP); st.hpRegen += ap.str * STAT_FX.strRegen; st.mp += Math.floor(ap.int * STAT_FX.intMP); st.mpRegen += ap.int * STAT_FX.intRegen;
-  st.acc += ap.dex * STAT_FX.dexAcc; st.speed += Math.floor(ap.dex / STAT_FX.dexPerSpeed);
-  st.crit += ap.luk * STAT_FX.lukCrit; st.dodge += ap.luk * STAT_FX.lukDodge;
+  const ap = S.ap, F = STAT_FX;
+  st.hp += Math.floor(ap.vig * F.vigHP); st.def += ap.vig * F.vigDef; st.hpRegen += ap.vig * F.vigRegen;
+  st.mp += Math.floor(ap.foc * F.focMP); st.mpRegen += ap.foc * F.focRegen; st.castPct = Math.min(F.focCastMax, ap.foc * F.focCast);
+  st.crit += ap.fin * F.finCrit; st.critDmg += ap.fin * F.finCritDmg / 100; st.acc += ap.fin * F.finAcc; st.speed += Math.floor(ap.fin / F.finPerSpeed);
+  st.crit += WT().crit || 0;
   st.def = Math.round(st.def * (1 + (st.defPct || 0) / 100));
   st.hp += 5 * Object.keys(S.kills || {}).filter(k => S.kills[k] >= 100 && MON[k] && !MON[k].boss && !MON[k].rare).length;
-  st.mhp = Math.round((baseHP(S.lvl, S.cls) + st.hp) * (1 + st.hpPct / 100));
-  st.mmp = Math.round((baseMP(S.lvl, S.cls) + st.mp) * (1 + st.mpPct / 100));
-  st.main = mainStat() + st.mainBonus; st.sec = secStat();
-  st.maxHit = Math.max(1, st.att * statPower(S.lvl, st.main, st.sec) * (1 + st.dmgPct / 100));
+  st.mhp = Math.round((baseHP(S.lvl) + st.hp) * (1 + st.hpPct / 100));
+  st.mmp = Math.round((baseMP(S.lvl) + st.mp) * (1 + st.mpPct / 100));
+  st.main = mainStat() + st.mainBonus;
+  st.maxHit = Math.max(1, st.att * statPower(S.lvl, st.main) * (1 + st.dmgPct / 100));
   return st;
 }
 function addMods(st, m) { for (const k in m) st[k] = (st[k] || 0) + m[k]; }
@@ -100,10 +103,13 @@ function canWear(it) { return S.lvl >= EQUIP[it.id].lvl; }
 function wear(uid) {
   const k = S.inv.equip.findIndex(e => e.uid === uid); if (k < 0) return;
   const it = S.inv.equip[k], d = EQUIP[it.id];
-  if (!canWear(it)) { toast(S.lvl < d.lvl ? 'NEEDS LEVEL ' + d.lvl : 'WRONG CLASS', '#ff77a8'); return; }
+  if (!canWear(it)) { toast('NEEDS LEVEL ' + d.lvl, '#ff77a8'); return; }
   S.inv.equip.splice(k, 1);
   if (S.worn[d.slot]) S.inv.equip.push(S.worn[d.slot]);
-  S.worn[d.slot] = it; sfx.equip(); recalc(); save();
+  const was = d.slot === 'weapon' && curW();
+  S.worn[d.slot] = it; sfx.equip();
+  if (was && was !== curW()) { stashBinds(was); if (S.wbinds[curW()]) loadBinds(curW()); else stashBinds(curW()); if (typeof refreshTouchSkills === 'function') refreshTouchSkills(); }
+  recalc(); save();
 }
 function unwear(slot) { if (!S.worn[slot] || slot === 'weapon' && !S.worn.weapon) return; S.inv.equip.push(S.worn[slot]); S.worn[slot] = null; recalc(); save(); }
 function useItem(id) {
@@ -124,7 +130,7 @@ function useItem(id) {
 }
 function applyScroll(scrollId, uid) {
   const d = ITEMS[scrollId];
-  const it = S.inv.equip.find(e => e.uid === uid) || Object.values(S.worn).find(e => e && e.uid === uid);
+  const it = S.inv.equip.find(e => e.uid === uid) || Object.values(S.worn).find(e => e && e.uid === uid) || (S.spare && S.spare.uid === uid ? S.spare : null);
   if (!it || !countItem(scrollId)) return;
   removeItem(scrollId);
   if (d.slate) { if (it.used > 0) { it.used--; it.slots++; toast('SLOT RESTORED', '#a7f070'); sfx.level(); } return; }

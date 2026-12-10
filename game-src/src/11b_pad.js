@@ -2,8 +2,8 @@
 //  game controller
 //  Buttons are named by position, so the defaults suit any pad that the browser reads as a standard layout:
 //  bottom face jumps, right face attacks, top face talks to people, left face is a shortcut,
-//  L1 / L2 are the left shortcuts, R1 / R2 the right ones, L3 / R3 the first two hotbar slots,
-//  Start the menu, Select the bag. Stick or D-pad moves (up climbs, down + jump drops through).
+//  L1 / L2 are the left shortcuts, R1 / R2 the right ones, L3 (click the left stick) swaps weapons,
+//  R3 and Select are the first two hotbar slots, Start the menu (the bag is in the menu). Stick or D-pad moves (up climbs, down + jump drops through).
 //  Every action can be moved to another button in Menu, Controller. The setup is kept on this device.
 //  Menus: stick or D-pad moves between buttons; the attack button presses, the jump button goes back.
 // =====================================================================
@@ -11,17 +11,17 @@ const gHeld = {};
 const PAD_ACTIONS = [
   ['jump', 'Jump'], ['atk', 'Attack button'], ['interact', 'Talk, doors, posts'],
   ['sk4', 'Left shortcut 1'], ['sk5', 'Left shortcut 2'], ['sk1', 'Right shortcut 1'], ['sk2', 'Right shortcut 2'], ['sk3', 'Right shortcut 3'],
-  ['it1', 'Hotbar 1'], ['it2', 'Hotbar 2'], ['it3', 'Hotbar 3'], ['menu', 'Menu'], ['bag', 'Bag']
+  ['swap', 'Swap weapon'], ['it1', 'Hotbar 1'], ['it2', 'Hotbar 2'], ['it3', 'Hotbar 3'], ['menu', 'Menu'], ['bag', 'Bag']
 ];
 // standard layout: 0 bottom, 1 right, 2 left, 3 top, 4 L1, 5 R1, 6 L2, 7 R2, 8 select, 9 start, 10 L3, 11 R3, 12-15 D-pad, 16 home
-const PAD_DEFAULT = { jump: 0, atk: 1, interact: 3, sk3: 2, sk4: 4, sk5: 6, sk1: 5, sk2: 7, it1: 10, it2: 11, it3: -1, menu: 9, bag: 8 };
+const PAD_DEFAULT = { jump: 0, atk: 1, interact: 3, sk3: 2, sk4: 4, sk5: 6, sk1: 5, sk2: 7, swap: 10, it1: 11, it2: 8, it3: -1, menu: 9, bag: -1 };
 const PAD_NAMES = {
   nintendo: ['B', 'A', 'Y', 'X', 'L', 'R', 'ZL', 'ZR', '−', '+', 'L-stick', 'R-stick', 'Up', 'Down', 'Left', 'Right', 'Home', 'Capture'],
   xbox: ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'View', 'Menu', 'L-stick', 'R-stick', 'Up', 'Down', 'Left', 'Right', 'Guide', 'Share'],
   ps: ['✕', '○', '□', '△', 'L1', 'R1', 'L2', 'R2', 'Share', 'Options', 'L3', 'R3', 'Up', 'Down', 'Left', 'Right', 'PS', 'Pad']
 };
 const PAD_STYLE_NAME = { auto: 'Match my controller', nintendo: 'Nintendo (B A Y X, L ZL)', xbox: 'Xbox (A B X Y, LB LT)', ps: 'PlayStation (✕ ○ □ △, L1 L2)' };
-let padCfg = (() => { try { const c = JSON.parse(localStorage.getItem('vael_pad') || 'null'); if (c && c.map) return { style: c.style || 'auto', map: Object.assign({}, PAD_DEFAULT, c.map) }; } catch (e) {} return { style: 'auto', map: Object.assign({}, PAD_DEFAULT) }; })();
+let padCfg = (() => { try { const c = JSON.parse(localStorage.getItem('vael_pad') || 'null'); if (c && c.map) return { style: c.style || 'auto', map: 'swap' in c.map ? Object.assign({}, PAD_DEFAULT, c.map) : Object.assign({}, PAD_DEFAULT) }; } catch (e) {} return { style: 'auto', map: Object.assign({}, PAD_DEFAULT) }; })();
 function padSave() { try { localStorage.setItem('vael_pad', JSON.stringify(padCfg)); } catch (e) {} }
 let gpadName = '';
 function padStyle() {

@@ -467,15 +467,17 @@ function renderScene() {
     const facing = d.base === 'person' ? (m.dir > 0 ? 1 : -1) : d.base === 'sprout' || d.base === 'boar' || d.base === 'rat' || d.base === 'beetle' ? (m.dir > 0 ? -1 : 1) * (d.base === 'boar' || d.base === 'rat' || d.base === 'beetle' ? -1 : 1) : 1;
     kx *= facing;
     s.scale.set(kx, ky);
-    const lift = m.hop > 0 ? Math.sin((0.5 - m.hop) / 0.5 * Math.PI) * 14 : 0;
-    if (d.ai === 'float') { s.anchor.set(0.5, 0.5); s.position.set(Math.round(m.x), Math.round(m.y + Math.sin(T * 4 + m.anim) * 2)); }
-    else { s.anchor.set(0.5, 1); s.position.set(Math.round(m.x + (m.state === 'tell' ? Math.sin(T * 60) * 1.2 : 0)), Math.round(m.y - lift)); }
+    const lift = (m.hop > 0 ? Math.sin((0.5 - m.hop) / 0.5 * Math.PI) * 14 : 0) + airLift(m), sway = m.stagger > 0 ? Math.sin(T * 50) * 2 : 0;
+    if (d.ai === 'float') { s.anchor.set(0.5, 0.5); s.position.set(Math.round(m.x + sway), Math.round(m.y - airLift(m) + Math.sin(T * 4 + m.anim) * 2)); }
+    else { s.anchor.set(0.5, 1); s.position.set(Math.round(m.x + sway + (m.state === 'tell' ? Math.sin(T * 60) * 1.2 : 0)), Math.round(m.y - lift)); }
     const vis = mobVisibility(m);
     s.alpha = (m.dead > 0 ? m.dead / 0.5 : m.appear > 0 ? 1 - m.appear / 0.4 : 1) * Math.max(0.04, vis);
-    s.tint = m.stun > 0 ? 0xb8c0ff : 0xffffff;
+    s.tint = m.stun > 0 ? 0xb8c0ff : m.burn ? 0xffb08a : 0xffffff;
     if (vis < 0.5 && !m.dead) { const ey = (d.ai === 'float' ? m.y : m.y - m.h * 0.65); glow(m.x - 2, ey, 3, d.ai === 'lurk' ? 0xe43b44 : 0xfff2a0, 0.9); glow(m.x + 2, ey, 3, d.ai === 'lurk' ? 0xe43b44 : 0xfff2a0, 0.9); }
     if (!m.dead && d.glow) { const gy = d.ai === 'float' ? m.y : m.y - m.h / 2; light(m.x, gy, 30 * sc, d.glow, 0.5); glow(m.x, gy, 10 * sc, d.glow, 0.25); }
     if (m.mark && !m.dead) glow(m.x, (d.ai === 'float' ? m.y : m.y - m.h / 2), 16, 0xe43b44, 0.4);
+    if (m.burn && !m.dead) { const by = (d.ai === 'float' ? m.y : m.y - m.h / 2); glow(m.x, by, 14, 0xef7d57, 0.35 + 0.1 * Math.sin(T * 12)); light(m.x, by, 28, 0xef7d57, 0.4); }
+    if (m.stun > 0 && !m.dead) { const sy0 = (d.ai === 'float' ? m.y - m.h / 2 : m.y - m.h) - 4 - airLift(m); for (let i = 0; i < 3; i++) { const a = T * 5 + i * 2.1; glow(m.x + Math.cos(a) * 7, sy0 + Math.sin(a) * 2, 2.5, 0xffcd75, 0.9); } }
   }
   hidePool(pools.mob, n);
   drawPlayerPixi();
@@ -609,14 +611,16 @@ function drawPlayerPixi() {
     glow(p.x, p.y - 28, 10, 0xff77a8, 0.25 + 0.1 * Math.sin(T * 4));
   }
   if (!s.visible || p.state === 'climb') return;
-  const hx = p.x + 3 * p.face, hy = p.y - 11 + bob, [cA, cB0] = WEAPON_COL[S.cls], wc = S.worn.weapon && EQUIP[S.worn.weapon.id].col, cB = wc ? parseInt(wc.slice(1), 16) : cB0, basic = cls().basic;
+  const hx = p.x + 3 * p.face, hy = p.y - 11 + bob, wt = curW(), [cA, cB0] = WTYPES[wt].col.map(c => parseInt(c.slice(1), 16)), wc = S.worn.weapon && EQUIP[S.worn.weapon.id].col, cB = wc ? parseInt(wc.slice(1), 16) : cB0, basic = WTYPES[wt].basic;
   const line = (ang, len, colA, colB, target, w = 2) => { for (let i = 0; i <= len; i++) target.rect(Math.round(hx + Math.cos(ang) * i * p.face), Math.round(hy + Math.sin(ang) * i), w, w).fill(i > len - 3 ? colB : colA); };
   const meleeKind = p.atkKind === 'basic' ? basic === 'melee' : ['power_swing', 'cleave', 'ground_slam'].includes(p.atkKind);
   if (p.atkT > 0 && meleeKind) {
     const q = 1 - p.atkT / p.atkDur, e = q < 0.3 ? q / 0.3 * 0.25 : 0.25 + (q - 0.3) / 0.7 * 0.75;
     const a = -2.2 + 2.8 * Math.min(1, e * 1.3), power = p.atkKind !== 'basic';
     const col = p.atkKind === 'power_swing' ? 0x73eff7 : p.atkKind === 'cleave' ? 0xff8060 : p.atkKind === 'ground_slam' ? 0xffcd75 : 0xfff2dc;
-    line(a, power ? 15 : 13, cA, power ? col : cB, g);
+    const wlen = wt === 'greatsword' ? 18 : wt === 'daggers' ? 8 : 13;
+    line(a, power ? Math.max(15, wlen) : wlen, cA, power ? col : cB, g, wt === 'greatsword' ? 3 : 2);
+    if (wt === 'daggers') line(a + 0.9, 7, cA, cB, g);
     if (q > 0.25 && q < 0.85) { const rad = power ? 24 : 18; for (let t = -1.6; t < a; t += 0.06) L.glowFx.rect(Math.round(hx + Math.cos(t) * rad * p.face), Math.round(hy + Math.sin(t) * rad), 2, 2).fill({ color: col, alpha: (1 - q) * 0.9 }); }
   } else if (basic === 'arrow') {
     // bow held out in front
@@ -628,9 +632,18 @@ function drawPlayerPixi() {
     line(a, 14, 0x8f563b, 0x8f563b, L.fxBack, 1);
     const tx = hx + Math.cos(a) * 14 * p.face, ty = hy + Math.sin(a) * 14;
     L.glowFx.rect(Math.round(tx - 1), Math.round(ty - 1), 3, 3).fill({ color: 0x73eff7, alpha: 1 }); glow(tx, ty, p.atkT > 0 ? 12 : 6, 0x73eff7, 0.8); light(tx, ty, 30, 0x73eff7, 0.5);
-  } else if (basic === 'knife') {
-    if (p.atkT <= 0) for (let i = 0; i < 4; i++) L.fxBack.rect(Math.round(hx + p.face * i), Math.round(hy + 2 + i), 1, 1).fill(0xc9ccd6);
+  } else if (basic === 'knife' || basic === 'star') {
+    if (p.atkT <= 0 && basic === 'knife') for (let i = 0; i < 4; i++) L.fxBack.rect(Math.round(hx + p.face * i), Math.round(hy + 2 + i), 1, 1).fill(0xc9ccd6);
+    if (p.atkT <= 0 && basic === 'star') { const sx = Math.round(hx + p.face * 2), sy = Math.round(hy + 2); L.fxBack.rect(sx - 1, sy, 3, 1).fill(cB); L.fxBack.rect(sx, sy - 1, 1, 3).fill(cB); }
+  } else if (wt === 'greatsword') {
+    // carried over the shoulder
+    for (let i = 0; i <= 16; i++) g.rect(Math.round(hx + p.face * (2 + i * 0.3)), Math.round(hy + 2 - i), 2, 1).fill(i > 12 ? cB : cA);
+    g.rect(Math.round(hx + p.face * 2 - 2), Math.round(hy), 5, 1).fill(0xc79a4a);
+  } else if (wt === 'daggers') {
+    for (let i = 0; i <= 6; i++) { g.rect(Math.round(hx + p.face + Math.cos(0.5) * i * p.face), Math.round(hy + 1 + Math.sin(0.5) * i), 1, 1).fill(i > 3 ? cB : cA); L.fxBack.rect(Math.round(hx - p.face * 5 + Math.cos(0.5) * i * p.face), Math.round(hy + 2 + Math.sin(0.5) * i), 1, 1).fill(i > 3 ? cB : cA); }
   } else {
     for (let i = 0; i <= 11; i++) L.fxBack.rect(Math.round(hx - p.face + Math.cos(1.15) * i * p.face), Math.round(hy + Math.sin(1.15) * i), 2, 2).fill(i > 8 ? cB : cA);
   }
+  // sword and shield: the shield rides on the front arm
+  if (wt === 'sword') { const shx = Math.round(p.x + p.face * 5 - 1), shy = Math.round(hy - 4); g.rect(shx, shy, 3, 7).fill(cA); g.rect(shx + (p.face > 0 ? 1 : 0), shy + 1, 2, 5).fill(cB); }
 }

@@ -354,6 +354,8 @@ function itemIcon(item) {
   if (item.icon && item.icon.startsWith('mon:')) { const f = monTex[item.icon.slice(4)].frames[0], s = Math.min(10 / f.width, 10 / f.height); x.drawImage(f, Math.round((10 - f.width * s) / 2), Math.round((10 - f.height * s) / 2), Math.round(f.width * s), Math.round(f.height * s)); ICON_CACHE[key] = c; return c; }
   switch (item.icon) {
     case 'sword': for (let i = 0; i < 7; i++) { r(2 + i, 7 - i, 2, 2, K); } for (let i = 0; i < 6; i++) r(3 + i, 7 - i, 1, 1, lt); r(1, 7, 3, 1, '#c79a4a'); r(2, 6, 1, 3, '#c79a4a'); r(0, 9, 2, 1, '#5d3a26'); break;
+    case 'greatsword': for (let i = 0; i < 9; i++) { r(1 + i, 8 - i, 2, 2, K); } for (let i = 0; i < 8; i++) r(2 + i, 8 - i, 1, 1, lt); r(0, 7, 4, 1, '#c79a4a'); r(1, 6, 1, 3, '#c79a4a'); r(0, 9, 1, 1, '#5d3a26'); break;
+    case 'star': r(4, 0, 2, 10, K); r(0, 4, 10, 2, K); r(1, 1, 2, 2, K); r(7, 1, 2, 2, K); r(1, 7, 2, 2, K); r(7, 7, 2, 2, K); r(4, 4, 2, 2, col); r(4, 1, 1, 3, lt); break;
     case 'stick': for (let i = 0; i < 8; i++) r(1 + i, 8 - i, 2, 2, '#8f563b'); r(8, 1, 1, 1, '#c28569'); break;
     case 'staff': for (let i = 0; i < 7; i++) r(1 + i, 8 - i, 2, 2, '#8f563b'); r(6, 0, 4, 4, K); r(7, 1, 2, 2, col); break;
     case 'bow': for (let i = 0; i < 8; i++) r(2 + Math.round(Math.sin(i / 7 * Math.PI) * 4), 1 + i, 2, 1, '#8f563b'); r(2, 1, 1, 8, '#f4f4f4'); break;
@@ -492,8 +494,9 @@ const idef = id => ITEMS[id] || EQUIP[id];
 const weaponAtLevel = L => L < 5 ? 15 : L < 10 ? 24 : L < 15 ? 30 : L < 20 ? 40 : L < 25 ? 52 : L < 30 ? 64 : L < 35 ? 78 : L < 40 ? 92 : 106;
 // Damage from stats: a base that grows with level, plus 3 x main stat and 1 x secondary.
 // The level base means moving points out of your main stat costs less damage than it used to.
-const statPower = (L, main, sec) => (8 * L + 3 * main + sec) / 100;
-function basicHitAt(L) { const main = 12 + 4 * (L - 1), sec = 5 + (L - 1); return 0.9 * weaponAtLevel(L) * statPower(L, main, sec); }
+// power from level and Might (the second argument); the third is ignored, kept so old callers still work
+const statPower = (L, might) => (8 * L + 3 * might) / 100;
+function basicHitAt(L) { return 0.9 * weaponAtLevel(L) * statPower(L, 12 + 4 * (L - 1)); }
 // 4.5 basic hits: a basic attack is the fallback, skills are the main way to fight (MapleStory-style)
 // Basic hits to kill a monster, set so a job's typical main attack (the median, counting every line of a volley)
 // kills in about 1.9 casts at rank 1 when the job starts and 1.6 casts at rank 10 when it ends: the 1.5-2 cast band.
@@ -576,14 +579,15 @@ const CLASSES = {
   ranger: { name: 'Ranger', main: 'dex', sec: 'str', hp: [11, 14], mp: [5, 8], basic: 'arrow', reach: 105, town: 'h1', blurb: 'Bow and arrow. Longest range, leaps away from danger.' },
   shade: { name: 'Shade', main: 'luk', sec: 'dex', hp: [11, 14], mp: [5, 8], basic: 'knife', reach: 80, town: 's1', blurb: 'Thrown knives. Fast, critical hits, double jump.' }
 };
-const STAT_NAMES = { str: 'Strength', dex: 'Dexterity', int: 'Intelligence', luk: 'Luck' };
-// what each stat does for everyone, on top of damage for the classes that use it
-const STAT_FX = { strHP: 1.5, strRegen: 0.01, intMP: 1.5, intRegen: 0.01, dexAcc: 0.25, dexPerSpeed: 25, lukCrit: 0.1, lukDodge: 0.05 };
+const STAT_NAMES = { mig: 'Might', vig: 'Vigour', foc: 'Focus', fin: 'Finesse' };
+const STAT_KEYS = ['mig', 'vig', 'foc', 'fin'];
+// every stat helps every weapon
+const STAT_FX = { vigHP: 6, vigDef: 0.2, vigRegen: 0.02, focMP: 4, focRegen: 0.02, focCast: 0.1, focCastMax: 40, finCrit: 0.15, finCritDmg: 0.3, finAcc: 0.25, finPerSpeed: 25 };
 function statEffect(k, n) {
-  if (k === 'str') return '+' + Math.floor(n * STAT_FX.strHP) + ' max HP, +' + (n * STAT_FX.strRegen).toFixed(2) + ' HP per second';
-  if (k === 'dex') return '+' + (n * STAT_FX.dexAcc).toFixed(0) + ' accuracy, +' + Math.floor(n / STAT_FX.dexPerSpeed) + ' speed';
-  if (k === 'int') return '+' + Math.floor(n * STAT_FX.intMP) + ' max MP, +' + (n * STAT_FX.intRegen).toFixed(2) + ' MP per second';
-  return '+' + (n * STAT_FX.lukCrit).toFixed(1) + '% critical chance, +' + (n * STAT_FX.lukDodge).toFixed(1) + '% dodge';
+  if (k === 'mig') return 'Damage with every weapon (power ' + ((8 * S.lvl + 3 * n) / 100).toFixed(2) + ')';
+  if (k === 'vig') return '+' + Math.floor(n * STAT_FX.vigHP) + ' max HP, +' + (n * STAT_FX.vigDef).toFixed(1) + ' defence, +' + (n * STAT_FX.vigRegen).toFixed(2) + ' HP per second';
+  if (k === 'foc') return '+' + Math.floor(n * STAT_FX.focMP) + ' max MP, +' + (n * STAT_FX.focRegen).toFixed(2) + ' MP per second, heavy skills ' + Math.min(STAT_FX.focCastMax, n * STAT_FX.focCast).toFixed(1) + '% faster';
+  return '+' + (n * STAT_FX.finCrit).toFixed(1) + '% critical chance, +' + (n * STAT_FX.finCritDmg).toFixed(0) + '% critical damage, +' + (n * STAT_FX.finAcc).toFixed(0) + ' accuracy, +' + Math.floor(n / STAT_FX.finPerSpeed) + ' speed';
 }
 
 // lv is the skill's level (1..max). Numbers are written to be readable on a tooltip.
@@ -2004,6 +2008,124 @@ function readBook(d) {
 }
 
 // =====================================================================
+//  weapons replace classes (beta phase 1B)
+//  Six weapon types. Your weapon decides your basic attack; swapping
+//  between two weapon slots is instant and does a free draw strike;
+//  switching weapons inside 3 seconds builds a chain bonus.
+//  Effects (Marked, Stunned, Burning, Airborne) live in 12_world.js.
+// =====================================================================
+// dur: seconds per basic attack. mult is set so damage per second is about level across types,
+// with the greatsword trading a little single-target speed for hitting two.
+const WTYPES = {
+  sword:      { name: 'Sword and shield', short: 'SWORD', basic: 'melee', reach: 32, dur: 0.40, mult: 1.20, targets: 1, icon: 'sword', col: ['#a0a7b8', '#f4f4f4'], blurb: 'Close range, a shield for defence.' },
+  greatsword: { name: 'Greatsword', short: 'GREATSWORD', basic: 'melee', reach: 42, dur: 0.55, mult: 1.50, targets: 2, icon: 'greatsword', col: ['#566c86', '#c9ccd6'], blurb: 'Slow, wide swings that hit two at once.' },
+  staff:      { name: 'Staff', short: 'STAFF', basic: 'bolt', reach: 55, dur: 0.45, mult: 1.20, targets: 1, icon: 'staff', col: ['#8f563b', '#73eff7'], blurb: 'Homing bolts at medium range.' },
+  bow:        { name: 'Longbow', short: 'LONGBOW', basic: 'arrow', reach: 105, dur: 0.45, mult: 1.20, targets: 1, icon: 'bow', col: ['#8f563b', '#c28569'], blurb: 'The longest reach.' },
+  daggers:    { name: 'Daggers', short: 'DAGGERS', basic: 'melee', reach: 26, dur: 0.30, mult: 0.90, targets: 1, crit: 5, icon: 'knife', col: ['#a0a7b8', '#f4f4f4'], blurb: 'Very close, very fast, more critical hits.' },
+  stars:      { name: 'Throwing stars', short: 'STARS', basic: 'star', reach: 95, dur: 0.45, mult: 0.60, targets: 1, shots: 2, icon: 'star', col: ['#c9ccd6', '#ffcd75'], blurb: 'Two stars at a time, in parallel lines.' }
+};
+const WTYPE_ORDER = ['sword', 'greatsword', 'staff', 'bow', 'daggers', 'stars'];
+const LEGACY_WTYPE = { vanguard: 'sword', arcanist: 'staff', ranger: 'bow', shade: 'daggers', castaway: 'sword' };
+const wtypeOf = it => { if (!it) return 'sword'; const d = EQUIP[it.id]; return (d && (d.wtype || LEGACY_WTYPE[d.cls])) || 'sword'; };
+const curW = () => wtypeOf(S && S.worn && S.worn.weapon);
+const WT = () => WTYPES[curW()];
+
+// ---------------------------------------------------------------- weapon items, levels 1 to 20
+// levels ending in 0 (and the level 1 starters) are sold; levels ending in 5 are crafted
+const WEAPON_TIERS = [[1, 15, 60], [5, 24, 0], [10, 30, 400], [15, 40, 0], [20, 52, 2600]];
+const WEAPON_NAMES = {
+  sword:      ['Training Sword', 'Cliffsteel Sword', 'Guard Sword', 'Knight\'s Blade', 'Gatewarden Brand'],
+  greatsword: ['Training Greatsword', 'Heavy Cleaver', 'Iron Greatsword', 'Rootsplitter', 'Warden\'s Claymore'],
+  staff:      ['Willow Staff', 'Ember Staff', 'Lakeglass Staff', 'Spire Staff', 'Lamp-heart Staff'],
+  bow:        ['Hunting Bow', 'Ash Longbow', 'Yew Longbow', 'Hollowheart Bow', 'Warden\'s Greatbow'],
+  daggers:    ['Paired Knives', 'Saltsteel Daggers', 'Rogue\'s Daggers', 'Ghostglass Daggers', 'Warden\'s Fangs'],
+  stars:      ['Tin Stars', 'Iron Stars', 'Steel Stars', 'Moonsteel Stars', 'Lantern Stars']
+};
+const TIER_COL = ['#94b0c2', '#c28569', '#38b764', '#41a6f6', '#ffcd75'];
+for (const t of WTYPE_ORDER) WEAPON_TIERS.forEach(([lvl, att, price], i) => {
+  eq(t + '_' + lvl, { name: WEAPON_NAMES[t][i], slot: 'weapon', wtype: t, cls: null, lvl, att, def: t === 'sword' ? 2 + 2 * i : 0, icon: WTYPES[t].icon, col: TIER_COL[i], price });
+});
+EQUIP.driftwood_stick.wtype = 'sword'; EQUIP.ash_cudgel.wtype = 'sword';
+EQUIP.ash_cudgel.desc = 'A sword-and-shield weapon, minus the shield.';
+const weaponIds = lvl => WTYPE_ORDER.map(t => t + '_' + lvl);
+
+// crafting: level 5 from shore materials, level 15 from the inland regions
+const WEAPON_CRAFT = {
+  sword:      [[['crab_claw', 6], ['slime_gel', 6]], [['beetle_shell', 12], ['golem_core', 3]]],
+  greatsword: [[['crab_claw', 8], ['seed_husk', 4]], [['beetle_shell', 10], ['boar_tusk', 6]]],
+  staff:      [[['slime_gel', 8], ['seed_husk', 4]], [['wisp_essence', 12], ['torn_page', 4]]],
+  bow:        [[['seed_husk', 8], ['slime_gel', 4]], [['boar_tusk', 10], ['shroom_cap', 8]]],
+  daggers:    [[['crab_claw', 6], ['seed_husk', 6]], [['rat_tail', 12], ['bilge_claw', 6]]],
+  stars:      [[['crab_claw', 5], ['slime_gel', 7]], [['rat_tail', 10], ['wisp_essence', 6]]]
+};
+// out with the class weapons everywhere floor 1 can reach them
+for (let i = RECIPES.length - 1; i >= 0; i--) { const d = EQUIP[RECIPES[i].out]; if (d && d.slot === 'weapon' && d.cls) RECIPES.splice(i, 1); }
+for (const t of WTYPE_ORDER) { R('forge', t + '_5', 1, WEAPON_CRAFT[t][0], 60, 5); R('forge', t + '_15', 1, WEAPON_CRAFT[t][1], 500, 15); }
+const TOWN_WEAPONS = { crag_shop: ['sword', 'greatsword'], spire_shop: ['staff'], hollow_shop: ['bow'], salt_shop: ['daggers', 'stars'] };
+for (const id in NPCS) {
+  const n = NPCS[id]; if (!n.shop) continue;
+  n.shop = n.shop.filter(x => !(EQUIP[x] && EQUIP[x].slot === 'weapon' && EQUIP[x].cls));
+  if (TOWN_WEAPONS[id]) for (const t of TOWN_WEAPONS[id]) n.shop.push(t + '_1', t + '_10');
+}
+// Garran in Kettle Cross stocks every type: starters, level 10 and level 20
+NPCS.garran.shop = weaponIds(1).concat(weaponIds(10), weaponIds(20), NPCS.garran.shop.filter(x => !(EQUIP[x] && EQUIP[x].slot === 'weapon')));
+// the trader on Driftwood Isle has the starters, so a second weapon is in reach early
+if (NPCS.pell && NPCS.pell.shop) NPCS.pell.shop = NPCS.pell.shop.concat(weaponIds(1));
+
+// ---------------------------------------------------------------- slots, swapping, chains
+const CHAIN_WIN = 3, CHAIN_STEP = 0.15, CHAIN_MAX = 3, DRAW_MULT = 1.5, DRAW_CD = 1;
+const WEAPON_MASTERS = ['ysolde', 'sorrel', 'rue', 'nell'];
+function grantSlot2(by) {
+  if ((S.wslots || 1) >= 2) return;
+  S.wslots = 2; sfx.lantern();
+  toast('SECOND WEAPON SLOT', '#ffcd75', isTouch ? 'EQUIP A SPARE IN THE BAG, THEN TAP SWAP' : 'EQUIP A SPARE IN THE BAG, THEN PRESS W');
+  log((by ? NPCS[by].name + ' shows you' : 'You learn') + ' how to carry a second weapon.', '#ffcd75');
+  save();
+}
+// skill shortcuts belong to the weapon type in your hand
+const SK_SLOTS = ['sk1', 'sk2', 'sk3', 'sk4', 'sk5'];
+function stashBinds(t) { S.wbinds = S.wbinds || {}; const b = {}; for (const k of SK_SLOTS) b[k] = S.binds[k] || null; S.wbinds[t] = b; }
+function loadBinds(t) { S.wbinds = S.wbinds || {}; const b = S.wbinds[t]; if (b) for (const k of SK_SLOTS) S.binds[k] = b[k]; }
+function swapWeapon() {
+  if ((S.wslots || 1) < 2) { toast('ONE WEAPON SLOT', '#94b0c2', 'A WEAPON MASTER CAN TEACH YOU TO CARRY TWO'); return false; }
+  if (!S.spare) { toast('NO SECOND WEAPON', '#94b0c2', 'EQUIP ONE IN SLOT 2 FROM THE BAG'); return false; }
+  const from = curW();
+  stashBinds(from);
+  const w = S.worn.weapon; S.worn.weapon = S.spare; S.spare = w;
+  const to = curW();
+  if (S.wbinds[to]) loadBinds(to); else stashBinds(to);   // a type you haven't held keeps your current shortcuts
+  recalc(); refreshTouchSkills(); sfx.equip();
+  P.swapT = 0.35;
+  burst(P.x, P.y - 12, 10, WTYPES[to].col[1], 40, 0.4, 0);
+  // the draw strike: the new weapon's basic attack, harder and free, once a second
+  if (P.drawCd <= 0 && P.ko <= 0 && P.stun <= 0 && P.state !== 'climb') {
+    P.drawCd = DRAW_CD; P.atkT = 0; startAtk('basic'); P.atkDraw = true;
+    chainLink(to, false);
+  }
+  return true;
+}
+// a link is any skill (or draw strike) from a different weapon than the last, inside the window
+function chainLink(t, move) {
+  const c = P.chain;
+  if (c && c.t > 0) {
+    if (!move && t !== c.w) { c.n = Math.min(CHAIN_MAX, c.n + 1); c.w = t; if (c.n > 0) num(P.x, P.y - 44, 'CHAIN +' + Math.round(c.n * CHAIN_STEP * 100) + '%', 'xp'); }
+    c.t = CHAIN_WIN;
+  } else if (!move) P.chain = { n: 0, w: t, t: CHAIN_WIN };
+}
+const chainBonus = () => P.chain && P.chain.t > 0 ? P.chain.n * CHAIN_STEP : 0;
+function wearSpare(uid) {
+  if ((S.wslots || 1) < 2) return;
+  const k = S.inv.equip.findIndex(e => e.uid === uid); if (k < 0) return;
+  const it = S.inv.equip[k], d = EQUIP[it.id];
+  if (d.slot !== 'weapon') return;
+  if (!canWear(it)) { toast('NEEDS LEVEL ' + d.lvl, '#ff77a8'); return; }
+  S.inv.equip.splice(k, 1);
+  if (S.spare) S.inv.equip.push(S.spare);
+  S.spare = it; sfx.equip(); save();
+}
+function unwearSpare() { if (!S.spare) return; S.inv.equip.push(S.spare); S.spare = null; save(); }
+
+// =====================================================================
 //  persistent state: character, stats, inventory, quests, saving
 // =====================================================================
 const need = L => Math.round(16 * Math.pow(L, 2.37));
@@ -2016,7 +2138,7 @@ let uidN = 1;
 function newGame() {
   S = {
     v: 2, cls: 'castaway', lvl: 1, xp: 0,
-    ap: { str: 12, dex: 5, int: 4, luk: 4 }, apFree: 0, autoAP: true,
+    ap: autoStats('castaway', 1), apFree: 0, autoAP: true, wslots: 1, spare: null, wbinds: {},
     sp: {},
     hp: 50, mp: 20, glim: 0,
     inv: { equip: [], use: { red_potion: 3 }, etc: {} },
@@ -2035,17 +2157,19 @@ function mkEquip(id, grade) {
   return it;
 }
 const cls = () => CLASSES[S.cls];
-const basicKind = () => (S.spec && SPECS[S.spec].basic) || cls().basic;
-const basicReach = () => (S.spec && SPECS[S.spec].reach) || cls().reach;
+const basicKind = () => WT().basic;
+const basicReach = () => WT().reach;
 const className = () => S.spec ? SPECS[S.spec].name : cls().name;
-const mainStat = () => S.ap[cls().main], secStat = () => S.ap[cls().sec];
+const mainStat = () => S.ap.mig;
 const skRaw = id => S.sp[id] || 0;
 // no level locks on skills: every rank is open from the start; the materials are the soft lock (see 09_skills.js)
 const rankCap = id => SKILLS[id].max;
 const skLv = id => Math.min(skRaw(id), rankCap(id));
-function autoStats(c, L) { const C = CLASSES[c]; const a = { str: 4, dex: 4, int: 4, luk: 4 }; a[C.main] = 12 + 4 * (L - 1); a[C.sec] = 5 + (L - 1); return a; }
-function baseHP(L, c) { const C = CLASSES[c]; const pre = Math.min(L, 8) - 1, post = Math.max(0, L - 8); return 50 + 11 * pre + Math.round(post * (C.hp[0] + C.hp[1]) / 2); }
-function baseMP(L, c) { const C = CLASSES[c]; const pre = Math.min(L, 8) - 1, post = Math.max(0, L - 8); return 20 + 4 * pre + Math.round(post * (C.mp[0] + C.mp[1]) / 2); }
+// auto-assign: four points a level into Might, the fifth in turn into Vigour, Focus and Finesse
+function autoStats(c, L) { return { mig: 12 + 4 * (L - 1), vig: 4 + Math.floor((L + 1) / 3), foc: 4 + Math.floor(L / 3), fin: 4 + Math.floor((L - 1) / 3) }; }
+// one curve for everyone now there are no classes (about what a castaway had, plus the HP that Strength used to give)
+function baseHP(L) { return 50 + 15 * (L - 1); }
+function baseMP(L) { return 20 + 5 * (L - 1); }
 
 // everything that depends on gear, skills and buffs, worked out in one place
 function stats() {
@@ -2072,16 +2196,17 @@ function stats() {
   if (S.flags && S.flags.hallJoined && !(S.companions || []).length) st.dmgPct += 15;
   relicStats(st);
   // every stat does something for every class; damage still comes from the class's main and secondary stat
-  const ap = S.ap;
-  st.hp += Math.floor(ap.str * STAT_FX.strHP); st.hpRegen += ap.str * STAT_FX.strRegen; st.mp += Math.floor(ap.int * STAT_FX.intMP); st.mpRegen += ap.int * STAT_FX.intRegen;
-  st.acc += ap.dex * STAT_FX.dexAcc; st.speed += Math.floor(ap.dex / STAT_FX.dexPerSpeed);
-  st.crit += ap.luk * STAT_FX.lukCrit; st.dodge += ap.luk * STAT_FX.lukDodge;
+  const ap = S.ap, F = STAT_FX;
+  st.hp += Math.floor(ap.vig * F.vigHP); st.def += ap.vig * F.vigDef; st.hpRegen += ap.vig * F.vigRegen;
+  st.mp += Math.floor(ap.foc * F.focMP); st.mpRegen += ap.foc * F.focRegen; st.castPct = Math.min(F.focCastMax, ap.foc * F.focCast);
+  st.crit += ap.fin * F.finCrit; st.critDmg += ap.fin * F.finCritDmg / 100; st.acc += ap.fin * F.finAcc; st.speed += Math.floor(ap.fin / F.finPerSpeed);
+  st.crit += WT().crit || 0;
   st.def = Math.round(st.def * (1 + (st.defPct || 0) / 100));
   st.hp += 5 * Object.keys(S.kills || {}).filter(k => S.kills[k] >= 100 && MON[k] && !MON[k].boss && !MON[k].rare).length;
-  st.mhp = Math.round((baseHP(S.lvl, S.cls) + st.hp) * (1 + st.hpPct / 100));
-  st.mmp = Math.round((baseMP(S.lvl, S.cls) + st.mp) * (1 + st.mpPct / 100));
-  st.main = mainStat() + st.mainBonus; st.sec = secStat();
-  st.maxHit = Math.max(1, st.att * statPower(S.lvl, st.main, st.sec) * (1 + st.dmgPct / 100));
+  st.mhp = Math.round((baseHP(S.lvl) + st.hp) * (1 + st.hpPct / 100));
+  st.mmp = Math.round((baseMP(S.lvl) + st.mp) * (1 + st.mpPct / 100));
+  st.main = mainStat() + st.mainBonus;
+  st.maxHit = Math.max(1, st.att * statPower(S.lvl, st.main) * (1 + st.dmgPct / 100));
   return st;
 }
 function addMods(st, m) { for (const k in m) st[k] = (st[k] || 0) + m[k]; }
@@ -2105,10 +2230,13 @@ function canWear(it) { return S.lvl >= EQUIP[it.id].lvl; }
 function wear(uid) {
   const k = S.inv.equip.findIndex(e => e.uid === uid); if (k < 0) return;
   const it = S.inv.equip[k], d = EQUIP[it.id];
-  if (!canWear(it)) { toast(S.lvl < d.lvl ? 'NEEDS LEVEL ' + d.lvl : 'WRONG CLASS', '#ff77a8'); return; }
+  if (!canWear(it)) { toast('NEEDS LEVEL ' + d.lvl, '#ff77a8'); return; }
   S.inv.equip.splice(k, 1);
   if (S.worn[d.slot]) S.inv.equip.push(S.worn[d.slot]);
-  S.worn[d.slot] = it; sfx.equip(); recalc(); save();
+  const was = d.slot === 'weapon' && curW();
+  S.worn[d.slot] = it; sfx.equip();
+  if (was && was !== curW()) { stashBinds(was); if (S.wbinds[curW()]) loadBinds(curW()); else stashBinds(curW()); if (typeof refreshTouchSkills === 'function') refreshTouchSkills(); }
+  recalc(); save();
 }
 function unwear(slot) { if (!S.worn[slot] || slot === 'weapon' && !S.worn.weapon) return; S.inv.equip.push(S.worn[slot]); S.worn[slot] = null; recalc(); save(); }
 function useItem(id) {
@@ -2129,7 +2257,7 @@ function useItem(id) {
 }
 function applyScroll(scrollId, uid) {
   const d = ITEMS[scrollId];
-  const it = S.inv.equip.find(e => e.uid === uid) || Object.values(S.worn).find(e => e && e.uid === uid);
+  const it = S.inv.equip.find(e => e.uid === uid) || Object.values(S.worn).find(e => e && e.uid === uid) || (S.spare && S.spare.uid === uid ? S.spare : null);
   if (!it || !countItem(scrollId)) return;
   removeItem(scrollId);
   if (d.slate) { if (it.used > 0) { it.used--; it.slots++; toast('SLOT RESTORED', '#a7f070'); sfx.level(); } return; }
@@ -2330,7 +2458,7 @@ const KEYMAP = {
   ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down',
   Space: 'jump', KeyX: 'jump', AltLeft: 'jump', AltRight: 'jump',
   KeyZ: 'atk', ControlLeft: 'atk', ControlRight: 'atk',
-  KeyA: 'sk1', KeyS: 'sk2', KeyD: 'sk3', KeyF: 'sk4', KeyG: 'sk5', Digit1: 'it1', Digit2: 'it2', Digit3: 'it3',
+  KeyW: 'swap', Tab: 'swap', KeyA: 'sk1', KeyS: 'sk2', KeyD: 'sk3', KeyF: 'sk4', KeyG: 'sk5', Digit1: 'it1', Digit2: 'it2', Digit3: 'it3',
   KeyI: 'p_inventory', KeyK: 'p_skills', KeyQ: 'p_quests', KeyC: 'p_stats', KeyB: 'p_bestiary', Escape: 'p_menu', KeyM: 'p_menu', KeyH: 'p_help'
 };
 const kHeld = {}, tHeld = {}, press = {};
@@ -2396,8 +2524,8 @@ const HUD_HITS = [];
 //  game controller
 //  Buttons are named by position, so the defaults suit any pad that the browser reads as a standard layout:
 //  bottom face jumps, right face attacks, top face talks to people, left face is a shortcut,
-//  L1 / L2 are the left shortcuts, R1 / R2 the right ones, L3 / R3 the first two hotbar slots,
-//  Start the menu, Select the bag. Stick or D-pad moves (up climbs, down + jump drops through).
+//  L1 / L2 are the left shortcuts, R1 / R2 the right ones, L3 (click the left stick) swaps weapons,
+//  R3 and Select are the first two hotbar slots, Start the menu (the bag is in the menu). Stick or D-pad moves (up climbs, down + jump drops through).
 //  Every action can be moved to another button in Menu, Controller. The setup is kept on this device.
 //  Menus: stick or D-pad moves between buttons; the attack button presses, the jump button goes back.
 // =====================================================================
@@ -2405,17 +2533,17 @@ const gHeld = {};
 const PAD_ACTIONS = [
   ['jump', 'Jump'], ['atk', 'Attack button'], ['interact', 'Talk, doors, posts'],
   ['sk4', 'Left shortcut 1'], ['sk5', 'Left shortcut 2'], ['sk1', 'Right shortcut 1'], ['sk2', 'Right shortcut 2'], ['sk3', 'Right shortcut 3'],
-  ['it1', 'Hotbar 1'], ['it2', 'Hotbar 2'], ['it3', 'Hotbar 3'], ['menu', 'Menu'], ['bag', 'Bag']
+  ['swap', 'Swap weapon'], ['it1', 'Hotbar 1'], ['it2', 'Hotbar 2'], ['it3', 'Hotbar 3'], ['menu', 'Menu'], ['bag', 'Bag']
 ];
 // standard layout: 0 bottom, 1 right, 2 left, 3 top, 4 L1, 5 R1, 6 L2, 7 R2, 8 select, 9 start, 10 L3, 11 R3, 12-15 D-pad, 16 home
-const PAD_DEFAULT = { jump: 0, atk: 1, interact: 3, sk3: 2, sk4: 4, sk5: 6, sk1: 5, sk2: 7, it1: 10, it2: 11, it3: -1, menu: 9, bag: 8 };
+const PAD_DEFAULT = { jump: 0, atk: 1, interact: 3, sk3: 2, sk4: 4, sk5: 6, sk1: 5, sk2: 7, swap: 10, it1: 11, it2: 8, it3: -1, menu: 9, bag: -1 };
 const PAD_NAMES = {
   nintendo: ['B', 'A', 'Y', 'X', 'L', 'R', 'ZL', 'ZR', '−', '+', 'L-stick', 'R-stick', 'Up', 'Down', 'Left', 'Right', 'Home', 'Capture'],
   xbox: ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'View', 'Menu', 'L-stick', 'R-stick', 'Up', 'Down', 'Left', 'Right', 'Guide', 'Share'],
   ps: ['✕', '○', '□', '△', 'L1', 'R1', 'L2', 'R2', 'Share', 'Options', 'L3', 'R3', 'Up', 'Down', 'Left', 'Right', 'PS', 'Pad']
 };
 const PAD_STYLE_NAME = { auto: 'Match my controller', nintendo: 'Nintendo (B A Y X, L ZL)', xbox: 'Xbox (A B X Y, LB LT)', ps: 'PlayStation (✕ ○ □ △, L1 L2)' };
-let padCfg = (() => { try { const c = JSON.parse(localStorage.getItem('vael_pad') || 'null'); if (c && c.map) return { style: c.style || 'auto', map: Object.assign({}, PAD_DEFAULT, c.map) }; } catch (e) {} return { style: 'auto', map: Object.assign({}, PAD_DEFAULT) }; })();
+let padCfg = (() => { try { const c = JSON.parse(localStorage.getItem('vael_pad') || 'null'); if (c && c.map) return { style: c.style || 'auto', map: 'swap' in c.map ? Object.assign({}, PAD_DEFAULT, c.map) : Object.assign({}, PAD_DEFAULT) }; } catch (e) {} return { style: 'auto', map: Object.assign({}, PAD_DEFAULT) }; })();
 function padSave() { try { localStorage.setItem('vael_pad', JSON.stringify(padCfg)); } catch (e) {} }
 let gpadName = '';
 function padStyle() {
@@ -2711,7 +2839,7 @@ let spawners = [], portals = [], npcsHere = [], rareT = 0, rareMob = null;
 const cam = { x: 0, y: 0 };
 const P = {
   x: 80, y: 0, vx: 0, vy: 0, face: 1, state: 'normal', rope: null, onGround: true, ground: null, coyote: 0, jumpBuf: 0,
-  dropSeg: null, dropT: 0, invuln: 0, stun: 0, atkT: 0, atkDur: 0.4, atkKind: 'basic', atkHit: false, potCd: 0,
+  dropSeg: null, dropT: 0, invuln: 0, stun: 0, atkT: 0, atkDur: 0.4, atkKind: 'basic', atkHit: false, potCd: 0, drawCd: 0, swapT: 0, chain: null, atkDraw: false,
   anim: 0, climbAnim: 0, sinceHit: 99, ko: 0, cd: {}, buffs: {}, dash: null, vaultT: 0, doubleUsed: false, hint: null
 };
 function log(msg, col = '#f4f4f4') { logs.push({ msg, col, t: 0 }); if (logs.length > 5) logs.shift(); }
@@ -2854,9 +2982,11 @@ function updateMobs(dt) {
     if (m.dead > 0) { m.dead -= dt; if (m.dead <= 0) m.remove = true; continue; }
     m.anim += dt; m.flash -= dt; m.aggro -= dt; m.cool -= dt; m.t -= dt;
     if (m.mark) { m.mark.t -= dt; if (m.mark.t <= 0) m.mark = null; }
+    tickEffects(m, dt); if (m.dead > 0 || m.remove) continue;
     if (m.appear > 0) { m.appear -= dt; continue; }
     if (m.boss) { bossUpdate(m, dt); continue; }
     if (m.stun > 0) { m.stun -= dt; continue; }
+    if (m.air > 0) continue;   // knocked up: it can't act until it lands
     const d = m.d, alive = P.ko <= 0;
     const traitMoved = d.trait && m.kb <= 0 && m.state !== 'tell' && m.state !== 'charge' && mobTrait(m, dt);
     const sameTier = m.seg && Math.abs(P.y - m.y) < 28 && P.x > m.seg.x1 - 10 && P.x < m.seg.x2 + 10 && alive;
@@ -3042,8 +3172,8 @@ function hurt(dmg, fromX, src) {
 function respawn() { recalc(); S.hp = ST.mhp; S.mp = ST.mmp; P.ko = 0; P.invuln = 2; loadMap(S.town, 'town'); }
 
 function startAtk(kind) {
-  P.atkKind = kind; P.atkDur = kind === 'basic' ? (basicKind() === 'melee' ? 0.4 : 0.45) : ((SKILLS[kind] && SKILLS[kind].cast) || 0.5);
-  P.atkT = P.atkDur; P.atkHit = false;
+  P.atkKind = kind; P.atkDur = kind === 'basic' ? WT().dur : ((SKILLS[kind] && SKILLS[kind].cast) || 0.5) * (1 - (ST.castPct || 0) / 100);
+  P.atkT = P.atkDur; P.atkHit = false; P.atkDraw = false;
   if (basicKind() === 'melee' || kind === 'power_swing' || kind === 'cleave' || kind === 'ground_slam') sfx.swing();
 }
 function castSkill(id) {
@@ -3055,6 +3185,7 @@ function castSkill(id) {
   const mp = sk.mp ? Math.ceil(sk.mp(lv) * (1 - (ST.mpCut || 0) / 100)) : 0;
   if (S.mp < mp) { if (!P.noMpT || P.noMpT <= 0) { num(P.x, P.y - 34, 'NO MP', 'miss'); P.noMpT = 1; } return; }
   S.mp -= mp;
+  chainLink(curW(), sk.kind === 'move');
   const cd = typeof sk.cd === 'function' ? sk.cd(lv) : (sk.cd || 0);
   P.cd[id] = cd;
   if (sk.kind === 'attack') { startAtk(id); return; }
@@ -3102,11 +3233,13 @@ function shoot(kind, mult, opts = {}, copy) {
 function attackHit() {
   const k = P.atkKind, c = cls();
   if (k === 'basic') {
-    const b = basicKind();
-    if (b === 'melee') meleeHit(basicReach(), 1.2, 1);
-    else if (b === 'arrow') { shoot('arrow', 1.2); sfx.shoot(); }
-    else if (b === 'knife') { shoot(S.spec === 'starthrower' ? 'star' : 'knife', 1.2); sfx.shoot(); }
-    else if (b === 'bolt') { shoot('bolt', 1.2); sfx.magic(); }
+    const w = WT(), b = w.basic, draw = P.atkDraw, mult = w.mult * (draw ? DRAW_MULT : 1);
+    if (draw) { num(P.x, P.y - 36, 'DRAW STRIKE', 'mark'); P.atkDraw = false; }
+    if (b === 'melee') meleeHit(w.reach, mult, w.targets, draw ? w.col[1] : null);
+    else if (b === 'arrow') { shoot('arrow', mult); sfx.shoot(); }
+    else if (b === 'star') { shoot('star', mult, { dy: -3 }); after(0.05, () => shoot('star', mult, { dy: 3 })); sfx.shoot(); }
+    else if (b === 'knife') { shoot('knife', mult); sfx.shoot(); }
+    else if (b === 'bolt') { shoot('bolt', mult); sfx.magic(); }
     return;
   }
   const sk = SKILLS[k], lv = skLv(k);
@@ -3151,6 +3284,7 @@ function hitMob(m, mult, isDash) {
   if (crit) d *= st.critDmg;
   if (m.mark) d *= 1 + m.mark.pct;
   if (m.stun > 0 && st.vsStun) d *= 1 + st.vsStun / 100;
+  d *= 1 + chainBonus();
   if (m.boss === 'gatewarden' && m.phase === 3) d *= 1.25;
   if (m.takeMult !== undefined) d *= m.takeMult;
   let stampede = false;
@@ -3229,9 +3363,9 @@ function relicDrop(m, by) {
 function dropRandomEquip(m) {
   const tier = clamp(Math.floor(m.lvl / 5), 0, 4);
   const g = Math.random() < 0.05 ? 'rare' : Math.random() < 0.3 ? 'fine' : 'plain';
-  if (Math.random() < 0.3 && m.lvl >= 9) {
-    const c = pick(['vanguard', 'arcanist', 'ranger', 'shade']);
-    dropItem(c + '_w' + clamp(tier - 2, 0, 2), m.x, m.y - 6, 0, g);
+  if (Math.random() < 0.3) {
+    const L = [20, 15, 10, 5, 1].find(l => l <= Math.max(1, m.lvl));
+    dropItem(pick(WTYPE_ORDER) + '_' + L, m.x, m.y - 6, 0, g);
   } else dropItem(pick(['hat', 'top', 'bottom', 'shoes', 'gloves']) + '_' + tier, m.x, m.y - 6, 0, g);
 }
 function dropItem(id, x, y, val = 0, grade) { items.push({ id, x, y, vx: rnd(-50, 50), vy: rnd(-230, -170), val, grade, t: 0, settled: false }); }
@@ -3290,6 +3424,8 @@ function updatePlayer(dt) {
   const p = P;
   if (p.ko > 0) { p.ko -= dt; if (p.ko <= 0) respawn(); return; }
   p.invuln = Math.max(0, p.invuln - dt); p.stun = Math.max(0, p.stun - dt); p.dropT = Math.max(0, p.dropT - dt);
+  p.drawCd = Math.max(0, p.drawCd - dt); p.swapT = Math.max(0, p.swapT - dt);
+  if (p.chain) { p.chain.t -= dt; if (p.chain.t <= 0) p.chain = null; }
   p.coyote = Math.max(0, p.coyote - dt); p.jumpBuf = Math.max(0, p.jumpBuf - dt); p.potCd = Math.max(0, p.potCd - dt);
   if (p.noMpT) p.noMpT -= dt;
   for (const k in p.cd) p.cd[k] = Math.max(0, p.cd[k] - dt);
@@ -3334,6 +3470,7 @@ function updatePlayer(dt) {
     if (!p.onGround) { const py = p.y; p.vy = Math.min(MAXFALL, p.vy + PGRAV * dt); p.y += p.vy * dt; if (p.vy >= 0) { const s = landCheck(p.x, py, p.y, null); if (s) { p.y = sy(s, p.x); land(s); } } }
     return;
   }
+  if (press.swap) swapWeapon();
   for (const k of KEY_SLOTS) if (press[k] && !S.binds[k]) { openPanel('keys', { slot: k }); return; }
   if (p.atkT <= 0 && p.stun <= 0) {
     for (const k of KEY_SLOTS) {
@@ -3453,6 +3590,69 @@ function update(dt) {
   cam.x += (tx - cam.x) * Math.min(1, dt * 5); cam.y += (ty - cam.y) * Math.min(1, dt * 6);
   for (const k in press) press[k] = false;
   saveT += dt; if (saveT > 10) { saveT = 0; save(); }
+}
+
+// =====================================================================
+//  the four effects that carry combos
+//  Marked: takes 20% more damage for 20 s.
+//  Stunned: can't act for 1.5 to 2 s. Bosses: 0.5 s, then they resist stuns for 6 s.
+//  Burning: damage over 5 s, ticking twice a second.
+//  Airborne: knocked up for 0.8 s and can't act. Bosses stagger instead (still counts as Airborne).
+//  Skills apply and cash these in from phase 2; for now the engine and the rules are here.
+// =====================================================================
+const FX = { markT: 20, markPct: 0.2, stunBoss: 0.5, stunResist: 6, burnT: 5, burnTick: 0.5, airT: 0.8, airH: 22 };
+const hasEffect = (m, k) => !m.dead && (k === 'mark' ? !!m.mark : k === 'stun' ? m.stun > 0 : k === 'burn' ? !!m.burn : k === 'air' ? m.air > 0 : false);
+const effectsOn = m => ['mark', 'stun', 'burn', 'air'].filter(k => hasEffect(m, k));
+const fxY = m => (m.d.ai === 'float' ? m.y - m.h / 2 : m.y - m.h) - 14;
+// mult: for Burning, the total damage over the burn as a multiple of your hit; t: seconds (defaults above)
+function applyEffect(m, kind, o = {}) {
+  if (!m || m.dead || m.d.crystal) return false;
+  if (kind === 'mark') { m.mark = { t: o.t || FX.markT, pct: o.pct || FX.markPct }; num(m.x, fxY(m), 'MARKED', 'mark'); return true; }
+  if (kind === 'stun') {
+    if (m.boss) {
+      if (m.stunResist > 0) { num(m.x, fxY(m) - 20, 'RESISTED', 'miss'); return false; }
+      m.stun = Math.max(m.stun || 0, FX.stunBoss); m.stunResist = FX.stunResist;
+    } else m.stun = Math.max(m.stun || 0, o.t || 1.75);
+    num(m.x, fxY(m) - (m.boss ? 20 : 0), 'STUNNED', 'mark'); return true;
+  }
+  if (kind === 'burn') {
+    const total = ST.maxHit * (o.mult || 1) * 0.9, t = o.t || FX.burnT;
+    m.burn = { t, left: total, per: total / (t / FX.burnTick), tick: FX.burnTick };
+    num(m.x, fxY(m), 'BURNING', 'crit'); return true;
+  }
+  if (kind === 'air') {
+    m.air = FX.airT; m.airMax = FX.airT;
+    if (m.boss) { m.stagger = FX.airT; shake = Math.max(shake, 2); num(m.x, fxY(m) - 20, 'STAGGERED', 'mark'); }
+    else num(m.x, fxY(m), 'AIRBORNE', 'mark');
+    return true;
+  }
+  return false;
+}
+// height of a knock-up arc, for drawing
+const airLift = m => m.air > 0 && !m.boss ? Math.sin(Math.PI * (1 - m.air / (m.airMax || FX.airT))) * FX.airH : 0;
+function tickEffects(m, dt) {
+  if (m.stunResist > 0) m.stunResist -= dt;
+  if (m.air > 0) { m.air -= dt; if (m.air <= 0) { m.air = 0; m.stagger = 0; } }
+  if (m.burn) {
+    const b = m.burn; b.t -= dt; b.tick -= dt;
+    if (b.tick <= 0) {
+      b.tick += FX.burnTick;
+      const d = Math.max(1, Math.round(Math.min(b.left, b.per) * (m.takeMult !== undefined ? m.takeMult : 1) * (m.mark ? 1 + m.mark.pct : 1)));
+      if (!m.immune) {
+        b.left -= d; m.hp -= d; m.flash = 0.05;
+        num(m.x + rnd(-3, 3), fxY(m) + 6, d, 'crit');
+        for (let i = 0; i < 3; i++) parts.push({ x: m.x + rnd(-m.w / 3, m.w / 3), y: fxY(m) + 14 + rnd(0, m.h / 2), vx: rnd(-10, 10), vy: rnd(-50, -20), t: 0, life: 0.5, col: pick(['#ef7d57', '#ffcd75', '#e43b44']), g: 0 });
+        if (m.hp <= 0) { killMob(m); return; }
+      }
+    }
+    if (b.t <= 0 || b.left <= 0) m.burn = null;
+  }
+}
+// cashing in: what a finisher reads; true when the target carries the effect
+function consumeEffect(m, kind) {
+  if (!hasEffect(m, kind)) return false;
+  if (kind === 'burn') { const left = m.burn.left; m.burn = null; if (left > 0) { m.hp -= Math.round(left); num(m.x, fxY(m), Math.round(left), 'crit'); if (m.hp <= 0) killMob(m); } }
+  return true;
 }
 
 // =====================================================================
@@ -3987,15 +4187,17 @@ function renderScene() {
     const facing = d.base === 'person' ? (m.dir > 0 ? 1 : -1) : d.base === 'sprout' || d.base === 'boar' || d.base === 'rat' || d.base === 'beetle' ? (m.dir > 0 ? -1 : 1) * (d.base === 'boar' || d.base === 'rat' || d.base === 'beetle' ? -1 : 1) : 1;
     kx *= facing;
     s.scale.set(kx, ky);
-    const lift = m.hop > 0 ? Math.sin((0.5 - m.hop) / 0.5 * Math.PI) * 14 : 0;
-    if (d.ai === 'float') { s.anchor.set(0.5, 0.5); s.position.set(Math.round(m.x), Math.round(m.y + Math.sin(T * 4 + m.anim) * 2)); }
-    else { s.anchor.set(0.5, 1); s.position.set(Math.round(m.x + (m.state === 'tell' ? Math.sin(T * 60) * 1.2 : 0)), Math.round(m.y - lift)); }
+    const lift = (m.hop > 0 ? Math.sin((0.5 - m.hop) / 0.5 * Math.PI) * 14 : 0) + airLift(m), sway = m.stagger > 0 ? Math.sin(T * 50) * 2 : 0;
+    if (d.ai === 'float') { s.anchor.set(0.5, 0.5); s.position.set(Math.round(m.x + sway), Math.round(m.y - airLift(m) + Math.sin(T * 4 + m.anim) * 2)); }
+    else { s.anchor.set(0.5, 1); s.position.set(Math.round(m.x + sway + (m.state === 'tell' ? Math.sin(T * 60) * 1.2 : 0)), Math.round(m.y - lift)); }
     const vis = mobVisibility(m);
     s.alpha = (m.dead > 0 ? m.dead / 0.5 : m.appear > 0 ? 1 - m.appear / 0.4 : 1) * Math.max(0.04, vis);
-    s.tint = m.stun > 0 ? 0xb8c0ff : 0xffffff;
+    s.tint = m.stun > 0 ? 0xb8c0ff : m.burn ? 0xffb08a : 0xffffff;
     if (vis < 0.5 && !m.dead) { const ey = (d.ai === 'float' ? m.y : m.y - m.h * 0.65); glow(m.x - 2, ey, 3, d.ai === 'lurk' ? 0xe43b44 : 0xfff2a0, 0.9); glow(m.x + 2, ey, 3, d.ai === 'lurk' ? 0xe43b44 : 0xfff2a0, 0.9); }
     if (!m.dead && d.glow) { const gy = d.ai === 'float' ? m.y : m.y - m.h / 2; light(m.x, gy, 30 * sc, d.glow, 0.5); glow(m.x, gy, 10 * sc, d.glow, 0.25); }
     if (m.mark && !m.dead) glow(m.x, (d.ai === 'float' ? m.y : m.y - m.h / 2), 16, 0xe43b44, 0.4);
+    if (m.burn && !m.dead) { const by = (d.ai === 'float' ? m.y : m.y - m.h / 2); glow(m.x, by, 14, 0xef7d57, 0.35 + 0.1 * Math.sin(T * 12)); light(m.x, by, 28, 0xef7d57, 0.4); }
+    if (m.stun > 0 && !m.dead) { const sy0 = (d.ai === 'float' ? m.y - m.h / 2 : m.y - m.h) - 4 - airLift(m); for (let i = 0; i < 3; i++) { const a = T * 5 + i * 2.1; glow(m.x + Math.cos(a) * 7, sy0 + Math.sin(a) * 2, 2.5, 0xffcd75, 0.9); } }
   }
   hidePool(pools.mob, n);
   drawPlayerPixi();
@@ -4129,14 +4331,16 @@ function drawPlayerPixi() {
     glow(p.x, p.y - 28, 10, 0xff77a8, 0.25 + 0.1 * Math.sin(T * 4));
   }
   if (!s.visible || p.state === 'climb') return;
-  const hx = p.x + 3 * p.face, hy = p.y - 11 + bob, [cA, cB0] = WEAPON_COL[S.cls], wc = S.worn.weapon && EQUIP[S.worn.weapon.id].col, cB = wc ? parseInt(wc.slice(1), 16) : cB0, basic = cls().basic;
+  const hx = p.x + 3 * p.face, hy = p.y - 11 + bob, wt = curW(), [cA, cB0] = WTYPES[wt].col.map(c => parseInt(c.slice(1), 16)), wc = S.worn.weapon && EQUIP[S.worn.weapon.id].col, cB = wc ? parseInt(wc.slice(1), 16) : cB0, basic = WTYPES[wt].basic;
   const line = (ang, len, colA, colB, target, w = 2) => { for (let i = 0; i <= len; i++) target.rect(Math.round(hx + Math.cos(ang) * i * p.face), Math.round(hy + Math.sin(ang) * i), w, w).fill(i > len - 3 ? colB : colA); };
   const meleeKind = p.atkKind === 'basic' ? basic === 'melee' : ['power_swing', 'cleave', 'ground_slam'].includes(p.atkKind);
   if (p.atkT > 0 && meleeKind) {
     const q = 1 - p.atkT / p.atkDur, e = q < 0.3 ? q / 0.3 * 0.25 : 0.25 + (q - 0.3) / 0.7 * 0.75;
     const a = -2.2 + 2.8 * Math.min(1, e * 1.3), power = p.atkKind !== 'basic';
     const col = p.atkKind === 'power_swing' ? 0x73eff7 : p.atkKind === 'cleave' ? 0xff8060 : p.atkKind === 'ground_slam' ? 0xffcd75 : 0xfff2dc;
-    line(a, power ? 15 : 13, cA, power ? col : cB, g);
+    const wlen = wt === 'greatsword' ? 18 : wt === 'daggers' ? 8 : 13;
+    line(a, power ? Math.max(15, wlen) : wlen, cA, power ? col : cB, g, wt === 'greatsword' ? 3 : 2);
+    if (wt === 'daggers') line(a + 0.9, 7, cA, cB, g);
     if (q > 0.25 && q < 0.85) { const rad = power ? 24 : 18; for (let t = -1.6; t < a; t += 0.06) L.glowFx.rect(Math.round(hx + Math.cos(t) * rad * p.face), Math.round(hy + Math.sin(t) * rad), 2, 2).fill({ color: col, alpha: (1 - q) * 0.9 }); }
   } else if (basic === 'arrow') {
     // bow held out in front
@@ -4148,11 +4352,20 @@ function drawPlayerPixi() {
     line(a, 14, 0x8f563b, 0x8f563b, L.fxBack, 1);
     const tx = hx + Math.cos(a) * 14 * p.face, ty = hy + Math.sin(a) * 14;
     L.glowFx.rect(Math.round(tx - 1), Math.round(ty - 1), 3, 3).fill({ color: 0x73eff7, alpha: 1 }); glow(tx, ty, p.atkT > 0 ? 12 : 6, 0x73eff7, 0.8); light(tx, ty, 30, 0x73eff7, 0.5);
-  } else if (basic === 'knife') {
-    if (p.atkT <= 0) for (let i = 0; i < 4; i++) L.fxBack.rect(Math.round(hx + p.face * i), Math.round(hy + 2 + i), 1, 1).fill(0xc9ccd6);
+  } else if (basic === 'knife' || basic === 'star') {
+    if (p.atkT <= 0 && basic === 'knife') for (let i = 0; i < 4; i++) L.fxBack.rect(Math.round(hx + p.face * i), Math.round(hy + 2 + i), 1, 1).fill(0xc9ccd6);
+    if (p.atkT <= 0 && basic === 'star') { const sx = Math.round(hx + p.face * 2), sy = Math.round(hy + 2); L.fxBack.rect(sx - 1, sy, 3, 1).fill(cB); L.fxBack.rect(sx, sy - 1, 1, 3).fill(cB); }
+  } else if (wt === 'greatsword') {
+    // carried over the shoulder
+    for (let i = 0; i <= 16; i++) g.rect(Math.round(hx + p.face * (2 + i * 0.3)), Math.round(hy + 2 - i), 2, 1).fill(i > 12 ? cB : cA);
+    g.rect(Math.round(hx + p.face * 2 - 2), Math.round(hy), 5, 1).fill(0xc79a4a);
+  } else if (wt === 'daggers') {
+    for (let i = 0; i <= 6; i++) { g.rect(Math.round(hx + p.face + Math.cos(0.5) * i * p.face), Math.round(hy + 1 + Math.sin(0.5) * i), 1, 1).fill(i > 3 ? cB : cA); L.fxBack.rect(Math.round(hx - p.face * 5 + Math.cos(0.5) * i * p.face), Math.round(hy + 2 + Math.sin(0.5) * i), 1, 1).fill(i > 3 ? cB : cA); }
   } else {
     for (let i = 0; i <= 11; i++) L.fxBack.rect(Math.round(hx - p.face + Math.cos(1.15) * i * p.face), Math.round(hy + Math.sin(1.15) * i), 2, 2).fill(i > 8 ? cB : cA);
   }
+  // sword and shield: the shield rides on the front arm
+  if (wt === 'sword') { const shx = Math.round(p.x + p.face * 5 - 1), shy = Math.round(hy - 4); g.rect(shx, shy, 3, 7).fill(cA); g.rect(shx + (p.face > 0 ? 1 : 0), shy + 1, 2, 5).fill(cB); }
 }
 
 // =====================================================================
@@ -4194,6 +4407,12 @@ function drawHUD() {
   ctx.fillStyle = '#ffcd75'; ctx.fillRect(0, 0, Math.round(HW * fr), 2);
   // character
   text(ctx, 'LV ' + S.lvl, 6, 7, '#ffcd75', 2);
+  // the weapon in your hand, and the one in slot 2
+  { const wx0 = 6 + textW('LV ' + S.lvl, 2) + 6, cur = WT().short;
+    text(ctx, cur, wx0, 8, '#f4f4f4');
+    if ((S.wslots || 1) >= 2) { const sx = wx0 + textW(cur) + 4; text(ctx, '/ ' + (S.spare ? WTYPES[wtypeOf(S.spare)].short : 'EMPTY'), sx, 8, '#566c86'); if (S.spare) HUD_HITS.push({ x: wx0 - 2, y: 4, w: 120, h: 12, fn: () => { swapWeapon(); } }); }
+    if (P.chain && P.chain.n > 0) { const cw = 46, fr2 = P.chain.t / CHAIN_WIN; text(ctx, 'CHAIN +' + Math.round(P.chain.n * CHAIN_STEP * 100) + '%', wx0, 15, '#ffcd75'); ctx.fillStyle = '#1a1c2c'; ctx.fillRect(wx0 + 50, 16, cw, 3); ctx.fillStyle = '#ffcd75'; ctx.fillRect(wx0 + 50, 16, Math.round(cw * fr2), 3); }
+  }
   bar(6, 21, 80, 5, S.hp / st.mhp, '#e43b44', 'HP ' + Math.ceil(S.hp) + '/' + st.mhp);
   bar(6, 29, 80, 5, S.mp / st.mmp, '#41a6f6', 'MP ' + Math.floor(S.mp) + '/' + st.mmp);
   text(ctx, 'EXP ' + (fr * 100).toFixed(1) + '%', 6, 38, '#ffcd75');
@@ -4384,7 +4603,8 @@ function rerender() { const top = UIBODY.scrollTop; renderPanel(); UIBODY.scroll
 function tabs(list, cur, act) { return h('div', 'class="tabs"', list.map(([k, l]) => `<button class="tab ${k === cur ? 'on' : ''}" data-act="${act}|${k}">${esc(l)}</button>`).join('')); }
 
 // ---------------------------------------------------------------- dialogue
-function openDialog(npcId) { questTalk(npcId); openPanel('dialog', { npc: npcId }); }
+// until the weapon masters' quests arrive (beta phase 4), meeting any of them teaches the second weapon slot
+function openDialog(npcId) { questTalk(npcId); const first = WEAPON_MASTERS.includes(npcId) && (S.wslots || 1) < 2; if (first) grantSlot2(npcId); openPanel('dialog', first ? { npc: npcId, say: 'A climber with one weapon has one answer to every problem. Carry two. Swap without thinking, and let the first swing of the second weapon land while they are still looking at the first.' } : { npc: npcId }); }
 const PANELS = {};
 PANELS.dialog = o => {
   const n = NPCS[o.npc];
@@ -4498,7 +4718,7 @@ function equipLine(it, d) {
   const bits = [];
   if (d.relic && relicType(it.id) && MON[relicType(it.id)]) { const g = relicGear(it); return ['Legendary relic', 'Lv ' + d.lvl, 'Att ' + g.att, 'Def ' + g.def, 'HP +' + (g.hp + (it.hpUp || 0)), 'Main stat +' + g.extra, (S.lvl < g.ceiling ? 'Grows to level ' + g.ceiling : 'Peaked at level ' + g.ceiling), 'Slots ' + it.slots + (it.up ? ' (+' + it.up + ')' : '')].join(' · '); }
   if (d.lvl) bits.push('Lv ' + d.lvl);
-  bits.push(SLOT_NAMES[d.slot]);
+  bits.push(d.slot === 'weapon' ? WTYPES[wtypeOf({ id: it.id })].name : SLOT_NAMES[d.slot]);
   if (it.att) bits.push('Att ' + it.att); if (it.def) bits.push('Def ' + it.def);
   if (d.hp || it.hpUp) bits.push('HP +' + ((d.hp || 0) + (it.hpUp || 0))); if (d.mp) bits.push('MP +' + d.mp); if (d.speed) bits.push('Speed +' + d.speed); if (d.crit) bits.push('Crit +' + d.crit + '%'); if (d.jump) bits.push('Jump +');
   if (it.extra) bits.push('Main stat +' + it.extra);
@@ -4521,16 +4741,17 @@ PANELS.inventory = o => {
   if (o.scroll) {
     const d = ITEMS[o.scroll];
     body += h('p', 'class="note"', esc('Choose an item for the ' + d.name + '. ' + d.desc));
-    const all = Object.values(S.worn).filter(Boolean).concat(S.inv.equip);
+    const all = Object.values(S.worn).filter(Boolean).concat(S.spare ? [S.spare] : [], S.inv.equip);
     body += h('div', 'class="list"', all.map(it => h('div', 'class="it ' + it.grade + '"', iconImg(it.id) + h('div', 'class="nm"', h('b', '', esc(idef(it.id).name + (Object.values(S.worn).includes(it) ? ' (worn)' : ''))) + h('small', '', esc(equipLine(it, EQUIP[it.id])))) + btn(d.slate ? 'Restore' : 'Inscribe', 'inscribe|' + o.scroll + '|' + it.uid, (d.slate ? it.used : it.slots) ? 'go' : 'off'))).join(''));
     body += h('div', 'class="row"', btn('Cancel', 'invtab|use'));
     return { title: 'Inscribe', body };
   }
+  if ((S.wslots || 1) >= 2) body += h('div', 'class="row"', h('span', 'class="note"', esc('Slot 2: ' + (S.spare ? idef(S.spare.id).name + ' (' + WTYPES[wtypeOf(S.spare)].name + ')' : 'empty'))) + (S.spare ? btn('Swap', 'invswap', 'go') + btn('Remove', 'unspare') : ''));
   body += h('div', 'class="worn"', SLOT_ORDER.map(sl => { const it = S.worn[sl]; return h('div', 'class="slot ' + (it ? it.grade : '') + '"', h('small', '', SLOT_NAMES[sl]) + (it ? iconImg(it.id) + h('span', '', esc(idef(it.id).name)) + (sl !== 'weapon' ? btn('Remove', 'unwear|' + sl) : '') : h('span', 'class="note"', 'Empty'))); }).join(''));
   body += tabs([['equip', 'Equipment'], ['use', 'Use'], ['etc', 'Materials']], tab, 'invtab');
   const rows = [];
   if (tab === 'equip') {
-    for (const it of S.inv.equip) { const d = EQUIP[it.id], ok = canWear(it); rows.push(h('div', 'class="it ' + it.grade + '"', iconImg(it.id) + h('div', 'class="nm"', h('b', '', esc((it.grade === 'relic' ? '✦ ' : it.grade === 'rare' ? 'Rare ' : it.grade === 'fine' ? 'Fine ' : '') + d.name)) + h('small', '', esc(equipLine(it, d) + compareLine(it)))) + btn('Equip', 'wear|' + it.uid, ok ? 'go' : 'off'))); }
+    for (const it of S.inv.equip) { const d = EQUIP[it.id], ok = canWear(it); rows.push(h('div', 'class="it ' + it.grade + '"', iconImg(it.id) + h('div', 'class="nm"', h('b', '', esc((it.grade === 'relic' ? '✦ ' : it.grade === 'rare' ? 'Rare ' : it.grade === 'fine' ? 'Fine ' : '') + d.name)) + h('small', '', esc(equipLine(it, d) + compareLine(it)))) + btn('Equip', 'wear|' + it.uid, ok ? 'go' : 'off') + (d.slot === 'weapon' && (S.wslots || 1) >= 2 ? btn('Slot 2', 'spare|' + it.uid, ok ? '' : 'off') : ''))); }
   } else if (tab === 'use') {
     for (const id in S.inv.use) { const d = ITEMS[id]; rows.push(h('div', 'class="it"', iconImg(id) + h('div', 'class="nm"', h('b', '', esc(d.name + ' × ' + S.inv.use[id])) + h('small', '', esc(d.desc || ''))) + btn(d.scroll || d.slate ? 'Inscribe' : 'Use', 'use|' + id) + (d.scroll || d.slate ? '' : btn('Shortcut', 'p|keys|it:' + id)))); }
   } else {
@@ -4548,6 +4769,9 @@ function compareLine(it) {
 }
 ACTIONS.invtab = t => { panelOpts = { tab: t }; renderPanel(); };
 ACTIONS.wear = uid => { wear(uid); rerender(); };
+ACTIONS.spare = uid => { wearSpare(uid); refreshTouchSkills(); rerender(); };
+ACTIONS.unspare = () => { unwearSpare(); refreshTouchSkills(); rerender(); };
+ACTIONS.invswap = () => { closePanel(); swapWeapon(); };
 ACTIONS.unwear = sl => { unwear(sl); rerender(); };
 ACTIONS.use = id => { const d = ITEMS[id]; if (d.scroll || d.slate) { panelOpts = { scroll: id }; renderPanel(); return; } if (d.recall) { closePanel(); useItem(id); return; } useItem(id); rerender(); };
 ACTIONS.inscribe = (sc, uid) => { applyScroll(sc, uid); panelOpts = countItem(sc) ? { scroll: sc } : { tab: 'use' }; renderPanel(); };
@@ -4604,6 +4828,8 @@ ACTIONS.bindpick = k => { panelOpts = { slot: k }; renderPanel(); };
 ACTIONS.bindset = (k, v) => { setBind(k, v || null); panelOpts = {}; refreshTouchSkills(); renderPanel(); };
 function iconURL(id) { return itemIconURL(idef(id)); }
 function refreshTouchSkills() {
+  const sw = document.getElementById('b-swap');
+  if (sw && S) { const lab = (S.wslots || 1) >= 2 && S.spare ? WTYPES[wtypeOf(S.spare)].short.slice(0, 6) : 'SWAP'; if (sw.textContent !== lab) sw.textContent = lab; sw.classList.toggle('off', !((S.wslots || 1) >= 2 && S.spare)); }
   for (const k of ['atk', 'sk1', 'sk2', 'sk3', 'sk4', 'sk5']) {
     const b = document.getElementById('b-' + k), v = S && S.binds && S.binds[k];
     if (!b) continue;
@@ -4619,9 +4845,9 @@ function refreshTouchSkills() {
 
 // ---------------------------------------------------------------- stats
 PANELS.stats = () => {
-  const st = ST, C = cls();
-  let body = h('p', 'class="money"', esc('Level ' + S.lvl + ' ' + C.name + ' · Main stat ' + STAT_NAMES[C.main] + ', secondary ' + STAT_NAMES[C.sec]));
-  body += h('div', 'class="list"', ['str', 'dex', 'int', 'luk'].map(k => h('div', 'class="it"', h('div', 'class="nm"', h('b', '', STAT_NAMES[k] + ' ' + S.ap[k]) + h('small', '', (k === C.main ? 'Main stat: most of your damage. ' : k === C.sec ? 'Secondary: some damage. ' : '') + statEffect(k, S.ap[k]))) + (S.apFree > 0 ? btn('+', 'ap|' + k, 'go') : ''))).join(''));
+  const st = ST;
+  let body = h('p', 'class="money"', esc('Level ' + S.lvl + ' · Every stat helps every weapon. Holding: ' + WT().name + '.'));
+  body += h('div', 'class="list"', STAT_KEYS.map(k => h('div', 'class="it"', h('div', 'class="nm"', h('b', '', STAT_NAMES[k] + ' ' + S.ap[k]) + h('small', '', statEffect(k, S.ap[k]))) + (S.apFree > 0 ? btn('+', 'ap|' + k, 'go') : ''))).join(''));
   body += h('div', 'class="row"', btn(S.autoAP ? 'Auto-assign: ON' : 'Auto-assign: OFF', 'autoap', S.autoAP ? 'on' : '') + (S.apFree ? h('span', 'class="note"', S.apFree + ' points to place') : ''));
   const lo = Math.round(st.maxHit * 0.8), hi = Math.round(st.maxHit);
   body += h('div', 'class="grid"', [['Damage', lo + ' – ' + hi], ['Weapon attack', st.att], ['Defence', st.def], ['Max HP', st.mhp], ['Max MP', st.mmp], ['Critical', Math.round(st.crit) + '% for ' + Math.round(st.critDmg * 100) + '%'], ['Speed', '+' + st.speed], ['Dodge', st.dodge.toFixed(1) + '%'], ['Accuracy', Math.round(st.acc)], ['HP recovery', st.hpRegen.toFixed(1) + '/s'], ['MP recovery', st.mpRegen.toFixed(1) + '/s'], ['Play time', Math.floor(S.playTime / 3600) + 'h ' + Math.floor(S.playTime / 60 % 60) + 'm'], ['Knock-outs', S.deaths]].map(([a, b]) => h('div', '', h('small', '', a) + h('b', '', esc(String(b))))).join(''));

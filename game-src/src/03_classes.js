@@ -8,14 +8,15 @@ const CLASSES = {
   ranger: { name: 'Ranger', main: 'dex', sec: 'str', hp: [11, 14], mp: [5, 8], basic: 'arrow', reach: 105, town: 'h1', blurb: 'Bow and arrow. Longest range, leaps away from danger.' },
   shade: { name: 'Shade', main: 'luk', sec: 'dex', hp: [11, 14], mp: [5, 8], basic: 'knife', reach: 80, town: 's1', blurb: 'Thrown knives. Fast, critical hits, double jump.' }
 };
-const STAT_NAMES = { str: 'Strength', dex: 'Dexterity', int: 'Intelligence', luk: 'Luck' };
-// what each stat does for everyone, on top of damage for the classes that use it
-const STAT_FX = { strHP: 1.5, strRegen: 0.01, intMP: 1.5, intRegen: 0.01, dexAcc: 0.25, dexPerSpeed: 25, lukCrit: 0.1, lukDodge: 0.05 };
+const STAT_NAMES = { mig: 'Might', vig: 'Vigour', foc: 'Focus', fin: 'Finesse' };
+const STAT_KEYS = ['mig', 'vig', 'foc', 'fin'];
+// every stat helps every weapon
+const STAT_FX = { vigHP: 6, vigDef: 0.2, vigRegen: 0.02, focMP: 4, focRegen: 0.02, focCast: 0.1, focCastMax: 40, finCrit: 0.15, finCritDmg: 0.3, finAcc: 0.25, finPerSpeed: 25 };
 function statEffect(k, n) {
-  if (k === 'str') return '+' + Math.floor(n * STAT_FX.strHP) + ' max HP, +' + (n * STAT_FX.strRegen).toFixed(2) + ' HP per second';
-  if (k === 'dex') return '+' + (n * STAT_FX.dexAcc).toFixed(0) + ' accuracy, +' + Math.floor(n / STAT_FX.dexPerSpeed) + ' speed';
-  if (k === 'int') return '+' + Math.floor(n * STAT_FX.intMP) + ' max MP, +' + (n * STAT_FX.intRegen).toFixed(2) + ' MP per second';
-  return '+' + (n * STAT_FX.lukCrit).toFixed(1) + '% critical chance, +' + (n * STAT_FX.lukDodge).toFixed(1) + '% dodge';
+  if (k === 'mig') return 'Damage with every weapon (power ' + ((8 * S.lvl + 3 * n) / 100).toFixed(2) + ')';
+  if (k === 'vig') return '+' + Math.floor(n * STAT_FX.vigHP) + ' max HP, +' + (n * STAT_FX.vigDef).toFixed(1) + ' defence, +' + (n * STAT_FX.vigRegen).toFixed(2) + ' HP per second';
+  if (k === 'foc') return '+' + Math.floor(n * STAT_FX.focMP) + ' max MP, +' + (n * STAT_FX.focRegen).toFixed(2) + ' MP per second, heavy skills ' + Math.min(STAT_FX.focCastMax, n * STAT_FX.focCast).toFixed(1) + '% faster';
+  return '+' + (n * STAT_FX.finCrit).toFixed(1) + '% critical chance, +' + (n * STAT_FX.finCritDmg).toFixed(0) + '% critical damage, +' + (n * STAT_FX.finAcc).toFixed(0) + ' accuracy, +' + Math.floor(n / STAT_FX.finPerSpeed) + ' speed';
 }
 
 // lv is the skill's level (1..max). Numbers are written to be readable on a tooltip.
