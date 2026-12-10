@@ -37,7 +37,6 @@ function drawHUD() {
   ctx.fillStyle = '#ffcd75'; ctx.fillRect(0, 0, Math.round(HW * fr), 2);
   // character
   text(ctx, 'LV ' + S.lvl, 6, 7, '#ffcd75', 2);
-  text(ctx, className(), 6 + textW('LV ' + S.lvl, 2) + 6, 12, '#f4f4f4');
   bar(6, 21, 80, 5, S.hp / st.mhp, '#e43b44', 'HP ' + Math.ceil(S.hp) + '/' + st.mhp);
   bar(6, 29, 80, 5, S.mp / st.mmp, '#41a6f6', 'MP ' + Math.floor(S.mp) + '/' + st.mmp);
   text(ctx, 'EXP ' + (fr * 100).toFixed(1) + '%', 6, 38, '#ffcd75');
@@ -173,7 +172,7 @@ function drawStart() {
     ? ['LEFT PAD: MOVE. PUSH UP TO CLIMB, TALK OR USE A DOOR.', 'JUMP, ATK, AND THREE SKILL BUTTONS ON THE RIGHT.', 'TAP THE HOTBAR AT THE BOTTOM TO USE ITEMS.', 'MENU (TOP LEFT): BAG, SKILLS, STATS, QUESTS, SAVE.']
     : ['ARROWS: MOVE. UP: CLIMB, TALK, USE A DOOR.', 'SPACE: JUMP. Z: ATTACK. A S D: SKILLS. 1 2 3: ITEMS.', 'I: BAG. K: SKILLS. C: STATS. Q: QUESTS. B: BESTIARY.', 'ESC: MENU, SAVE CODES AND SETTINGS.'];
   lines.forEach((l, i) => text(ctx, l, HW / 2, 92 + i * 12, '#f4f4f4', 1, 'center'));
-  text(ctx, S.lvl > 1 || S.map !== 'd1' ? 'WELCOME BACK: LEVEL ' + S.lvl + ' ' + cls().name.toUpperCase() + ', ' + MAPS[S.map].name.toUpperCase() : 'A NEW CLIMB BEGINS', HW / 2, 154, '#a7f070', 1, 'center');
+  text(ctx, S.lvl > 1 || S.map !== 'd1' ? 'WELCOME BACK: LEVEL ' + S.lvl + ', ' + MAPS[S.map].name.toUpperCase() : 'A NEW CLIMB BEGINS', HW / 2, 154, '#a7f070', 1, 'center');
   if (Math.floor(performance.now() / 500) % 2 === 0) text(ctx, isTouch ? 'TAP TO START' : 'PRESS ANY KEY TO START', HW / 2, 176, '#ffcd75', 1, 'center');
 }
 

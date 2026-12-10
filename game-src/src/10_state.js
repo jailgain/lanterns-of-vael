@@ -3,12 +3,14 @@
 // =====================================================================
 const need = L => Math.round(16 * Math.pow(L, 2.37));
 const QUEST_XP = 0.5;      // quests supply about 40% of the floor's XP; hunting the rest
-const SAVE_KEY = 'vael-floor1-v1';
+const SAVE_KEY = 'vael-beta-v2';
+const OLD_SAVE_KEYS = ['vael-floor1-v1'];
+let OLD_SAVE_CLEARED = false;
 let S = null;          // the saved game
 let uidN = 1;
 function newGame() {
   S = {
-    v: 1, cls: 'castaway', lvl: 1, xp: 0,
+    v: 2, cls: 'castaway', lvl: 1, xp: 0,
     ap: { str: 12, dex: 5, int: 4, luk: 4 }, apFree: 0, autoAP: true,
     sp: {},
     hp: 50, mp: 20, glim: 0,
@@ -94,7 +96,7 @@ function removeItem(id, n = 1) {
   else { const bag = ITEMS[id].type === 'use' ? S.inv.use : S.inv.etc; bag[id] = Math.max(0, (bag[id] || 0) - n); if (!bag[id]) delete bag[id]; }
   questItemsChanged();
 }
-function canWear(it) { const d = EQUIP[it.id]; return S.lvl >= d.lvl && (!d.cls || d.cls === S.cls); }
+function canWear(it) { return S.lvl >= EQUIP[it.id].lvl; }
 function wear(uid) {
   const k = S.inv.equip.findIndex(e => e.uid === uid); if (k < 0) return;
   const it = S.inv.equip[k], d = EQUIP[it.id];
@@ -148,6 +150,7 @@ function questAvailable(q) {
   if (qs(q.id)) return false;
   if (q.pre.some(p => !questDone(p))) return false;
   if (q.cls && q.cls !== S.cls) return false;
+  if (q.locked) return false;
   return S.lvl >= q.lvl;
 }
 function goalMet(q, g, i) {
@@ -225,7 +228,6 @@ function npcMarker(npcId) {
     if (q.giver === npcId && questAvailable(q)) mark = '!';
   }
   const n = NPCS[npcId];
-  if (!mark && n.master && S.cls === 'castaway' && S.lvl >= 8) mark = '!';
   return mark;
 }
 
@@ -244,7 +246,6 @@ function gainXP(n) {
     toast('LEVEL UP!', '#ffcd75', 'LEVEL ' + S.lvl + '');
     levelBurst();
     if (S.lvl === 3 && !S.sp.stone_toss) { S.sp.stone_toss = 1; bindAuto('stone_toss'); setTimeout(() => toast('NEW SKILL: STONE TOSS', '#73eff7', isTouch ? 'ON SKILL BUTTON 1' : 'PRESS A'), 1500); }
-    if (S.lvl === FIRST_JOB && S.cls === 'castaway') setTimeout(() => toast('CHOOSE A CLASS', '#73eff7', 'VISIT A CLASS MASTER IN THEIR TOWN'), 1500);
   }
   questDirty = true;
   save();
@@ -269,14 +270,15 @@ function save() {
 }
 function load() {
   try {
+    for (const k of OLD_SAVE_KEYS) if (localStorage.getItem(k) !== null) { localStorage.removeItem(k); OLD_SAVE_CLEARED = true; }
     const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
-    if (s && s.v === 1) { S = s; return true; }
+    if (s && s.v === 2) { S = s; return true; }
   } catch (e) {}
   return false;
 }
 function exportSave() { try { return btoa(unescape(encodeURIComponent(JSON.stringify(S)))); } catch (e) { return ''; } }
 function importSave(code) {
-  try { const s = JSON.parse(decodeURIComponent(escape(atob(code.trim())))); if (s && s.v === 1 && s.lvl) { S = s; save(); return true; } } catch (e) {}
+  try { const s = JSON.parse(decodeURIComponent(escape(atob(code.trim())))); if (s && s.v === 2 && s.lvl) { S = s; save(); return true; } } catch (e) {}
   return false;
 }
 function resetProgress() { try { localStorage.removeItem(SAVE_KEY); } catch (e) {} location.reload(); }

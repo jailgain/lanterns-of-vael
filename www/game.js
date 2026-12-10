@@ -1011,16 +1011,16 @@ const NPCS = {
   garran: { name: 'Garran', look: 'smith', role: 'Smith', shop: ['vanguard_w0', 'arcanist_w0', 'ranger_w0', 'shade_w0', 'vanguard_w1', 'arcanist_w1', 'ranger_w1', 'shade_w1', 'hat_2', 'top_2', 'bottom_2', 'shoes_2', 'gloves_2', 'hat_3', 'top_3', 'bottom_3', 'shoes_3', 'gloves_3', 'scroll_steady'], lines: ['Steel for every hand. Bring me cores from the golems and I\'ll make it worth your while.'] },
   vex: { name: 'Vex', look: 'rogue', role: 'Lantern Bazaar', bazaar: true, lines: ['Rare things, fair prices. Stock changes every hour. Come back often.'] },
   holt: { name: 'Captain Holt', look: 'guard', role: 'Road warden', lines: ['The east road used to be safe. Now the thornlings spit at carts.'] },
-  rue: { name: 'Rue', look: 'tracker', role: 'Ranger master', master: 'ranger', lines: ['Patience, a steady hand, and a long way between you and the thing that wants to eat you.'] },
+  rue: { name: 'Rue', look: 'tracker', role: 'Master of the bow', master: 'ranger', lines: ['Patience, a steady hand, and a long way between you and the thing that wants to eat you.'] },
   fennick: { name: 'Old Fennick', look: 'hermit', role: 'Seed-keeper', lines: ['The elder sproutlings carry the old oak\'s seeds. The oak is dying.'] },
   hollow_shop: { name: 'Bramble', look: 'farmer', role: 'Hollowbough supplies', shop: ['red_potion', 'orange_potion', 'blue_potion', 'return_wick', 'ranger_w0', 'ranger_w1', 'hat_2', 'top_2', 'bottom_2', 'shoes_2', 'gloves_2'], lines: ['Arrows are free, love. It\'s the bows that cost.'] },
-  ysolde: { name: 'Commander Ysolde', look: 'guard', role: 'Vanguard master', master: 'vanguard', lines: ['A Vanguard stands where others fall back. Shield up, chin down.'] },
+  ysolde: { name: 'Commander Ysolde', look: 'guard', role: 'Master of sword and shield', master: 'vanguard', lines: ['A shield stands where others fall back. Shield up, chin down.'] },
   brakka: { name: 'Foreman Brakka', look: 'smith', role: 'Quarry foreman', lines: ['The beetles chew the cliff, the golems wander off with the rubble. Never a dull day.'] },
   crag_shop: { name: 'Kettle-Iron Shop', look: 'merchant', role: 'Cindercrag supplies', shop: ['red_potion', 'orange_potion', 'blue_potion', 'return_wick', 'vanguard_w0', 'vanguard_w1', 'hat_2', 'top_2', 'bottom_2', 'shoes_2', 'gloves_2'], lines: ['Swords, shields, and something for the burns.'] },
-  sorrel: { name: 'Archmage Sorrel', look: 'sage', role: 'Arcanist master', master: 'arcanist', lines: ['Magic is only light, remembered. The Hush is forgetting. You see why we are worried.'] },
+  sorrel: { name: 'Archmage Sorrel', look: 'sage', role: 'Master of the staff', master: 'arcanist', lines: ['Magic is only light, remembered. The Hush is forgetting. You see why we are worried.'] },
   quill: { name: 'Archivist Quill', look: 'scholar', role: 'Archivist', lines: ['The lower stacks flooded. The pages swim away. They have opinions now.'] },
   spire_shop: { name: 'Spire Stores', look: 'scholar', role: 'Lumen Spire supplies', shop: ['red_potion', 'orange_potion', 'blue_potion', 'mana_draught', 'return_wick', 'arcanist_w0', 'arcanist_w1', 'hat_2', 'top_2', 'bottom_2', 'shoes_2', 'gloves_2'], lines: ['Staves, robes, and blue potions by the crate.'] },
-  nell: { name: 'Nell', look: 'rogue', role: 'Shade master', master: 'shade', lines: ['Quick hands, quiet feet. And always know where the exits are.'] },
+  nell: { name: 'Nell', look: 'rogue', role: 'Master of thrown knives', master: 'shade', lines: ['Quick hands, quiet feet. And always know where the exits are.'] },
   bry: { name: 'Quartermaster Bry', look: 'sailor', role: 'Harbour quartermaster', lines: ['Half my stores are chewed and the other half are crawling.'] },
   salt_shop: { name: 'The Salt Stall', look: 'merchant', role: 'Saltmarrow supplies', shop: ['red_potion', 'orange_potion', 'blue_potion', 'return_wick', 'shade_w0', 'shade_w1', 'hat_2', 'top_2', 'bottom_2', 'shoes_2', 'gloves_2'], lines: ['Knives by the dozen. Don\'t ask where from.'] },
   fen: { name: 'Fen', look: 'hermit', role: 'Pond hermit', lines: ['The pond used to glow green. Now it glows sick.'] },
@@ -1051,9 +1051,9 @@ Q('m4', { main: true, giver: 'brannoch', to: 'odile', name: 'Across the Bridge',
   done: 'A letter from Brannoch? He hasn\'t written in years. "This one carries a spark." Show me. Oh. Oh, my.',
   goal: [{ item: 'q_letter', n: 1, label: 'Give the letter to Odile' }], reward: { xpf: 0.5, glim: 200 } });
 Q('m5', { main: true, giver: 'odile', name: 'The Forgetful Guild', lvl: 7, pre: ['m4'],
-  text: 'The Guild should know what your spark means. We don\'t. Each of the four class masters remembers a piece of the old story: Ysolde in Cindercrag, Sorrel in Lumen Spire, Rue in Hollowbough, Nell in Saltmarrow. The roads leave from this square. Visit them all, and when you reach level 10, train with one of them.',
-  done: 'Four pieces. "The lanterns were lit by the first climbers." "Every floor has a warden." "The Hush is not weather." "Something below is listening." And now you wear a master\'s colours. Good.',
-  goal: [{ talk: 'ysolde' }, { talk: 'sorrel' }, { talk: 'rue' }, { talk: 'nell' }, { cls: true, label: 'Choose a class at level 8' }], reward: { xpf: 0.5, glim: 300, items: [['scroll_steady', 2]] } });
+  text: 'The Guild should know what your spark means. We don\'t. Each of the four weapon masters remembers a piece of the old story: Ysolde in Cindercrag, Sorrel in Lumen Spire, Rue in Hollowbough, Nell in Saltmarrow. The roads leave from this square. Visit them all. Each of them knows weapons, too: listen to what they say.',
+  done: 'Four pieces. "The lanterns were lit by the first climbers." "Every floor has a warden." "The Hush is not weather." "Something below is listening." Hold on to those.',
+  goal: [{ talk: 'ysolde' }, { talk: 'sorrel' }, { talk: 'rue' }, { talk: 'nell' }], reward: { xpf: 0.5, glim: 300, items: [['scroll_steady', 2]] } });
 Q('m7', { main: true, giver: 'odile', name: 'Spores on the Wind', lvl: 14, pre: ['m5'],
   text: 'Hollowbough\'s hunters report spores drifting out of Hollow Pond, past Mossy Deep. Grey spores. Go into the pond caves and bring me 8 Spore Sacs so we can see what they carry.',
   done: 'Grey inside. Hush, grown into the spores like mould. Something in that pond is sick, and it\'s spreading.',
@@ -1185,6 +1185,7 @@ function craft(id) {
 //  Emberwick, the Lamplighters' Hall and Trial, Gloamwood, Candlewick,
 //  hand-lanterns and darkness, companions, second job
 // =====================================================================
+const F1_QUESTS = new Set(Object.keys(QUESTS));   // everything defined before this file is floor 1
 THEMES.gloam = { sky: [[0, '#05060f'], [0.4, '#0d1430'], [0.75, '#1c2650'], [1, '#2c3868']], stars: true,
   sun: { x: 0.2, y: 0.2, halo: 0x8090d0, core: 0xe0e8ff, moon: true }, tower: true, dark: true,
   far: { body: '#151c38', cap: '#1a2242', rim: '#5a6aa8', haze: 'rgba(40,50,100,0.6)', trees: true }, mid: { body: '#0b1026', cap: '#0e1430', rim: '#4a5a98', haze: 'rgba(30,40,80,0.3)', trees: true },
@@ -1853,7 +1854,7 @@ function matLadder() {
 }
 const skillHome = id => SKILLS[id].unlock || 1;
 // where each tier's training ends: castaways by level 7 (a class at 8), first job by level 28 (second job at 30).
-const TRAIN_END = { castaway: 7, first: 28, spec: 58 };   // jobs at 8, 30, 60 (third) and 85 (fourth)
+const TRAIN_END = { castaway: 20, first: 28, spec: 58 };   // jobs at 8, 30, 60 (third) and 85 (fourth)
 function rankLevel(id, to) {
   const sk = SKILLS[id], tier = skillTier(id), home = skillHome(id), end = TRAIN_END[tier];
   if (end === undefined || sk.max <= 1) return home + 2 * (to - 1);
@@ -2007,12 +2008,14 @@ function readBook(d) {
 // =====================================================================
 const need = L => Math.round(16 * Math.pow(L, 2.37));
 const QUEST_XP = 0.5;      // quests supply about 40% of the floor's XP; hunting the rest
-const SAVE_KEY = 'vael-floor1-v1';
+const SAVE_KEY = 'vael-beta-v2';
+const OLD_SAVE_KEYS = ['vael-floor1-v1'];
+let OLD_SAVE_CLEARED = false;
 let S = null;          // the saved game
 let uidN = 1;
 function newGame() {
   S = {
-    v: 1, cls: 'castaway', lvl: 1, xp: 0,
+    v: 2, cls: 'castaway', lvl: 1, xp: 0,
     ap: { str: 12, dex: 5, int: 4, luk: 4 }, apFree: 0, autoAP: true,
     sp: {},
     hp: 50, mp: 20, glim: 0,
@@ -2098,7 +2101,7 @@ function removeItem(id, n = 1) {
   else { const bag = ITEMS[id].type === 'use' ? S.inv.use : S.inv.etc; bag[id] = Math.max(0, (bag[id] || 0) - n); if (!bag[id]) delete bag[id]; }
   questItemsChanged();
 }
-function canWear(it) { const d = EQUIP[it.id]; return S.lvl >= d.lvl && (!d.cls || d.cls === S.cls); }
+function canWear(it) { return S.lvl >= EQUIP[it.id].lvl; }
 function wear(uid) {
   const k = S.inv.equip.findIndex(e => e.uid === uid); if (k < 0) return;
   const it = S.inv.equip[k], d = EQUIP[it.id];
@@ -2152,6 +2155,7 @@ function questAvailable(q) {
   if (qs(q.id)) return false;
   if (q.pre.some(p => !questDone(p))) return false;
   if (q.cls && q.cls !== S.cls) return false;
+  if (q.locked) return false;
   return S.lvl >= q.lvl;
 }
 function goalMet(q, g, i) {
@@ -2229,7 +2233,6 @@ function npcMarker(npcId) {
     if (q.giver === npcId && questAvailable(q)) mark = '!';
   }
   const n = NPCS[npcId];
-  if (!mark && n.master && S.cls === 'castaway' && S.lvl >= 8) mark = '!';
   return mark;
 }
 
@@ -2248,7 +2251,6 @@ function gainXP(n) {
     toast('LEVEL UP!', '#ffcd75', 'LEVEL ' + S.lvl + '');
     levelBurst();
     if (S.lvl === 3 && !S.sp.stone_toss) { S.sp.stone_toss = 1; bindAuto('stone_toss'); setTimeout(() => toast('NEW SKILL: STONE TOSS', '#73eff7', isTouch ? 'ON SKILL BUTTON 1' : 'PRESS A'), 1500); }
-    if (S.lvl === FIRST_JOB && S.cls === 'castaway') setTimeout(() => toast('CHOOSE A CLASS', '#73eff7', 'VISIT A CLASS MASTER IN THEIR TOWN'), 1500);
   }
   questDirty = true;
   save();
@@ -2273,14 +2275,15 @@ function save() {
 }
 function load() {
   try {
+    for (const k of OLD_SAVE_KEYS) if (localStorage.getItem(k) !== null) { localStorage.removeItem(k); OLD_SAVE_CLEARED = true; }
     const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
-    if (s && s.v === 1) { S = s; return true; }
+    if (s && s.v === 2) { S = s; return true; }
   } catch (e) {}
   return false;
 }
 function exportSave() { try { return btoa(unescape(encodeURIComponent(JSON.stringify(S)))); } catch (e) { return ''; } }
 function importSave(code) {
-  try { const s = JSON.parse(decodeURIComponent(escape(atob(code.trim())))); if (s && s.v === 1 && s.lvl) { S = s; save(); return true; } } catch (e) {}
+  try { const s = JSON.parse(decodeURIComponent(escape(atob(code.trim())))); if (s && s.v === 2 && s.lvl) { S = s; save(); return true; } } catch (e) {}
   return false;
 }
 function resetProgress() { try { localStorage.removeItem(SAVE_KEY); } catch (e) {} location.reload(); }
@@ -4191,7 +4194,6 @@ function drawHUD() {
   ctx.fillStyle = '#ffcd75'; ctx.fillRect(0, 0, Math.round(HW * fr), 2);
   // character
   text(ctx, 'LV ' + S.lvl, 6, 7, '#ffcd75', 2);
-  text(ctx, className(), 6 + textW('LV ' + S.lvl, 2) + 6, 12, '#f4f4f4');
   bar(6, 21, 80, 5, S.hp / st.mhp, '#e43b44', 'HP ' + Math.ceil(S.hp) + '/' + st.mhp);
   bar(6, 29, 80, 5, S.mp / st.mmp, '#41a6f6', 'MP ' + Math.floor(S.mp) + '/' + st.mmp);
   text(ctx, 'EXP ' + (fr * 100).toFixed(1) + '%', 6, 38, '#ffcd75');
@@ -4327,7 +4329,7 @@ function drawStart() {
     ? ['LEFT PAD: MOVE. PUSH UP TO CLIMB, TALK OR USE A DOOR.', 'JUMP, ATK, AND THREE SKILL BUTTONS ON THE RIGHT.', 'TAP THE HOTBAR AT THE BOTTOM TO USE ITEMS.', 'MENU (TOP LEFT): BAG, SKILLS, STATS, QUESTS, SAVE.']
     : ['ARROWS: MOVE. UP: CLIMB, TALK, USE A DOOR.', 'SPACE: JUMP. Z: ATTACK. A S D: SKILLS. 1 2 3: ITEMS.', 'I: BAG. K: SKILLS. C: STATS. Q: QUESTS. B: BESTIARY.', 'ESC: MENU, SAVE CODES AND SETTINGS.'];
   lines.forEach((l, i) => text(ctx, l, HW / 2, 92 + i * 12, '#f4f4f4', 1, 'center'));
-  text(ctx, S.lvl > 1 || S.map !== 'd1' ? 'WELCOME BACK: LEVEL ' + S.lvl + ' ' + cls().name.toUpperCase() + ', ' + MAPS[S.map].name.toUpperCase() : 'A NEW CLIMB BEGINS', HW / 2, 154, '#a7f070', 1, 'center');
+  text(ctx, S.lvl > 1 || S.map !== 'd1' ? 'WELCOME BACK: LEVEL ' + S.lvl + ', ' + MAPS[S.map].name.toUpperCase() : 'A NEW CLIMB BEGINS', HW / 2, 154, '#a7f070', 1, 'center');
   if (Math.floor(performance.now() / 500) % 2 === 0) text(ctx, isTouch ? 'TAP TO START' : 'PRESS ANY KEY TO START', HW / 2, 176, '#ffcd75', 1, 'center');
 }
 
@@ -4408,17 +4410,10 @@ PANELS.dialog = o => {
   for (const id in QUESTS) { const q = QUESTS[id]; if (q.to === o.npc && questComplete(q)) opts.push(btn('★ Hand in: ' + q.name, 'qdone|' + id, 'go')); }
   for (const id in QUESTS) { const q = QUESTS[id]; if (q.giver === o.npc && questAvailable(q)) opts.push(btn('! ' + q.name, 'qoffer|' + id, 'warm')); }
   for (const id in QUESTS) { const q = QUESTS[id]; if ((q.giver === o.npc || q.to === o.npc) && questActive(id) && !questComplete(q)) opts.push(btn('… ' + q.name, 'qview|' + id)); }
-  if (n.master) {
-    const C = CLASSES[n.master];
-    if (S.cls === 'castaway' && S.lvl >= FIRST_JOB) opts.push(btn('Become a ' + C.name, 'askclass|' + n.master, 'go'));
-    else if (S.cls === 'castaway') opts.push(btn('About the ' + C.name + 's', 'aboutclass|' + n.master));
-    if (S.cls === n.master && S.lvl < 30) opts.push(btn('Reset my stats and skills (free until level 30)', 'reset'));
-  }
   if (n.shop) opts.push(btn('Shop', 'shop|' + o.npc));
   if (n.craft) opts.push(btn('Craft at the ' + STATIONS[n.craft].name.toLowerCase(), 'crafting|' + n.craft, 'warm'));
   if (n.companions && questActiveOrDone('n3')) opts.push(btn('Companions', 'p|companions', 'warm'));
   if (n.tokens && S.flags.trialDone) opts.push(btn('Trial Token counter (' + countItem('trial_token') + ')', 'p|tokens'));
-  if (o.npc === 'mael' && questDone('n8') && !S.spec && S.cls !== 'castaway') opts.push(btn('Choose my second lantern', 'p|spec', 'go'));
   if (n.bazaar) opts.push(btn('Browse the Bazaar', 'shop|' + o.npc));
   if (o.npc === 'odile' && S.flags.bridgeBurnt && !S.flags.bridgeMended) opts.push(btn('The bridge to Driftwood burnt…', 'mend'));
   opts.push(btn('Goodbye', 'close'));
@@ -4503,8 +4498,7 @@ function equipLine(it, d) {
   const bits = [];
   if (d.relic && relicType(it.id) && MON[relicType(it.id)]) { const g = relicGear(it); return ['Legendary relic', 'Lv ' + d.lvl, 'Att ' + g.att, 'Def ' + g.def, 'HP +' + (g.hp + (it.hpUp || 0)), 'Main stat +' + g.extra, (S.lvl < g.ceiling ? 'Grows to level ' + g.ceiling : 'Peaked at level ' + g.ceiling), 'Slots ' + it.slots + (it.up ? ' (+' + it.up + ')' : '')].join(' · '); }
   if (d.lvl) bits.push('Lv ' + d.lvl);
-  if (d.cls) bits.push(CLASSES[d.cls].name); else if (d.slot === 'weapon') bits.push('Any class');
-  else bits.push(SLOT_NAMES[d.slot]);
+  bits.push(SLOT_NAMES[d.slot]);
   if (it.att) bits.push('Att ' + it.att); if (it.def) bits.push('Def ' + it.def);
   if (d.hp || it.hpUp) bits.push('HP +' + ((d.hp || 0) + (it.hpUp || 0))); if (d.mp) bits.push('MP +' + d.mp); if (d.speed) bits.push('Speed +' + d.speed); if (d.crit) bits.push('Crit +' + d.crit + '%'); if (d.jump) bits.push('Jump +');
   if (it.extra) bits.push('Main stat +' + it.extra);
@@ -4561,7 +4555,7 @@ ACTIONS.inscribe = (sc, uid) => { applyScroll(sc, uid); panelOpts = countItem(sc
 // ---------------------------------------------------------------- skills
 PANELS.skills = () => {
   const list = skillsOf(S.cls);
-  let body = h('p', 'class="money"', esc(fmt(S.glim) + ' glim. Train skills with glim and materials. ' + (S.cls === 'castaway' ? 'Choose a class at level ' + FIRST_JOB + ' for class skills.' : '')));
+  let body = h('p', 'class="money"', esc(fmt(S.glim) + ' glim. Train skills with glim and materials. ' + 'New skills come from skillbooks.'));
   body += h('div', 'class="list"', list.map(id => {
     const sk = SKILLS[id], lv = skRaw(id), cap = sk.max, locked = false, maxed = lv >= sk.max, capped = false;
     let cost = '';
@@ -4579,7 +4573,7 @@ PANELS.skills = () => {
       (!locked && !maxed && !capped && !(sk.book && !lv) ? btn(lv ? 'Train' : 'Learn', 'train|' + id, can ? 'go' : 'off') : '') + sc);
   }).join(''));
   body += h('p', 'class="note"', 'Every skill and every rank is open from the start. Higher ranks need materials from stronger monsters, so training early means fighting above your level. Each rank costs much more than the last. Attack skills repeat while you hold their button; MP is the only limit.');
-  return { title: 'Skills · ' + className(), body };
+  return { title: 'Skills', body };
 };
 ACTIONS.train = id => { if (!trainSkill(id)) { const c = trainCost(id, skRaw(id) + 1); toast(S.glim < c.glim ? 'NOT ENOUGH GLIM' : 'NOT ENOUGH MATERIALS', '#ff77a8'); return; } toast(SKILLS[id].name.toUpperCase() + ' RANK ' + skRaw(id), '#73eff7'); rerender(); };
 // the shortcuts panel: tap a shortcut to change it, or arrive with something to place
@@ -4711,7 +4705,7 @@ ACTIONS.crafting = st => openPanel('craft', { station: st });
 PANELS.craft = o => {
   const st = STATIONS[o.station];
   let body = h('p', 'class="note"', esc(st.blurb)) + h('div', 'class="money"', fmt(S.glim) + ' glim');
-  const list = RECIPES.filter(r => r.station === o.station && (!r.after || questDone(r.after)) && (!EQUIP[r.out] || !EQUIP[r.out].cls || EQUIP[r.out].cls === S.cls));
+  const list = RECIPES.filter(r => r.station === o.station && (!r.after || questDone(r.after)) && true);
   list.sort((a, b) => a.lvl - b.lvl);
   body += h('div', 'class="list"', list.map(r => {
     const d = idef(r.out), ok = canCraft(r), locked = false;
@@ -4890,7 +4884,8 @@ function startGame() {
   if (screen !== 'start') return;
   screen = 'play'; audioInit();
   for (const k in press) press[k] = false;
-  if (!S.look.chosen) { S.look.chosen = true; openPanel('look'); }
+  if (OLD_SAVE_CLEARED) { OLD_SAVE_CLEARED = false; openPanel('fresh'); }
+  else if (!S.look.chosen) { S.look.chosen = true; openPanel('look'); }
 }
 async function boot() {
   if (!window.PIXI) throw new Error('The graphics library did not load. Check your connection and reload.');
@@ -5510,3 +5505,22 @@ function f2bDraw() {
   // the blue flame shows a hidden door's outline
   if (S.flame === 'blue') for (const p of portals) if (HIDDEN_DOORS[p.key]) glow(p.x, p.y - 16, 20, 0x8ec8ff, 0.6);
 }
+
+// =====================================================================
+//  the floor 1 beta: no classes, floor 2 sealed, fresh saves
+//  Floor 2's maps and quests stay in the code for later builds, but
+//  nothing in the beta can reach them.
+// =====================================================================
+const BETA = true;
+for (const id in QUESTS) if (!F1_QUESTS.has(id)) QUESTS[id].locked = true;
+GATES['stair>e1'] = () => 'The stair climbs on to floor 2. It opens in a later build.';
+
+PANELS.ending = () => ({ title: 'End of the beta',
+  body: h('p', 'class="say"', esc('The Gatewarden is quiet and the stair is open. Above you: the Gloaming, a floor half-lost to the dark, and somewhere on it, whoever has been snuffing the lanterns.')) +
+    h('p', 'class="note"', esc('That is the end of the floor 1 beta. Thank you for playing. You can keep hunting and training on floor 1; floor 2 opens in a later build.')) +
+    btn('Keep playing', 'close', 'go') });
+
+PANELS.fresh = () => ({ title: 'A fresh start',
+  body: h('p', 'class="say"', esc('This build rebuilds floor 1 without classes, so older saves can\'t carry over. Your old save has been cleared, and you start again on the shore.')) +
+    btn('Begin', 'freshgo', 'go') });
+ACTIONS.freshgo = () => { closePanel(); if (!S.look.chosen) { S.look.chosen = true; openPanel('look'); } };

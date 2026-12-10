@@ -5,7 +5,8 @@ function startGame() {
   if (screen !== 'start') return;
   screen = 'play'; audioInit();
   for (const k in press) press[k] = false;
-  if (!S.look.chosen) { S.look.chosen = true; openPanel('look'); }
+  if (OLD_SAVE_CLEARED) { OLD_SAVE_CLEARED = false; openPanel('fresh'); }
+  else if (!S.look.chosen) { S.look.chosen = true; openPanel('look'); }
 }
 async function boot() {
   if (!window.PIXI) throw new Error('The graphics library did not load. Check your connection and reload.');

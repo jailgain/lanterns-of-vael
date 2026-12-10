@@ -3,6 +3,7 @@
 //  Emberwick, the Lamplighters' Hall and Trial, Gloamwood, Candlewick,
 //  hand-lanterns and darkness, companions, second job
 // =====================================================================
+const F1_QUESTS = new Set(Object.keys(QUESTS));   // everything defined before this file is floor 1
 THEMES.gloam = { sky: [[0, '#05060f'], [0.4, '#0d1430'], [0.75, '#1c2650'], [1, '#2c3868']], stars: true,
   sun: { x: 0.2, y: 0.2, halo: 0x8090d0, core: 0xe0e8ff, moon: true }, tower: true, dark: true,
   far: { body: '#151c38', cap: '#1a2242', rim: '#5a6aa8', haze: 'rgba(40,50,100,0.6)', trees: true }, mid: { body: '#0b1026', cap: '#0e1430', rim: '#4a5a98', haze: 'rgba(30,40,80,0.3)', trees: true },

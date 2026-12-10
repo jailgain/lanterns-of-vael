@@ -59,17 +59,10 @@ PANELS.dialog = o => {
   for (const id in QUESTS) { const q = QUESTS[id]; if (q.to === o.npc && questComplete(q)) opts.push(btn('★ Hand in: ' + q.name, 'qdone|' + id, 'go')); }
   for (const id in QUESTS) { const q = QUESTS[id]; if (q.giver === o.npc && questAvailable(q)) opts.push(btn('! ' + q.name, 'qoffer|' + id, 'warm')); }
   for (const id in QUESTS) { const q = QUESTS[id]; if ((q.giver === o.npc || q.to === o.npc) && questActive(id) && !questComplete(q)) opts.push(btn('… ' + q.name, 'qview|' + id)); }
-  if (n.master) {
-    const C = CLASSES[n.master];
-    if (S.cls === 'castaway' && S.lvl >= FIRST_JOB) opts.push(btn('Become a ' + C.name, 'askclass|' + n.master, 'go'));
-    else if (S.cls === 'castaway') opts.push(btn('About the ' + C.name + 's', 'aboutclass|' + n.master));
-    if (S.cls === n.master && S.lvl < 30) opts.push(btn('Reset my stats and skills (free until level 30)', 'reset'));
-  }
   if (n.shop) opts.push(btn('Shop', 'shop|' + o.npc));
   if (n.craft) opts.push(btn('Craft at the ' + STATIONS[n.craft].name.toLowerCase(), 'crafting|' + n.craft, 'warm'));
   if (n.companions && questActiveOrDone('n3')) opts.push(btn('Companions', 'p|companions', 'warm'));
   if (n.tokens && S.flags.trialDone) opts.push(btn('Trial Token counter (' + countItem('trial_token') + ')', 'p|tokens'));
-  if (o.npc === 'mael' && questDone('n8') && !S.spec && S.cls !== 'castaway') opts.push(btn('Choose my second lantern', 'p|spec', 'go'));
   if (n.bazaar) opts.push(btn('Browse the Bazaar', 'shop|' + o.npc));
   if (o.npc === 'odile' && S.flags.bridgeBurnt && !S.flags.bridgeMended) opts.push(btn('The bridge to Driftwood burnt…', 'mend'));
   opts.push(btn('Goodbye', 'close'));
@@ -154,8 +147,7 @@ function equipLine(it, d) {
   const bits = [];
   if (d.relic && relicType(it.id) && MON[relicType(it.id)]) { const g = relicGear(it); return ['Legendary relic', 'Lv ' + d.lvl, 'Att ' + g.att, 'Def ' + g.def, 'HP +' + (g.hp + (it.hpUp || 0)), 'Main stat +' + g.extra, (S.lvl < g.ceiling ? 'Grows to level ' + g.ceiling : 'Peaked at level ' + g.ceiling), 'Slots ' + it.slots + (it.up ? ' (+' + it.up + ')' : '')].join(' · '); }
   if (d.lvl) bits.push('Lv ' + d.lvl);
-  if (d.cls) bits.push(CLASSES[d.cls].name); else if (d.slot === 'weapon') bits.push('Any class');
-  else bits.push(SLOT_NAMES[d.slot]);
+  bits.push(SLOT_NAMES[d.slot]);
   if (it.att) bits.push('Att ' + it.att); if (it.def) bits.push('Def ' + it.def);
   if (d.hp || it.hpUp) bits.push('HP +' + ((d.hp || 0) + (it.hpUp || 0))); if (d.mp) bits.push('MP +' + d.mp); if (d.speed) bits.push('Speed +' + d.speed); if (d.crit) bits.push('Crit +' + d.crit + '%'); if (d.jump) bits.push('Jump +');
   if (it.extra) bits.push('Main stat +' + it.extra);
@@ -212,7 +204,7 @@ ACTIONS.inscribe = (sc, uid) => { applyScroll(sc, uid); panelOpts = countItem(sc
 // ---------------------------------------------------------------- skills
 PANELS.skills = () => {
   const list = skillsOf(S.cls);
-  let body = h('p', 'class="money"', esc(fmt(S.glim) + ' glim. Train skills with glim and materials. ' + (S.cls === 'castaway' ? 'Choose a class at level ' + FIRST_JOB + ' for class skills.' : '')));
+  let body = h('p', 'class="money"', esc(fmt(S.glim) + ' glim. Train skills with glim and materials. ' + 'New skills come from skillbooks.'));
   body += h('div', 'class="list"', list.map(id => {
     const sk = SKILLS[id], lv = skRaw(id), cap = sk.max, locked = false, maxed = lv >= sk.max, capped = false;
     let cost = '';
@@ -230,7 +222,7 @@ PANELS.skills = () => {
       (!locked && !maxed && !capped && !(sk.book && !lv) ? btn(lv ? 'Train' : 'Learn', 'train|' + id, can ? 'go' : 'off') : '') + sc);
   }).join(''));
   body += h('p', 'class="note"', 'Every skill and every rank is open from the start. Higher ranks need materials from stronger monsters, so training early means fighting above your level. Each rank costs much more than the last. Attack skills repeat while you hold their button; MP is the only limit.');
-  return { title: 'Skills · ' + className(), body };
+  return { title: 'Skills', body };
 };
 ACTIONS.train = id => { if (!trainSkill(id)) { const c = trainCost(id, skRaw(id) + 1); toast(S.glim < c.glim ? 'NOT ENOUGH GLIM' : 'NOT ENOUGH MATERIALS', '#ff77a8'); return; } toast(SKILLS[id].name.toUpperCase() + ' RANK ' + skRaw(id), '#73eff7'); rerender(); };
 // the shortcuts panel: tap a shortcut to change it, or arrive with something to place
@@ -362,7 +354,7 @@ ACTIONS.crafting = st => openPanel('craft', { station: st });
 PANELS.craft = o => {
   const st = STATIONS[o.station];
   let body = h('p', 'class="note"', esc(st.blurb)) + h('div', 'class="money"', fmt(S.glim) + ' glim');
-  const list = RECIPES.filter(r => r.station === o.station && (!r.after || questDone(r.after)) && (!EQUIP[r.out] || !EQUIP[r.out].cls || EQUIP[r.out].cls === S.cls));
+  const list = RECIPES.filter(r => r.station === o.station && (!r.after || questDone(r.after)) && true);
   list.sort((a, b) => a.lvl - b.lvl);
   body += h('div', 'class="list"', list.map(r => {
     const d = idef(r.out), ok = canCraft(r), locked = false;
