@@ -14,7 +14,7 @@ JS = r"""() => {
    for (let x = A.x1; x <= A.x2; x += 6) {
      const y = sy(A, x);
      if (!A.floor) add(below(x, y, A));
-     for (const B of segs) { if (B === A) continue; for (let dx = -30; dx <= 30; dx += 6) { const xx = x + dx; if (xx < B.x1 || xx > B.x2) continue; const yy = sy(B, xx); if (yy <= y + 5 && yy >= y - 22) { add(B); break; } } }
+     for (const B of segs) { if (B === A) continue; for (let dx = -30; dx <= 30; dx += 6) { const xx = x + dx; if (xx < B.x1 || xx > B.x2) continue; const yy = sy(B, xx); if (yy <= y + 5 && yy >= y - 36) { add(B); break; } } }
    }
    for (const r of Mp.ropes) {
      const onA = r.x >= A.x1 - 2 && r.x <= A.x2 + 2;

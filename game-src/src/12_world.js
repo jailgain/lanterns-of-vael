@@ -58,7 +58,7 @@ function loadMap(id, how) {
   S.visited = S.visited || {}; S.visited[id] = 1;
   mobs = []; items = []; projs = []; parts = []; nums = []; spawners = []; rareMob = null;
   toasts = toasts.filter(t => /LEVEL|QUEST|SKILL|CLASS|YOU ARE/.test(t.msg));
-  rareT = M.rare ? rnd(90, 180) : 0;
+  rareT = M.den ? 0.8 : M.rare ? rnd(90, 180) : 0;
   portals = portalsOf(id);
   npcsHere = (M.npcs || []).map(([nid, x]) => ({ id: nid, x, y: M.segs[0].y }));
   // where the player appears
@@ -71,7 +71,8 @@ function loadMap(id, how) {
   // spawners
   const ground = M.segs.filter(sg => !sg.bridge && sg.x2 - sg.x1 >= 70);
   const total = ground.reduce((a, sg) => a + sg.x2 - sg.x1, 0);
-  for (const [type, count] of (M.mobs || [])) {
+  if (M.spawnPlan) for (const sp of M.spawnPlan) spawners.push(Object.assign({ timer: 0 }, sp));
+  for (const [type, count] of (M.spawnPlan ? [] : (M.mobs || []))) {
     for (let i = 0; i < count * SPAWN_MULT; i++) {
       const d = MON[type];
       // flying monsters hover 20-34px above a platform, within reach of a swing or a short jump
@@ -93,7 +94,7 @@ function loadMap(id, how) {
   // set pieces
   M.dyn = {};
   if (M.puzzle) {
-    const tops = M.segs.filter(sg => !sg.floor).sort((a, b) => a.y - b.y || a.x1 - b.x1).slice(0, 3);
+    const tops = M.segs.filter(sg => !sg.floor && !sg.slope).sort((a, b) => a.y - b.y || a.x1 - b.x1).slice(0, 3);
     M.dyn.puzzle = tops.map(sg => ({ x: Math.round((sg.x1 + sg.x2) / 2), y: sg.y, lit: !!S.flags.lampHeart }));
   }
   if (SNUFF_LANTERNS[id] && questActive('m9') && !S.flags[SNUFF_LANTERNS[id]]) { const t = topSeg(M); M.dyn.snuff = { x: Math.round((t.x1 + t.x2) / 2), y: t.y, flag: SNUFF_LANTERNS[id] }; }
@@ -112,11 +113,13 @@ function loadMap(id, how) {
 let areaTitle = null;
 function mapLevelText(m) {
   if (m.kind === 'town') return 'TOWN';
+  const tp = m.tpl ? TEMPLATES[m.tpl].name.toUpperCase() + '  ·  ' : '';
   const lv = (m.mobs || []).map(([t]) => MON[t].lvl);
   if (m.boss) return 'BOSS  LV ' + MON[m.boss].lvl;
-  if (!lv.length) return '';
+  if (m.rare && MON[m.rare]) lv.push(MON[m.rare].lvl);
+  if (!lv.length) return tp.replace(/  ·  $/, '');
   const a = Math.min(...lv), b = Math.max(...lv);
-  return 'MONSTERS LV ' + (a === b ? a : a + '-' + b);
+  return tp + 'MONSTERS LV ' + (a === b ? a : a + '-' + b);
 }
 
 // ---------------------------------------------------------------- monsters
@@ -127,6 +130,7 @@ function spawnMob(type, seg, x, fy, quiet) {
     w: d.w, h: d.h, t: rnd(0, 2), moving: false, state: 'wander', flash: 0, aggro: 0, kb: 0, kbv: 0, cool: rnd(0, 2), anim: Math.random() * 3,
     dead: 0, appear: quiet ? 0 : 0.4, hop: 0, shotT: rnd(0.5, 2), mark: null
   };
+  if (M && M.tpl === 'hunt' && !d.rare && !d.boss) { m.hp *= 3; m.hunt = true; }
   m.mhp = m.hp;
   if (seg) { m.minX = seg.x1 + d.w / 2 + 2; m.maxX = seg.x2 - d.w / 2 - 2; }
   mobs.push(m);
@@ -202,12 +206,12 @@ function updateMobs(dt) {
   const before = mobs.length;
   mobs = mobs.filter(m => !m.remove);
   for (const sp of spawners) {
-    if (sp.mob && sp.mob.remove) { sp.mob = null; sp.timer = 8; }
+    if (sp.mob && sp.mob.remove) { sp.mob = null; sp.timer = M.respawn || 8; }
     else if (!sp.mob) { sp.timer -= dt; if (sp.timer <= 0) sp.mob = spawnMob(sp.type, sp.seg, sp.x, sp.fy); }
   }
   if (M.rare) {
-    if (rareMob && rareMob.remove) { rareMob = null; rareT = rnd(180, 300); }
-    if (!rareMob) { rareT -= dt; if (rareT <= 0) { const g = M.segs[0]; rareMob = spawnMob(M.rare, g, rnd(200, M.w - 200)); sfx.spawn(); log('Something large stirs nearby... ' + MON[M.rare].name + ' appears!', '#ff77a8'); } }
+    if (rareMob && rareMob.remove) { rareMob = null; rareT = M.den ? 90 : rnd(180, 300); }
+    if (!rareMob) { rareT -= dt; if (rareT <= 0) { const g = M.segs[0]; rareMob = spawnMob(M.rare, g, M.den ? M.w / 2 : rnd(200, M.w - 200)); sfx.spawn(); log('Something large stirs nearby... ' + MON[M.rare].name + ' appears!', '#ff77a8'); } }
   }
 }
 function mobShoot(m) {
@@ -476,6 +480,7 @@ function killMob(m) {
   f2OnKill(m);
   const diff = S.lvl - m.lvl;
   let xp = mobXP(m.lvl) * (d.xpMult || 1) * (m.add ? 0.3 : 1) * (d.boss || d.rare ? 1 : XP_MULT);
+  if (m.hunt) xp *= 3;
   if (diff > 10) xp *= 0.1; else if (diff > 5) xp *= 0.5;
   if (comps.length) xp *= 0.85;
   xp = Math.max(1, Math.round(xp));
@@ -485,14 +490,14 @@ function killMob(m) {
   questKill(m.type);
   gainXP(xp);
   if (m.add) return;
-  const special = d.boss || d.rare, dm = special ? 1 : DROP_MULT;
+  const special = d.boss || d.rare, dm = special ? 1 : DROP_MULT * (m.hunt ? 2 : 1);
   const [c0, c1] = d.coins;
   const coins = irnd(c0, c1);
   // ordinary monsters drop half as much glim as bosses and mini-bosses would at their level
   const gp = (1 + (ST.glimPct || 0) / 100) * (special ? 1 : 0.5);
   for (let i = 0; i < coins; i++) if (Math.random() < dm) dropItem('glim', m.x, m.y - 6, Math.round(irnd(m.lvl * 2, m.lvl * 4) * gp));
   const by = d.ai === 'float' ? m.y + 8 : m.y - 6;
-  const roll = tier => Math.random() < RARITY[tier] * (window.LOOT_TEST || 1);
+  const roll = tier => Math.random() < RARITY[tier] * (window.LOOT_TEST || 1) * (m.hunt ? 2 : 1);
   relicOnKill(m);
   if (special) { for (const [it, ch] of d.drops) if (Math.random() < ch) dropItem(it, m.x, by); }
   else {
