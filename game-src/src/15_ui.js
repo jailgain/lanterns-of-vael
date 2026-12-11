@@ -207,28 +207,35 @@ ACTIONS.use = id => { const d = ITEMS[id]; if (d.scroll || d.slate) { panelOpts 
 ACTIONS.inscribe = (sc, uid) => { applyScroll(sc, uid); panelOpts = countItem(sc) ? { scroll: sc } : { tab: 'use' }; renderPanel(); };
 
 // ---------------------------------------------------------------- skills
-PANELS.skills = () => {
-  const list = skillsOf(S.cls);
-  let body = h('p', 'class="money"', esc(fmt(S.glim) + ' glim. Train skills with glim and materials. ' + 'New skills come from skillbooks.'));
+PANELS.skills = o => {
+  // one tab per weapon (the one in your hand first) and one for the universal passives
+  const tabsList = WTYPE_ORDER.map(t => [t, WTYPES[t].short]).concat([['uni', 'ANY']]);
+  const tab = (o && o.tab) || curW();
+  const list = BOOKS.filter(id => tab === 'uni' ? SKILLS[id].universal : SKILLS[id].w === tab);
+  let body = tabs(tabsList, tab, 'sktab');
+  body += h('p', 'class="money"', esc(fmt(S.glim) + ' glim. ' + (tab === 'uni' ? 'Universal passives work with every weapon.' : WTYPES[tab].name + ' skills work while you hold it; its buff lasts after you swap.')));
   body += h('div', 'class="list"', list.map(id => {
-    const sk = SKILLS[id], lv = skRaw(id), cap = sk.max, locked = false, maxed = lv >= sk.max, capped = false;
+    const sk = SKILLS[id], lv = skRaw(id), maxed = lv >= sk.max, has = countItem('book_' + id);
     let cost = '';
-    if (capped) cost = h('small', 'class="needs"', esc('Rank ' + (lv + 1) + ' at level ' + ((sk.unlock || 0) + 2 * lv) + '.'));
-    else if (sk.book && !lv) cost = h('small', 'class="needs"', esc('Learned from its skillbook: a very rare drop from mini-bosses' + (SPECS[sk.cls] ? ' of level 30 and up.' : '.')));
-    else if (!locked && !maxed) {
+    if (!lv) cost = h('small', 'class="needs"', esc(has ? 'You have its skillbook.' : 'Learned from its skillbook (for now, Odile in Kettle Cross lends every one).'));
+    else if (!maxed) {
       const c = trainCost(id, lv + 1);
-      cost = h('small', 'class="needs"', esc((lv ? 'Rank ' + (lv + 1) + ': ' : 'Learn: ') + fmt(c.glim) + 'g') + c.mats.map(([m, n]) => ' · ' + h('span', countItem(m) >= n ? '' : 'class="short"', esc(n + ' ' + idef(m).name + ' (' + countItem(m) + ')' + (MAT_FROM[m.replace(/_fine$/, '')] && countItem(m) < n ? ' from ' + MAT_FROM[m.replace(/_fine$/, '')].mon + ', Lv ' + MAT_FROM[m.replace(/_fine$/, '')].lvl : '')))).join(''));
+      cost = h('small', 'class="needs"', esc('Rank ' + (lv + 1) + ': ' + fmt(c.glim) + 'g') + c.mats.map(([m, n]) => ' · ' + h('span', countItem(m) >= n ? '' : 'class="short"', esc(n + ' ' + idef(m).name + ' (' + countItem(m) + ')'))).join(''));
     }
-    const can = canTrain(id);
+    const up = lv >= 1 && lv < 5 ? ' Rank 5: ' + RANK5[sk.role] : lv >= 5 && lv < 10 ? ' Rank 10: ' + RANK10[sk.role] : '';
+    const tag = sk.role === 'universal' ? 'passive' : ROLES[sk.role].name.toLowerCase() + (sk.bkind ? ' · ' + sk.bkind : '') + (sk.apply ? ' · ' + FX_NAME[sk.apply] : '') + (sk.cash ? ' · vs ' + FX_NAME[sk.cash] : '');
     const sc = sk.kind !== 'passive' && lv ? btn('Shortcut', 'p|keys|sk:' + id) : '';
     return h('div', 'class="it sk"', h('span', 'class="kind" style="background:' + SKILL_COL[sk.kind] + '"', skillAbbr(id)) +
-      h('div', 'class="nm"', h('b', '', esc(sk.name) + ' <em>' + (lv > cap ? cap + ' (' + lv + ')' : lv) + '/' + sk.max + '</em> ' + h('em', 'class="tag"', sk.kind)) +
-        h('small', '', esc(locked ? 'Unlocks at level ' + sk.unlock + '. ' + sk.desc(1) : sk.desc(Math.max(1, lv)) + (sk.mp ? ' MP ' + sk.mp(Math.max(1, lv)) + '.' : ''))) + cost) +
-      (!locked && !maxed && !capped && !(sk.book && !lv) ? btn(lv ? 'Train' : 'Learn', 'train|' + id, can ? 'go' : 'off') : '') + sc);
+      h('div', 'class="nm"', h('b', '', esc(sk.name) + ' <em>' + lv + '/' + sk.max + '</em> ' + h('em', 'class="tag"', esc(tag))) +
+        h('small', '', esc(sk.desc(Math.max(1, lv)) + (sk.mp ? ' MP ' + sk.mp(Math.max(1, lv)) + '.' : '') + up)) + cost) +
+      (!lv && has ? btn('Read', 'use|book_' + id, 'go') : '') + (lv && !maxed ? btn('Train', 'train|' + id, canTrain(id) ? 'go' : 'off') : '') + sc);
   }).join(''));
-  body += h('p', 'class="note"', 'Every skill and every rank is open from the start. Higher ranks need materials from stronger monsters, so training early means fighting above your level. Each rank costs much more than the last. Attack skills repeat while you hold their button; MP is the only limit.');
+  body += h('p', 'class="note"', 'Set up on one weapon, pay off on another: openers apply an effect, finishers hit far harder against it, and switching weapons within 3 seconds adds a chain bonus. One buff of each kind (Offence, Defence, Utility) at a time.');
   return { title: 'Skills', body };
 };
+ACTIONS.sktab = t => { panelOpts = { tab: t }; renderPanel(); };
+const RANK5 = { main: '+1 target.', area: '+1 target.', opener: 'its effect lasts 30% longer.', finisher: 'casts 0.2s faster.', movement: '20% further.', buff: '30s longer.', mastery: '5% more damage.', universal: '' };
+const RANK10 = { main: '+1 more target, or an extra shot.', area: 'adds its own effect.', opener: 'one more target.', finisher: 'a bigger payoff.', movement: 'applies its weapon\'s effect on the way.', buff: 'a small extra.', mastery: 'its quirk doubles.', universal: '' };
 ACTIONS.train = id => { if (!trainSkill(id)) { const c = trainCost(id, skRaw(id) + 1); toast(S.glim < c.glim ? 'NOT ENOUGH GLIM' : 'NOT ENOUGH MATERIALS', '#ff77a8'); return; } toast(SKILLS[id].name.toUpperCase() + ' RANK ' + skRaw(id), '#73eff7'); rerender(); };
 // the shortcuts panel: tap a shortcut to change it, or arrive with something to place
 PANELS.keys = () => {
@@ -247,7 +254,7 @@ PANELS.keys = () => {
   if (slot && !pick) {
     const opts = [];
     opts.push('basic');
-    for (const id of skillsOf(S.cls)) if (skLv(id) && SKILLS[id].kind !== 'passive') opts.push('sk:' + id);
+    for (const id of skillsOf(S.cls)) if (skLv(id) && SKILLS[id].kind !== 'passive' && (!SKILLS[id].w || SKILLS[id].w === curW())) opts.push('sk:' + id);
     if (slot !== 'atk') for (const id in S.inv.use) { const d = ITEMS[id]; if (!d.scroll && !d.slate) opts.push('it:' + id); }
     body += h('p', 'class="note"', 'Choose:');
     body += h('div', 'class="list"', opts.map(o => h('div', 'class="it"', (o.startsWith('it:') ? iconImg(o.slice(3)) : o.startsWith('sk:') ? h('span', 'class="kind" style="background:' + SKILL_COL[SKILLS[o.slice(3)].kind] + '"', skillAbbr(o.slice(3))) : '') + h('div', 'class="nm"', h('b', '', esc(bindLabel(o)))) + btn('Use', 'bindset|' + slot + '|' + o, 'go'))).join('') || h('p', 'class="note"', 'Nothing to put here yet.'));

@@ -99,11 +99,13 @@ function swapWeapon() {
 function chainLink(t, move) {
   const c = P.chain;
   if (c && c.t > 0) {
-    if (!move && t !== c.w) { c.n = Math.min(CHAIN_MAX, c.n + 1); c.w = t; if (c.n > 0) num(P.x, P.y - 44, 'CHAIN +' + Math.round(c.n * CHAIN_STEP * 100) + '%', 'xp'); }
-    c.t = CHAIN_WIN;
-  } else if (!move) P.chain = { n: 0, w: t, t: CHAIN_WIN };
+    if (!move && t !== c.w) { c.n = Math.min(CHAIN_MAX, c.n + 1); c.w = t; if (c.n > 0) num(P.x, P.y - 44, 'CHAIN +' + Math.round(c.n * chainStep() * 100) + '%', 'xp'); }
+    c.t = chainWin();
+  } else if (!move) P.chain = { n: 0, w: t, t: chainWin() };
 }
-const chainBonus = () => P.chain && P.chain.t > 0 ? P.chain.n * CHAIN_STEP : 0;
+// Swap Mastery (a universal passive) widens the window and adds to each link
+const chainWin = () => CHAIN_WIN + ((ST && ST.chainWin) || 0), chainStep = () => CHAIN_STEP + ((ST && ST.chainStep) || 0);
+const chainBonus = () => P.chain && P.chain.t > 0 ? P.chain.n * chainStep() : 0;
 function wearSpare(uid) {
   if ((S.wslots || 1) < 2) return;
   const k = S.inv.equip.findIndex(e => e.uid === uid); if (k < 0) return;

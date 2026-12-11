@@ -355,6 +355,7 @@ function castSkill(id) {
   const sk = SKILLS[id], lv = skLv(id);
   if (!lv) { toast('LEARN ' + sk.name.toUpperCase() + ' FIRST', '#ff77a8'); return; }
   if (sk.kind === 'passive') { toast(sk.name.toUpperCase() + ' IS ALWAYS ON', '#94b0c2'); return; }
+  if (sk.w && sk.w !== curW()) { toast('NEEDS ' + WTYPES[sk.w].name.toUpperCase(), '#ff77a8', 'SWAP TO USE ' + sk.name.toUpperCase()); return; }
   if ((P.cd[id] || 0) > 0 || P.atkT > 0 || P.stun > 0 || P.state === 'climb') return;
   const mp = sk.mp ? Math.ceil(sk.mp(lv) * (1 - (ST.mpCut || 0) / 100)) : 0;
   if (S.mp < mp) { if (!P.noMpT || P.noMpT <= 0) { num(P.x, P.y - 34, 'NO MP', 'miss'); P.noMpT = 1; } return; }
@@ -365,7 +366,7 @@ function castSkill(id) {
   if (sk.kind === 'attack') { startAtk(id); return; }
   if (sk.kind === 'buff' && sk.fx && !sk.buff) { sk.fx(lv); return; }
   if (sk.kind === 'move' && sk.fx) { sk.fx(lv); return; }
-  if (sk.kind === 'buff') { P.buffs[id] = { t: sk.dur(lv), lv }; recalc(); sfx.buff(); burst(P.x, P.y - 12, 18, '#73eff7', 40, 0.8, -30); toast(sk.name.toUpperCase(), '#73eff7'); return; }
+  if (sk.kind === 'buff') { if (sk.bkind) for (const k in P.buffs) if (k !== id && SKILLS[k] && SKILLS[k].bkind === sk.bkind) delete P.buffs[k]; P.buffs[id] = { t: sk.dur(lv), lv }; recalc(); sfx.buff(); burst(P.x, P.y - 12, 18, '#73eff7', 40, 0.8, -30); toast(sk.name.toUpperCase(), '#73eff7'); return; }
   // movement skills
   const dist = sk.dist(lv);
   if (id === 'charge') { P.dash = { t: 0.24, v: P.face * dist / 0.24, hit: new Set(), mult: sk.mult(lv), max: 4 }; P.invuln = Math.max(P.invuln, 0.3); sfx.swing(); }
@@ -400,7 +401,7 @@ function shoot(kind, mult, opts = {}, copy) {
   const ranges = { stone: 75, arrow: 105, knife: 80, bolt: 55, ember: 90, chain: 80, star: 95 };
   const sp = speeds[kind];
   const slope = opts.vy !== undefined ? 0 : aimSlope(P.x, P.y - 13, P.face, opts.range || ranges[kind]);
-  projs.push({ owner: 'p', kind, x: P.x + P.face * 8, y: y + (copy ? -6 : 0), vx: P.face * sp / Math.hypot(1, slope), vy: opts.vy !== undefined ? opts.vy : sp * slope / Math.hypot(1, slope), life: (opts.range || ranges[kind]) / sp, mult, home: opts.home !== undefined ? opts.home : (kind === 'bolt' || kind === 'ember' || kind === 'chain'), hits: new Set(), chain: opts.chain || 0, pierce: !!opts.pierce, explode: opts.explode, knock: opts.knock, ghost: !!copy });
+  projs.push({ owner: 'p', kind, x: P.x + P.face * 8, y: y + (copy ? -6 : 0), vx: P.face * sp / Math.hypot(1, slope), vy: opts.vy !== undefined ? opts.vy : sp * slope / Math.hypot(1, slope), life: (opts.range || ranges[kind]) / sp, mult, home: opts.home !== undefined ? opts.home : (kind === 'bolt' || kind === 'ember' || kind === 'chain'), hits: new Set(), chain: opts.chain || 0, pierce: !!opts.pierce, explode: opts.explode && Object.assign({ mult }, opts.explode), knock: opts.knock, ghost: !!copy, sk: opts.sk, maxHits: opts.maxHits || 0, preferMarked: !!opts.preferMarked });
   if (!copy && ST.partner && (kind === 'star' || kind === 'knife')) after(0.08, () => shoot(kind, mult * ST.partner, opts, true));
   if (!copy && ST.partnerArrow && kind === 'arrow') after(0.1, () => shoot(kind, mult * ST.partnerArrow, opts, true));
 }
@@ -435,13 +436,13 @@ function attackHit() {
     else num(P.x, P.y - 34, 'NO TARGET', 'miss');
   }
 }
-function meleeHit(reach, mult, maxT, col, around, onHit) {
+function meleeHit(reach, mult, maxT, col, around, onHit, skId) {
   const x1 = around ? P.x - reach : P.face > 0 ? P.x - 4 : P.x - reach, x2 = around ? P.x + reach : P.face > 0 ? P.x + reach : P.x + 4;
   // in the air, a swing reaches down to monsters below you: a jump attack
   const y1 = P.y - 32, y2 = P.y + (P.onGround ? 6 : 44);
   let tg = mobs.filter(m => !m.dead && m.appear <= 0 && m.x + m.w / 2 > x1 && m.x - m.w / 2 < x2 && (m.d.ai === 'float' ? m.y + m.h / 2 > y1 && m.y - m.h / 2 < y2 : m.y > y1 && m.y - m.h < y2));
   tg.sort((a, b) => Math.abs(a.x - P.x) - Math.abs(b.x - P.x));
-  for (const m of tg.slice(0, maxT)) { if (hitMob(m, mult) && onHit) onHit(m); }
+  for (const m of tg.slice(0, maxT)) { if ((skId ? skillHit(m, skId, mult) : hitMob(m, mult)) && onHit) onHit(m); }
   if (col) for (let i = 0; i < 12; i++) parts.push({ x: P.x + (around ? rnd(-reach, reach) : P.face * rnd(8, reach)), y: P.y - rnd(4, 24), vx: P.face * rnd(20, 70), vy: rnd(-40, 10), t: 0, life: 0.4, col, g: 0 });
 }
 function hitMob(m, mult, isDash) {
@@ -454,7 +455,7 @@ function hitMob(m, mult, isDash) {
   const miss = clamp((m.lvl - S.lvl) * 0.04 - st.acc / 100, 0, 0.6);
   if (Math.random() < miss) { num(m.x, (m.d.ai === 'float' ? m.y - m.h / 2 : m.y - m.h) - 6, 'MISS', 'miss'); sfx.miss(); return false; }
   let d = st.maxHit * mult * rnd(0.8, 1);
-  const crit = Math.random() * 100 < st.crit;
+  const crit = P.forceCrit || Math.random() * 100 < st.crit;
   if (crit) d *= st.critDmg;
   if (m.mark) d *= 1 + m.mark.pct;
   if (m.stun > 0 && st.vsStun) d *= 1 + st.vsStun / 100;
@@ -598,6 +599,8 @@ function touchSetPieces() {
 function updatePlayer(dt) {
   const p = P;
   if (p.ko > 0) { p.ko -= dt; if (p.ko <= 0) respawn(); return; }
+  // Leap Strike lands
+  if (p.leap && p.onGround && p.state !== 'climb') { const id = p.leap.sk; p.leap = null; nova(id, 44, 5, '#c28569'); shake = 3; sfx.stomp(); }
   p.invuln = Math.max(0, p.invuln - dt); p.stun = Math.max(0, p.stun - dt); p.dropT = Math.max(0, p.dropT - dt);
   p.drawCd = Math.max(0, p.drawCd - dt); p.swapT = Math.max(0, p.swapT - dt);
   if (p.chain) { p.chain.t -= dt; if (p.chain.t <= 0) p.chain = null; }
@@ -638,7 +641,7 @@ function updatePlayer(dt) {
   }
   if (p.dash) {
     p.dash.t -= dt; p.x = clamp(p.x + p.dash.v * dt, 6, M.w - 6);
-    for (const m of mobs) if (!m.dead && !p.dash.hit.has(m) && p.dash.hit.size < p.dash.max && Math.abs(m.x - p.x) < m.w / 2 + 8 && Math.abs((m.d.ai === 'float' ? m.y : m.y - m.h / 2) - (p.y - 12)) < m.h / 2 + 14) { p.dash.hit.add(m); hitMob(m, p.dash.mult, true); }
+    for (const m of mobs) if (!m.dead && !p.dash.hit.has(m) && p.dash.hit.size < p.dash.max && Math.abs(m.x - p.x) < m.w / 2 + 8 && Math.abs((m.d.ai === 'float' ? m.y : m.y - m.h / 2) - (p.y - 12)) < m.h / 2 + 14) { p.dash.hit.add(m); p.dash.sk ? skillHit(m, p.dash.sk, p.dash.mult) : hitMob(m, p.dash.mult, true); }
     burst(p.x - p.face * 6, p.y - 10, 1, '#c9ccd6', 20, 0.3, 0);
     if (p.dash.t <= 0) p.dash = null;
     if (p.onGround && p.ground && (p.x < p.ground.x1 - 2 || p.x > p.ground.x2 + 2)) { p.onGround = false; p.ground = null; p.coyote = 0.08; }
@@ -703,10 +706,10 @@ function updateProjs(dt) {
         const top = m.d.ai === 'float' ? m.y - m.h / 2 : m.y - Math.max(m.h, 18), bot = m.d.ai === 'float' ? m.y + m.h / 2 : m.y;
         if (Math.abs(b.x - m.x) < m.w / 2 + 3 && b.y > top - 3 && b.y < bot + 3) {
           b.hits.add(m);
-          if (b.explode) { fxArea(b.x, b.y, b.explode.r, b.explode.mult, b.explode.max, null, b.explode.col); sfx.stomp(); b.life = 0; break; }
-          if (hitMob(m, b.mult) && b.knock && !m.boss) { m.kb = 0.25; m.kbv = Math.sign(b.vx) * b.knock; }
-          if (b.pierce) continue;
-          if (b.chain > 0) { const n = nearestMob(m.x, m.y - m.h / 2, 110, b.hits); if (n) { b.chain--; const ty = n.d.ai === 'float' ? n.y : n.y - n.h / 2; const a = Math.atan2(ty - b.y, n.x - b.x); b.vx = Math.cos(a) * 260; b.vy = Math.sin(a) * 260; b.life = 0.8; break; } }
+          if (b.explode) { if (b.sk) { const ex = b.explode; let c = 0; for (const o of mobs.filter(o => !o.dead && o.appear <= 0 && Math.hypot(o.x - b.x, (o.d.ai === 'float' ? o.y : o.y - o.h / 2) - b.y) < ex.r + o.w / 2).sort((p, q) => Math.abs(p.x - b.x) - Math.abs(q.x - b.x))) { if (c++ >= ex.max) break; skillHit(o, b.sk, ex.mult); } fxArea(b.x, b.y, 0, 0, 0, null, ex.col); } else fxArea(b.x, b.y, b.explode.r, b.explode.mult, b.explode.max, null, b.explode.col); sfx.stomp(); b.life = 0; break; }
+          if ((b.sk ? skillHit(m, b.sk, b.mult) : hitMob(m, b.mult)) && b.knock && !m.boss) { m.kb = 0.25; m.kbv = Math.sign(b.vx) * b.knock; }
+          if (b.pierce && !(b.maxHits && b.hits.size >= b.maxHits)) continue;
+          if (b.chain > 0) { const n = (b.preferMarked && mobs.find(o => !o.dead && o.mark && !b.hits.has(o) && Math.hypot(o.x - m.x, o.y - m.y) < 110)) || nearestMob(m.x, m.y - m.h / 2, 110, b.hits); if (n) { b.chain--; const ty = n.d.ai === 'float' ? n.y : n.y - n.h / 2; const a = Math.atan2(ty - b.y, n.x - b.x); b.vx = Math.cos(a) * 260; b.vy = Math.sin(a) * 260; b.life = 0.8; break; } }
           b.life = 0; break;
         }
       }

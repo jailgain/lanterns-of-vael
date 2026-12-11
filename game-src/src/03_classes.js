@@ -64,4 +64,5 @@ const SKILLS = {
     mult: lv => 1.0, desc: lv => `Mark the nearest enemy: it takes ${20 + 3 * lv}% more damage for 20 seconds.` }
 };
 function pc(x) { return Math.round(x * 100) + '%'; }
-const skillsOf = cls => Object.keys(SKILLS).filter(k => SKILLS[k].cls === 'castaway').concat(cls === 'castaway' ? [] : Object.keys(SKILLS).filter(k => SKILLS[k].cls === cls || (S && S.spec && SKILLS[k].cls === S.spec)));
+const skillsOf = cls => BOOKS.slice();
+const skillsOfOld = cls => Object.keys(SKILLS).filter(k => SKILLS[k].cls === 'castaway').concat(cls === 'castaway' ? [] : Object.keys(SKILLS).filter(k => SKILLS[k].cls === cls || (S && S.spec && SKILLS[k].cls === S.spec)));

@@ -66,6 +66,7 @@ function stats() {
     for (const k in P.buffs) if (SKILLS[k] && SKILLS[k].buff) addMods(st, SKILLS[k].buff(P.buffs[k].lv));
   }
   for (const k in S.sp) if (SKILLS[k] && SKILLS[k].passive && skLv(k)) addMods(st, SKILLS[k].passive(skLv(k)));
+  masteryMods(st);
   if (S.flags && S.flags.hallJoined && !(S.companions || []).length) st.dmgPct += 15;
   relicStats(st);
   // every stat does something for every class; damage still comes from the class's main and secondary stat
@@ -251,7 +252,6 @@ function gainXP(n) {
     sfx.level();
     toast('LEVEL UP!', '#ffcd75', 'LEVEL ' + S.lvl + '');
     levelBurst();
-    if (S.lvl === 3 && !S.sp.stone_toss) { S.sp.stone_toss = 1; bindAuto('stone_toss'); setTimeout(() => toast('NEW SKILL: STONE TOSS', '#73eff7', isTouch ? 'ON SKILL BUTTON 1' : 'PRESS A'), 1500); }
   }
   questDirty = true;
   save();

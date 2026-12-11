@@ -41,7 +41,7 @@ function drawHUD() {
   { const wx0 = 6 + textW('LV ' + S.lvl, 2) + 6, cur = WT().short;
     text(ctx, cur, wx0, 8, '#f4f4f4');
     if ((S.wslots || 1) >= 2) { const sx = wx0 + textW(cur) + 4; text(ctx, '/ ' + (S.spare ? WTYPES[wtypeOf(S.spare)].short : 'EMPTY'), sx, 8, '#566c86'); if (S.spare) HUD_HITS.push({ x: wx0 - 2, y: 4, w: 120, h: 12, fn: () => { swapWeapon(); } }); }
-    if (P.chain && P.chain.n > 0) { const cw = 46, fr2 = P.chain.t / CHAIN_WIN; text(ctx, 'CHAIN +' + Math.round(P.chain.n * CHAIN_STEP * 100) + '%', wx0, 15, '#ffcd75'); ctx.fillStyle = '#1a1c2c'; ctx.fillRect(wx0 + 50, 16, cw, 3); ctx.fillStyle = '#ffcd75'; ctx.fillRect(wx0 + 50, 16, Math.round(cw * fr2), 3); }
+    if (P.chain && P.chain.n > 0) { const cw = 46, fr2 = P.chain.t / chainWin(); text(ctx, 'CHAIN +' + Math.round(P.chain.n * chainStep() * 100) + '%', wx0, 15, '#ffcd75'); ctx.fillStyle = '#1a1c2c'; ctx.fillRect(wx0 + 50, 16, cw, 3); ctx.fillStyle = '#ffcd75'; ctx.fillRect(wx0 + 50, 16, Math.round(cw * fr2), 3); }
   }
   bar(6, 21, 80, 5, S.hp / st.mhp, '#e43b44', 'HP ' + Math.ceil(S.hp) + '/' + st.mhp);
   bar(6, 29, 80, 5, S.mp / st.mmp, '#41a6f6', 'MP ' + Math.floor(S.mp) + '/' + st.mmp);

@@ -113,7 +113,8 @@ function basicHitAt(L) { return 0.9 * weaponAtLevel(L) * statPower(L, 12 + 4 * (
 // kills in about 1.9 casts at rank 1 when the job starts and 1.6 casts at rank 10 when it ends: the 1.5-2 cast band.
 // First job: median 262% -> 391%. Second job: 404% -> 573%. Past 58 the curve keeps the second job's slope;
 // third- and fourth-job skills are to be built to fit it (rank 1 about HTK/1.9, rank 10 about HTK/1.6).
-const HTK_POINTS = [[1, 4.5], [8, 4.98], [28, 6.26], [30, 7.68], [58, 9.17], [100, 11.4]];
+// smooth since the beta: no job jumps, so monster HP rises steadily (classless plan, 'The HP curve gets smoother')
+const HTK_POINTS = [[1, 4.5], [40, 7.5], [60, 9], [84, 10.5], [100, 11.4]];
 function HITS_TO_KILL(L) {
   const P_ = HTK_POINTS; if (L <= P_[0][0]) return P_[0][1];
   for (let i = 1; i < P_.length; i++) if (L <= P_[i][0]) { const [a, va] = P_[i - 1], [b, vb] = P_[i]; return va + (vb - va) * (L - a) / (b - a); }

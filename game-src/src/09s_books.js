@@ -67,6 +67,7 @@ function bookDrop(m, by) {
 }
 function readBook(d) {
   const id = d.book, sk = SKILLS[id];
+  if (sk.tier) return readTierBook(id);
   if (sk.cls !== S.cls && sk.cls !== S.spec) { toast('ONLY A ' + (SPECS[sk.cls] ? SPECS[sk.cls].name : CLASSES[sk.cls].name).toUpperCase() + ' CAN READ THIS', '#ff77a8'); return; }
   if (skRaw(id)) { toast('YOU ALREADY KNOW ' + sk.name.toUpperCase(), '#94b0c2'); return; }
   removeItem('book_' + id, 1); S.sp[id] = 1;
