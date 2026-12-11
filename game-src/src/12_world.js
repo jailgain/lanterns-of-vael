@@ -159,8 +159,15 @@ function updateMobs(dt) {
     tickEffects(m, dt); if (m.dead > 0 || m.remove) continue;
     if (m.appear > 0) { m.appear -= dt; continue; }
     if (m.boss) { bossUpdate(m, dt); continue; }
-    if (m.stun > 0) { m.stun -= dt; continue; }
-    if (m.air > 0) continue;   // knocked up: it can't act until it lands
+    if (m.stun > 0) { m.stun -= dt; m.leap = null; continue; }
+    if (m.air > 0) continue;
+    // a charger in mid-leap between levels (as Wild Boars do in MapleStory)
+    if (m.leap) {
+      const L = m.leap; L.t += dt; const k = Math.min(1, L.t / L.dur);
+      m.x = L.x0 + (L.x1 - L.x0) * k; m.y = L.y0 + (L.y1 - L.y0) * k - Math.sin(Math.PI * k) * L.arc;
+      if (k >= 1) { m.seg = L.seg; m.y = sy(L.seg, m.x); m.minX = L.seg.x1 + m.w / 2; m.maxX = L.seg.x2 - m.w / 2; m.leap = null; m.state = 'wander'; m.t = 0.4; }
+      continue;
+    }   // knocked up: it can't act until it lands
     const d = m.d, alive = P.ko <= 0;
     const traitMoved = d.trait && m.kb <= 0 && m.state !== 'tell' && m.state !== 'charge' && mobTrait(m, dt);
     const sameTier = m.seg && Math.abs(P.y - m.y) < 28 && P.x > m.seg.x1 - 10 && P.x < m.seg.x2 + 10 && alive;
@@ -186,6 +193,12 @@ function updateMobs(dt) {
       if (m.x <= m.minX || m.x >= m.maxX || m.t <= 0) { m.x = clamp(m.x, m.minX, m.maxX); m.state = 'wander'; m.cool = 2.4; m.t = 1; m.moving = false; }
     } else {
       let spd = d.speed;
+      // chargers jump up or down a level to reach you; everything else keeps to its platform
+      const pg = P.ground, dyL = m.y - P.y;
+      if (d.ai === 'charge' && m.seg && alive && !sameTier && m.cool <= 0 && P.onGround && pg && pg !== m.seg && !pg.slope && P.state !== 'climb' && Math.abs(dyL) > 24 && Math.abs(dyL) < 80 && Math.abs(P.x - m.x) < 150 && pg.x2 - pg.x1 > m.w + 20) {
+        const tx = clamp(P.x - Math.sign(P.x - m.x || 1) * 22, pg.x1 + m.w / 2 + 2, pg.x2 - m.w / 2 - 2);
+        m.leap = { t: 0, dur: 0.65, x0: m.x, y0: m.y, x1: tx, y1: pg.y, arc: Math.max(20, dyL + 18), seg: pg }; m.dir = tx > m.x ? 1 : -1; m.cool = 3; m.moving = false; continue;
+      }
       if ((d.ai === 'charge' || d.ai === 'lurk') && m.cool <= 0 && Math.abs(P.y - m.y) < 16 && sameTier && Math.abs(P.x - m.x) < (d.ai === 'lurk' ? 70 : 110)) { m.state = 'tell'; m.t = 0.55; m.dir = P.x > m.x ? 1 : -1; m.moving = false; }
       else if (m.aggro > 0 && sameTier) { m.dir = P.x > m.x ? 1 : -1; m.moving = Math.abs(P.x - m.x) > 4; spd *= 1.4; }
       else if (m.t <= 0) {
@@ -401,7 +414,8 @@ function shoot(kind, mult, opts = {}, copy) {
   const ranges = { stone: 75, arrow: 105, knife: 80, bolt: 55, ember: 90, chain: 80, star: 95 };
   const sp = speeds[kind];
   const slope = opts.vy !== undefined ? 0 : aimSlope(P.x, P.y - 13, P.face, opts.range || ranges[kind]);
-  projs.push({ owner: 'p', kind, x: P.x + P.face * 8, y: y + (copy ? -6 : 0), vx: P.face * sp / Math.hypot(1, slope), vy: opts.vy !== undefined ? opts.vy : sp * slope / Math.hypot(1, slope), life: (opts.range || ranges[kind]) / sp, mult, home: opts.home !== undefined ? opts.home : (kind === 'bolt' || kind === 'ember' || kind === 'chain'), hits: new Set(), chain: opts.chain || 0, pierce: !!opts.pierce, explode: opts.explode && Object.assign({ mult }, opts.explode), knock: opts.knock, ghost: !!copy, sk: opts.sk, maxHits: opts.maxHits || 0, preferMarked: !!opts.preferMarked });
+  // shots start inside the player's body, so a flier hovering on top of you can still be hit point-blank
+  projs.push({ owner: 'p', kind, x: P.x - P.face * 4, y: y + (copy ? -6 : 0), vx: P.face * sp / Math.hypot(1, slope), vy: opts.vy !== undefined ? opts.vy : sp * slope / Math.hypot(1, slope), life: ((opts.range || ranges[kind]) + 12) / sp, mult, home: opts.home !== undefined ? opts.home : (kind === 'bolt' || kind === 'ember' || kind === 'chain'), hits: new Set(), chain: opts.chain || 0, pierce: !!opts.pierce, explode: opts.explode && Object.assign({ mult }, opts.explode), knock: opts.knock, ghost: !!copy, sk: opts.sk, maxHits: opts.maxHits || 0, preferMarked: !!opts.preferMarked });
   if (!copy && ST.partner && (kind === 'star' || kind === 'knife')) after(0.08, () => shoot(kind, mult * ST.partner, opts, true));
   if (!copy && ST.partnerArrow && kind === 'arrow') after(0.1, () => shoot(kind, mult * ST.partnerArrow, opts, true));
 }
@@ -706,7 +720,8 @@ function updateProjs(dt) {
       for (const m of mobs) {
         if (m.dead || m.appear > 0 || b.hits.has(m)) continue;
         // short ground monsters get a taller hit box, so shots at chest height don't sail over them
-        const top = m.d.ai === 'float' ? m.y - m.h / 2 : m.y - Math.max(m.h, 18), bot = m.d.ai === 'float' ? m.y + m.h / 2 : m.y;
+        // small fliers (moths are 6px tall) get a 16px-tall box, as short ground monsters get 18
+        const fh = Math.max(m.h, 16) / 2, top = m.d.ai === 'float' ? m.y - fh : m.y - Math.max(m.h, 18), bot = m.d.ai === 'float' ? m.y + fh : m.y;
         if (Math.abs(b.x - m.x) < m.w / 2 + 3 && b.y > top - 3 && b.y < bot + 3) {
           b.hits.add(m);
           if (b.explode) { if (b.sk) { const ex = b.explode; let c = 0; for (const o of mobs.filter(o => !o.dead && o.appear <= 0 && Math.hypot(o.x - b.x, (o.d.ai === 'float' ? o.y : o.y - o.h / 2) - b.y) < ex.r + o.w / 2).sort((p, q) => Math.abs(p.x - b.x) - Math.abs(q.x - b.x))) { if (c++ >= ex.max) break; skillHit(o, b.sk, ex.mult); } fxArea(b.x, b.y, 0, 0, 0, null, ex.col); } else fxArea(b.x, b.y, b.explode.r, b.explode.mult, b.explode.max, null, b.explode.col); sfx.stomp(); b.life = 0; break; }

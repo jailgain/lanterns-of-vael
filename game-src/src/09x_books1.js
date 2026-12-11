@@ -75,11 +75,12 @@ function nova(id, r, n, col) {
   for (let i = 0; i < 26; i++) { const a = Math.random() * Math.PI * 2, d = Math.random() * r; parts.push({ x: P.x + Math.cos(a) * d, y: y + Math.sin(a) * d * 0.4, vx: Math.cos(a) * 40, vy: -20 - Math.random() * 30, t: 0, life: 0.5, col, g: 0 }); }
 }
 // arrows or stars falling on a stretch in front of you
+// the rain covers from just behind you to `reach` ahead (so monsters hovering on you are caught), nearest first
 function rain(id, reach, n, col) {
   const lv = skLv(id), sk = SKILLS[id];
-  const x0 = P.x + P.face * 16, x1 = P.x + P.face * (16 + reach), lo = Math.min(x0, x1), hi = Math.max(x0, x1), py = P.y;
+  const x0 = P.x - P.face * 8, x1 = P.x + P.face * (16 + reach), lo = Math.min(x0, x1), hi = Math.max(x0, x1), py = P.y;
   for (let i = 0; i < 16; i++) parts.push({ x: rnd(lo, hi), y: py - 90 - rnd(0, 40), vx: 0, vy: 380, t: 0, life: 0.3, col, g: 0, streak: true });
-  after(0.25, () => { let c = 0; for (const m of mobs) { if (c >= n) break; if (!m.dead && m.x > lo && m.x < hi && m.y > py - 80 && m.y < py + 40) { skillHit(m, id, sk.m(lv)); c++; } } });
+  after(0.25, () => { let c = 0; for (const m of mobs.slice().sort((a, b) => Math.abs(a.x - P.x) - Math.abs(b.x - P.x))) { if (c >= n) break; if (!m.dead && m.x > lo && m.x < hi && m.y > py - 80 && m.y < py + 40) { skillHit(m, id, sk.m(lv)); c++; } } });
 }
 function fire(id, kind, opts = {}) { shoot(kind, SKILLS[id].m(skLv(id)) * (opts.k || 1), Object.assign({ sk: id }, opts)); }
 function nearestAhead(range) {

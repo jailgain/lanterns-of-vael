@@ -9,9 +9,10 @@
 //  then one turns up in Vex's bazaar. Every ordinary monster drops loose pages (1 in 60), which pay for any skill;
 //  a copy of a book you know is worth 10 pages of that skill.
 // =====================================================================
-// kills a minute; glim per kill at monster level L; fallback share of kills that are the material's monster;
+// kills a minute (the balance bot in tests/p5_balance.py manages 30 to 45 on training grounds; 25 allows for a person
+// climbing, looting and pausing); glim per kill at monster level L; fallback share of kills that are the material's monster;
 // and how much of the material odds a real grind sees (calibrated from the scripted grind in tests/p3_economy.py)
-const INCOME = { kpm: 15, glimPerKill: L => 0.6 * L, matShare: 0.45, matSeen: 0.8 };
+const INCOME = { kpm: 25, glimPerKill: L => 0.6 * L, matShare: 0.45, matSeen: 0.8 };
 const RANK_MIN = r => r <= 4 ? 5 : r <= 7 ? 10 : 15;
 const RANK_PAGES = r => r <= 4 ? 1 : r <= 7 ? 2 : 4;
 const PAGE_CHANCE = 1 / 60, MON_BOOK_CHANCE = 1 / 1000, RARE_BOOK_CHANCE = 1 / 50, BOSS_BOOK_CHANCE = 1 / 10, BAZAAR_BOOK_CHANCE = 0.25;
