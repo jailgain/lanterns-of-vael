@@ -34,7 +34,7 @@ function tabs(list, cur, act) { return h('div', 'class="tabs"', list.map(([k, l]
 
 // ---------------------------------------------------------------- dialogue
 // until the weapon masters' quests arrive (beta phase 4), meeting any of them teaches the second weapon slot
-function openDialog(npcId) { questTalk(npcId); const first = WEAPON_MASTERS.includes(npcId) && (S.wslots || 1) < 2; if (first) grantSlot2(npcId); openPanel('dialog', first ? { npc: npcId, say: 'A climber with one weapon has one answer to every problem. Carry two. Swap without thinking, and let the first swing of the second weapon land while they are still looking at the first.' } : { npc: npcId }); }
+function openDialog(npcId) { questTalk(npcId); openPanel('dialog', { npc: npcId }); }
 const PANELS = {};
 PANELS.dialog = o => {
   const n = NPCS[o.npc];

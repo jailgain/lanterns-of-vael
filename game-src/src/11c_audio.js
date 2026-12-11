@@ -109,13 +109,29 @@ const SONGS = {
   weep:    { bpm: 68, root: 55, scale: 'minor', prog: [0, 5, 0, 6, 3, 5, 4, 4], drums: null, lead: 'bell', seed: 61 },
   ash:     { bpm: 100, root: 50, scale: 'phryg', prog: [0, 1, 0, 6, 0, 1, 3, 6], drums: 'drive', lead: 'pulse', seed: 84 },
   deep:    { bpm: 72, root: 53, scale: 'minor', prog: [0, 3, 5, 4, 0, 3, 6, 4], drums: null, lead: 'flute', seed: 93 },
-  belfry:  { bpm: 80, root: 56, scale: 'minor', prog: [0, 5, 3, 6, 0, 5, 4, 4], drums: 'soft', lead: 'bell', seed: 77 }
+  belfry:  { bpm: 80, root: 56, scale: 'minor', prog: [0, 5, 3, 6, 0, 5, 4, 4], drums: 'soft', lead: 'bell', seed: 77 },
+  // hand-written: each melody is 8 bars of [step, length, scale degree] (degree 7 is the octave above the root)
+  title:   { bpm: 84, root: 62, scale: 'major', prog: [0, 4, 5, 3, 0, 4, 3, 4], drums: null, lead: 'bell', seed: 1, mel: [
+    [[0, 4, 7], [4, 4, 9], [8, 4, 11], [12, 4, 9]], [[0, 6, 8], [6, 2, 7], [8, 8, 4]],
+    [[0, 4, 5], [4, 4, 7], [8, 4, 9], [12, 4, 12]], [[0, 8, 10], [8, 4, 9], [12, 4, 8]],
+    [[0, 4, 9], [4, 2, 10], [6, 2, 11], [8, 8, 14]], [[0, 4, 13], [4, 4, 11], [8, 8, 8]],
+    [[0, 4, 10], [4, 4, 12], [8, 4, 10], [12, 4, 8]], [[0, 8, 8], [8, 4, 6], [12, 4, 4]]] },
+  mossback: { bpm: 132, root: 52, scale: 'minor', prog: [0, 0, 5, 6, 0, 0, 3, 4], drums: 'drive', lead: 'flute', seed: 2, mel: [
+    [[0, 2, 7], [2, 2, 7], [4, 2, 9], [6, 2, 7], [8, 2, 11], [10, 2, 9], [12, 4, 7]], [[0, 2, 7], [2, 2, 7], [4, 2, 9], [6, 2, 7], [8, 4, 12], [12, 4, 11]],
+    [[0, 4, 12], [4, 4, 10], [8, 4, 9], [12, 4, 7]], [[0, 4, 13], [4, 4, 11], [8, 8, 8]],
+    [[0, 2, 7], [2, 2, 7], [4, 2, 9], [6, 2, 7], [8, 2, 11], [10, 2, 9], [12, 4, 7]], [[0, 2, 7], [2, 2, 9], [4, 2, 11], [6, 2, 12], [8, 8, 14]],
+    [[0, 4, 10], [4, 4, 12], [8, 4, 14], [12, 4, 12]], [[0, 4, 11], [4, 4, 8], [8, 8, 6]]] },
+  gatewarden: { bpm: 148, root: 52, scale: 'phryg', prog: [0, 1, 0, 6, 0, 1, 3, 6], drums: 'boss', lead: 'pulse', seed: 3, mel: [
+    [[0, 3, 7], [3, 3, 8], [6, 2, 7], [8, 4, 11], [12, 4, 10]], [[0, 3, 8], [3, 3, 10], [6, 2, 12], [8, 8, 11]],
+    [[0, 2, 14], [2, 2, 12], [4, 2, 11], [6, 2, 10], [8, 4, 8], [12, 4, 7]], [[0, 8, 6], [8, 4, 8], [12, 4, 10]],
+    [[0, 3, 7], [3, 3, 8], [6, 2, 7], [8, 4, 11], [12, 4, 10]], [[0, 3, 8], [3, 3, 10], [6, 2, 12], [8, 4, 13], [12, 4, 15]],
+    [[0, 4, 14], [4, 4, 12], [8, 4, 10], [12, 4, 9]], [[0, 12, 6], [12, 4, 4]]] }
 };
 const THEME_SONG = { beach: 'shore', meadow: 'kettle', forest: 'hollow', cliffs: 'crag', lake: 'lumen', harbour: 'salt', outskirts: 'thorn', pond: 'pond', roots: 'roots',
   gloam: 'gloam', canopy: 'canopy', ember: 'ember', mire: 'mire', mireTown: 'mireTown', weep: 'weep', ash: 'ash', deep: 'deep', belfry: 'belfry' };
 function songFor(m) {
   if (!m) return null;
-  if (m.kind === 'boss') return 'boss';
+  if (m.kind === 'boss') return m.id === 'p4' ? 'mossback' : m.id === 'r7' ? 'gatewarden' : 'boss';
   if (m.theme === 'meadow' && m.kind !== 'town') return 'thorn';
   return THEME_SONG[m.theme] || (m.kind === 'town' ? 'kettle' : 'thorn');
 }
@@ -129,6 +145,7 @@ function compose(def) {
   const r = mrng(def.seed), sc = SCALES[def.scale];
   const deg = d => def.root + 12 * Math.floor(d / 7) + sc[((d % 7) + 7) % 7];
   const chordDegs = b => { const c = def.prog[b % def.prog.length]; return [c, c + 2, c + 4]; };
+  if (def.mel) return { mel: def.mel.map(bar => bar.map(([st, len, d]) => ({ st, len, d }))), deg, chordDegs };
   // melody in scale degrees, centred an octave and a bit above the root
   let cur = 7 + 2;
   const bar = (b, rh) => {
@@ -199,4 +216,4 @@ function playMusic(id) {
   MUS.gain = AC.createGain(); MUS.gain.gain.setValueAtTime(0.0001, AC.currentTime); MUS.gain.gain.setTargetAtTime(1, AC.currentTime + 0.3, 0.5); MUS.gain.connect(BUS.music);
   if (!MUS.timer) MUS.timer = setInterval(musicTick, 40);
 }
-function musicForMap() { if (typeof M !== 'undefined' && M && screen === 'play') playMusic(songFor(M)); }
+function musicForMap() { if (typeof M !== 'undefined' && M && screen === 'play') playMusic(songFor(M)); else if (screen === 'start') playMusic('title'); }

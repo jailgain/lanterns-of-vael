@@ -457,6 +457,8 @@ function hitMob(m, mult, isDash) {
   let d = st.maxHit * mult * rnd(0.8, 1);
   const crit = P.forceCrit || Math.random() * 100 < st.crit;
   if (crit) d *= st.critDmg;
+  if (P.drawWin > 0) tutFlag('tut_draw');
+  if (m.fxBy && m.fxBy !== curW() && effectsOn(m).length) tutFlag('tut_payoff');
   if (m.mark) d *= 1 + m.mark.pct;
   if (m.stun > 0 && st.vsStun) d *= 1 + st.vsStun / 100;
   d *= 1 + chainBonus();
@@ -603,7 +605,7 @@ function updatePlayer(dt) {
   // Leap Strike lands
   if (p.leap && p.onGround && p.state !== 'climb') { const id = p.leap.sk; p.leap = null; nova(id, 44, 5, '#c28569'); shake = 3; sfx.stomp(); }
   p.invuln = Math.max(0, p.invuln - dt); p.stun = Math.max(0, p.stun - dt); p.dropT = Math.max(0, p.dropT - dt);
-  p.drawCd = Math.max(0, p.drawCd - dt); p.swapT = Math.max(0, p.swapT - dt);
+  p.drawCd = Math.max(0, p.drawCd - dt); p.swapT = Math.max(0, p.swapT - dt); p.drawWin = Math.max(0, (p.drawWin || 0) - dt);
   if (p.chain) { p.chain.t -= dt; if (p.chain.t <= 0) p.chain = null; }
   p.coyote = Math.max(0, p.coyote - dt); p.jumpBuf = Math.max(0, p.jumpBuf - dt); p.potCd = Math.max(0, p.potCd - dt);
   if (p.noMpT) p.noMpT -= dt;

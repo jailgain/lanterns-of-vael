@@ -66,7 +66,7 @@ function bookSources(id) {
   const out = [];
   for (const m in MON_BOOKS) if (MON_BOOKS[m].includes(id)) out.push(MON[m].name + ' (rare)');
   for (const m in RARE_BOOKS) if (RARE_BOOKS[m].includes(id)) out.push(MON[m].name + ' (1 in 50)');
-  for (const q in QUEST_BOOKS) if (QUEST_BOOKS[q] === id && QUESTS[q]) out.push('the quest ' + QUESTS[q].name);
+  for (const q in QUESTS) { const Q0 = QUESTS[q]; if (!Q0.locked && Q0.reward && (Q0.reward.items || []).some(([i]) => i === 'book_' + id)) out.push('the quest ' + Q0.name); }
   return out;
 }
 function dropBook(id, m, by, why) {

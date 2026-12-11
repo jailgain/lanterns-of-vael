@@ -158,6 +158,7 @@ function questAvailable(q) {
   if (q.pre.some(p => !questDone(p))) return false;
   if (q.cls && q.cls !== S.cls) return false;
   if (q.locked) return false;
+  if (q.preAny && !q.preAny.some(p => questDone(p))) return false;
   return S.lvl >= q.lvl;
 }
 function goalMet(q, g, i) {

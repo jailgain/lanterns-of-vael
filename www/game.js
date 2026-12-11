@@ -2266,7 +2266,7 @@ function swapWeapon() {
   burst(P.x, P.y - 12, 10, WTYPES[to].col[1], 40, 0.4, 0);
   // the draw strike: the new weapon's basic attack, harder and free, once a second
   if (P.drawCd <= 0 && P.ko <= 0 && P.stun <= 0 && P.state !== 'climb') {
-    P.drawCd = DRAW_CD; P.atkT = 0; startAtk('basic'); P.atkDraw = true;
+    P.drawCd = DRAW_CD; P.atkT = 0; startAtk('basic'); P.atkDraw = true; P.drawWin = 0.6;
     chainLink(to, false);
   }
   return true;
@@ -2355,6 +2355,7 @@ function skillHit(m, id, mult) {
   if (has && sk.cash === 'burn' && sk.detonate) consumeEffect(m, 'burn');
   if (has && sk.spread) for (const o of mobs) if (!o.dead && o !== m && Math.abs(o.x - m.x) < 70 && !o.burn) applyEffect(o, 'burn', { mult: 0.4 * sk.m(lv) });
   const fx = sk.apply || (lv >= 10 && sk.r10fx) || (lv >= 10 && sk.role === 'movement' ? WEAPON_FX[sk.w] : null);
+  if (fx && !m.dead && sk.apply) { tutFlag('tut_setup'); m.fxBy = sk.w; }
   if (fx && !m.dead) applyEffect(m, fx, { t: fx === 'stun' ? (sk.stunT || 1.75) * sk.efT(lv) : fx === 'mark' ? 20 * sk.efT(lv) : undefined, mult: fx === 'burn' ? (sk.burnMult || 0.5) * sk.m(lv) * ((100 + (ST.burnPct || 0)) / 100) : undefined });
   return true;
 }
@@ -2547,7 +2548,7 @@ function bookSources(id) {
   const out = [];
   for (const m in MON_BOOKS) if (MON_BOOKS[m].includes(id)) out.push(MON[m].name + ' (rare)');
   for (const m in RARE_BOOKS) if (RARE_BOOKS[m].includes(id)) out.push(MON[m].name + ' (1 in 50)');
-  for (const q in QUEST_BOOKS) if (QUEST_BOOKS[q] === id && QUESTS[q]) out.push('the quest ' + QUESTS[q].name);
+  for (const q in QUESTS) { const Q0 = QUESTS[q]; if (!Q0.locked && Q0.reward && (Q0.reward.items || []).some(([i]) => i === 'book_' + id)) out.push('the quest ' + Q0.name); }
   return out;
 }
 function dropBook(id, m, by, why) {
@@ -2570,6 +2571,49 @@ function economyOnKill(m, by) {
 
 // ---------------------------------------------------------------- the session overlay's other rates
 function rateOf(list) { const win = Math.min(300, SESSION.t), from = SESSION.t - 300; while (list.length && list[0][0] < from) list.shift(); const sum = list.reduce((a, e) => a + e[1], 0); return win > 20 ? sum / win * 60 : 0; }
+
+// =====================================================================
+//  the floor 1 story without classes (beta phase 4)
+//  The castaway starts with a driftwood club (sword and shield family) and learns Cleave from Brannoch.
+//  The four masters each teach their weapons: a quest gives a starter weapon and the first two books
+//  (main attack and opener) for each weapon they teach, in any order. The first one you finish also
+//  teaches you to carry a second weapon. Then Odile in Kettle Cross teaches the combo: set up, swap, pay off.
+// =====================================================================
+for (const id in QUESTS) if (/^(vanguard|arcanist|ranger|shade)_\d$/.test(id)) QUESTS[id].locked = true;
+QUESTS.m2.reward.items = (QUESTS.m2.reward.items || []).concat([['book_sw_cleave', 1]]);
+QUESTS.m2.done += ' And take this: an old book on fighting with a club. Cleave, it says. Read it.';
+NPCS.odile.shop = (NPCS.odile.shop || []).filter(x => !x.startsWith('book_'));
+NPCS.nell.role = 'Master of daggers and stars';
+NPCS.ysolde.role = 'Master of sword, shield and greatsword';
+
+const MASTER_WEAPONS = { ysolde: ['sword', 'greatsword'], sorrel: ['staff'], rue: ['bow'], nell: ['daggers', 'stars'] };
+const FIRST_BOOKS = { sword: ['sw_cleave', 'sw_bash'], greatsword: ['gs_swing', 'gs_quake'], staff: ['st_orb', 'st_ember'], bow: ['bw_twin', 'bw_pierce'], daggers: ['dg_fang', 'dg_mark'], stars: ['sr_volley', 'sr_trick'] };
+const MASTER_QUESTS = {
+  ysolde: ['Steel and Shield', 'beetle', 'Two ways to fight up close: behind a shield, or behind something very heavy. Show me you can take a hit first. The rustbeetles on the scree will do.', 'You stood your ground. Here: a sword and shield, a greatsword, and the first two lessons for each. Practise both.'],
+  sorrel: ['The Staff and the Spark', 'wisp', 'A staff is a lantern you can throw. The wisplings by the lake are made of the same light. Put a few of them out, gently.', 'Good. Your light holds. Take this staff and these two books. Light, then fire.'],
+  rue: ['The Long Draw', 'cap', 'A bow keeps the fight far away from you. The cap shrooms in the hollow hop, so they are good practice. Ten of them.', 'Not bad for a castaway. The bow is yours, and two lessons with it. Mark your target, then let fly.'],
+  nell: ['Quick Hands', 'rat', 'Daggers up close, stars from afar, and never stand still. The dock rats are quick. Be quicker.', 'Ha. You\'ll do. A pair of daggers, a pouch of stars, and two lessons each.']
+};
+for (const n in MASTER_QUESTS) {
+  const [name, mon, text, done] = MASTER_QUESTS[n];
+  const items = []; for (const w of MASTER_WEAPONS[n]) { items.push([w + '_1', 1]); for (const b of FIRST_BOOKS[w]) items.push(['book_' + b, 1]); }
+  Q('w_' + n, { giver: n, name, lvl: 5, text, done, goal: [{ kill: mon, n: 10 }], reward: { xpf: 0.5, glim: 150, items }, master: true });
+}
+// the combo lesson, from Odile once you've finished any master's quest
+Q('w_combo', { giver: 'odile', name: 'Set Up, Pay Off', lvl: 6, preAny: Object.keys(MASTER_QUESTS).map(n => 'w_' + n),
+  text: 'Two weapons are only twice as good if you use them together. Open with one: stun it, mark it, burn it, knock it up. Swap while it reels, and the first swing of the second weapon lands for free. Then finish it with that weapon. Go and do it, then tell me how it felt.',
+  done: 'There. That is the whole trick, and it never stops being useful. Take this: it pays you a little extra every time you do it.',
+  goal: [{ flag: 'tut_setup', label: 'Put an effect on an enemy with an opener' }, { flag: 'tut_draw', label: 'Swap weapons next to an enemy (a draw strike)' }, { flag: 'tut_payoff', label: 'Hit the affected enemy with your other weapon' }],
+  reward: { xpf: 0.6, glim: 200, items: [['book_opportunist', 1], ['loose_page', 5]] } });
+// these are floor 1 quests, though they are defined after floor 2's (18_beta.js locks everything else)
+for (const id of Object.keys(MASTER_QUESTS).map(n => 'w_' + n).concat(['w_combo'])) F1_QUESTS.add(id);
+QUEST_BOOKS.s_brakka = 'dg_mast';
+{ const r = QUESTS.s_brakka.reward; r.items = r.items.filter(([i]) => i !== 'book_opportunist').concat([['book_dg_mast', 1]]); }
+// the second weapon slot comes with the first master's quest
+const _turnIn = turnIn;
+turnIn = function (id) { _turnIn(id); if (QUESTS[id] && QUESTS[id].master && (S.wslots || 1) < 2) after(1.2, () => grantSlot2(id.slice(2))); };
+// tutorial flags, set only while the lesson is active
+function tutFlag(k) { if (!S.flags[k] && questActive('w_combo')) { S.flags[k] = true; toast('LESSON: ' + { tut_setup: 'SET UP', tut_draw: 'DRAW STRIKE', tut_payoff: 'PAY OFF' }[k], '#a7f070'); } }
 
 // =====================================================================
 //  persistent state: character, stats, inventory, quests, saving
@@ -2731,6 +2775,7 @@ function questAvailable(q) {
   if (q.pre.some(p => !questDone(p))) return false;
   if (q.cls && q.cls !== S.cls) return false;
   if (q.locked) return false;
+  if (q.preAny && !q.preAny.some(p => questDone(p))) return false;
   return S.lvl >= q.lvl;
 }
 function goalMet(q, g, i) {
@@ -3183,13 +3228,29 @@ const SONGS = {
   weep:    { bpm: 68, root: 55, scale: 'minor', prog: [0, 5, 0, 6, 3, 5, 4, 4], drums: null, lead: 'bell', seed: 61 },
   ash:     { bpm: 100, root: 50, scale: 'phryg', prog: [0, 1, 0, 6, 0, 1, 3, 6], drums: 'drive', lead: 'pulse', seed: 84 },
   deep:    { bpm: 72, root: 53, scale: 'minor', prog: [0, 3, 5, 4, 0, 3, 6, 4], drums: null, lead: 'flute', seed: 93 },
-  belfry:  { bpm: 80, root: 56, scale: 'minor', prog: [0, 5, 3, 6, 0, 5, 4, 4], drums: 'soft', lead: 'bell', seed: 77 }
+  belfry:  { bpm: 80, root: 56, scale: 'minor', prog: [0, 5, 3, 6, 0, 5, 4, 4], drums: 'soft', lead: 'bell', seed: 77 },
+  // hand-written: each melody is 8 bars of [step, length, scale degree] (degree 7 is the octave above the root)
+  title:   { bpm: 84, root: 62, scale: 'major', prog: [0, 4, 5, 3, 0, 4, 3, 4], drums: null, lead: 'bell', seed: 1, mel: [
+    [[0, 4, 7], [4, 4, 9], [8, 4, 11], [12, 4, 9]], [[0, 6, 8], [6, 2, 7], [8, 8, 4]],
+    [[0, 4, 5], [4, 4, 7], [8, 4, 9], [12, 4, 12]], [[0, 8, 10], [8, 4, 9], [12, 4, 8]],
+    [[0, 4, 9], [4, 2, 10], [6, 2, 11], [8, 8, 14]], [[0, 4, 13], [4, 4, 11], [8, 8, 8]],
+    [[0, 4, 10], [4, 4, 12], [8, 4, 10], [12, 4, 8]], [[0, 8, 8], [8, 4, 6], [12, 4, 4]]] },
+  mossback: { bpm: 132, root: 52, scale: 'minor', prog: [0, 0, 5, 6, 0, 0, 3, 4], drums: 'drive', lead: 'flute', seed: 2, mel: [
+    [[0, 2, 7], [2, 2, 7], [4, 2, 9], [6, 2, 7], [8, 2, 11], [10, 2, 9], [12, 4, 7]], [[0, 2, 7], [2, 2, 7], [4, 2, 9], [6, 2, 7], [8, 4, 12], [12, 4, 11]],
+    [[0, 4, 12], [4, 4, 10], [8, 4, 9], [12, 4, 7]], [[0, 4, 13], [4, 4, 11], [8, 8, 8]],
+    [[0, 2, 7], [2, 2, 7], [4, 2, 9], [6, 2, 7], [8, 2, 11], [10, 2, 9], [12, 4, 7]], [[0, 2, 7], [2, 2, 9], [4, 2, 11], [6, 2, 12], [8, 8, 14]],
+    [[0, 4, 10], [4, 4, 12], [8, 4, 14], [12, 4, 12]], [[0, 4, 11], [4, 4, 8], [8, 8, 6]]] },
+  gatewarden: { bpm: 148, root: 52, scale: 'phryg', prog: [0, 1, 0, 6, 0, 1, 3, 6], drums: 'boss', lead: 'pulse', seed: 3, mel: [
+    [[0, 3, 7], [3, 3, 8], [6, 2, 7], [8, 4, 11], [12, 4, 10]], [[0, 3, 8], [3, 3, 10], [6, 2, 12], [8, 8, 11]],
+    [[0, 2, 14], [2, 2, 12], [4, 2, 11], [6, 2, 10], [8, 4, 8], [12, 4, 7]], [[0, 8, 6], [8, 4, 8], [12, 4, 10]],
+    [[0, 3, 7], [3, 3, 8], [6, 2, 7], [8, 4, 11], [12, 4, 10]], [[0, 3, 8], [3, 3, 10], [6, 2, 12], [8, 4, 13], [12, 4, 15]],
+    [[0, 4, 14], [4, 4, 12], [8, 4, 10], [12, 4, 9]], [[0, 12, 6], [12, 4, 4]]] }
 };
 const THEME_SONG = { beach: 'shore', meadow: 'kettle', forest: 'hollow', cliffs: 'crag', lake: 'lumen', harbour: 'salt', outskirts: 'thorn', pond: 'pond', roots: 'roots',
   gloam: 'gloam', canopy: 'canopy', ember: 'ember', mire: 'mire', mireTown: 'mireTown', weep: 'weep', ash: 'ash', deep: 'deep', belfry: 'belfry' };
 function songFor(m) {
   if (!m) return null;
-  if (m.kind === 'boss') return 'boss';
+  if (m.kind === 'boss') return m.id === 'p4' ? 'mossback' : m.id === 'r7' ? 'gatewarden' : 'boss';
   if (m.theme === 'meadow' && m.kind !== 'town') return 'thorn';
   return THEME_SONG[m.theme] || (m.kind === 'town' ? 'kettle' : 'thorn');
 }
@@ -3203,6 +3264,7 @@ function compose(def) {
   const r = mrng(def.seed), sc = SCALES[def.scale];
   const deg = d => def.root + 12 * Math.floor(d / 7) + sc[((d % 7) + 7) % 7];
   const chordDegs = b => { const c = def.prog[b % def.prog.length]; return [c, c + 2, c + 4]; };
+  if (def.mel) return { mel: def.mel.map(bar => bar.map(([st, len, d]) => ({ st, len, d }))), deg, chordDegs };
   // melody in scale degrees, centred an octave and a bit above the root
   let cur = 7 + 2;
   const bar = (b, rh) => {
@@ -3273,7 +3335,7 @@ function playMusic(id) {
   MUS.gain = AC.createGain(); MUS.gain.gain.setValueAtTime(0.0001, AC.currentTime); MUS.gain.gain.setTargetAtTime(1, AC.currentTime + 0.3, 0.5); MUS.gain.connect(BUS.music);
   if (!MUS.timer) MUS.timer = setInterval(musicTick, 40);
 }
-function musicForMap() { if (typeof M !== 'undefined' && M && screen === 'play') playMusic(songFor(M)); }
+function musicForMap() { if (typeof M !== 'undefined' && M && screen === 'play') playMusic(songFor(M)); else if (screen === 'start') playMusic('title'); }
 
 // =====================================================================
 //  the world at runtime: current map, player, monsters, loot, combat
@@ -3734,6 +3796,8 @@ function hitMob(m, mult, isDash) {
   let d = st.maxHit * mult * rnd(0.8, 1);
   const crit = P.forceCrit || Math.random() * 100 < st.crit;
   if (crit) d *= st.critDmg;
+  if (P.drawWin > 0) tutFlag('tut_draw');
+  if (m.fxBy && m.fxBy !== curW() && effectsOn(m).length) tutFlag('tut_payoff');
   if (m.mark) d *= 1 + m.mark.pct;
   if (m.stun > 0 && st.vsStun) d *= 1 + st.vsStun / 100;
   d *= 1 + chainBonus();
@@ -3880,7 +3944,7 @@ function updatePlayer(dt) {
   // Leap Strike lands
   if (p.leap && p.onGround && p.state !== 'climb') { const id = p.leap.sk; p.leap = null; nova(id, 44, 5, '#c28569'); shake = 3; sfx.stomp(); }
   p.invuln = Math.max(0, p.invuln - dt); p.stun = Math.max(0, p.stun - dt); p.dropT = Math.max(0, p.dropT - dt);
-  p.drawCd = Math.max(0, p.drawCd - dt); p.swapT = Math.max(0, p.swapT - dt);
+  p.drawCd = Math.max(0, p.drawCd - dt); p.swapT = Math.max(0, p.swapT - dt); p.drawWin = Math.max(0, (p.drawWin || 0) - dt);
   if (p.chain) { p.chain.t -= dt; if (p.chain.t <= 0) p.chain = null; }
   p.coyote = Math.max(0, p.coyote - dt); p.jumpBuf = Math.max(0, p.jumpBuf - dt); p.potCd = Math.max(0, p.potCd - dt);
   if (p.noMpT) p.noMpT -= dt;
@@ -5061,7 +5125,7 @@ function tabs(list, cur, act) { return h('div', 'class="tabs"', list.map(([k, l]
 
 // ---------------------------------------------------------------- dialogue
 // until the weapon masters' quests arrive (beta phase 4), meeting any of them teaches the second weapon slot
-function openDialog(npcId) { questTalk(npcId); const first = WEAPON_MASTERS.includes(npcId) && (S.wslots || 1) < 2; if (first) grantSlot2(npcId); openPanel('dialog', first ? { npc: npcId, say: 'A climber with one weapon has one answer to every problem. Carry two. Swap without thinking, and let the first swing of the second weapon land while they are still looking at the first.' } : { npc: npcId }); }
+function openDialog(npcId) { questTalk(npcId); openPanel('dialog', { npc: npcId }); }
 const PANELS = {};
 PANELS.dialog = o => {
   const n = NPCS[o.npc];

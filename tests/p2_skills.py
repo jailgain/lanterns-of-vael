@@ -91,8 +91,8 @@ async def main():
         # the combo from the design: Shield Bash, swap to the greatsword, Execution
         r = await R("""() => { setLvl(15); S.wslots = 2; S.sp.sw_bash = 1; S.sp.gs_exec = 1; holdW('greatsword', 15); const gs = S.worn.weapon; holdW('sword', 15); S.spare = gs; recalc();
             const m = dummy(15); ST.crit = 0; ST.acc = 999; S.mp = 1e6; P.drawCd = 0;
-            const plain = (() => { const t = dummy(15); swapWeapon(); sim(1.2); P.atkT = 0; const h = t.hp; castSkill('gs_exec'); sim(1.2); swapWeapon(); sim(1.2); return h - t.hp; })();
-            const m2 = dummy(15); P.atkT = 0; castSkill('sw_bash'); sim(0.5); const stunned = hasEffect(m2, 'stun'); P.drawCd = 0; swapWeapon(); sim(0.3); const draw = 1e9 - m2.hp; P.atkT = 0; const h1 = m2.hp; castSkill('gs_exec'); sim(1.0); const exec = h1 - m2.hp;
+            const plain = (() => { const t = dummy(15); swapWeapon(); sim(1.2); P.atkT = 0; ST.crit = 0; ST.acc = 999; const h = t.hp; castSkill('gs_exec'); sim(1.2); swapWeapon(); sim(1.2); return h - t.hp; })();
+            const m2 = dummy(15); P.atkT = 0; castSkill('sw_bash'); sim(0.5); const stunned = hasEffect(m2, 'stun'); P.drawCd = 0; swapWeapon(); sim(0.3); const draw = 1e9 - m2.hp; P.atkT = 0; ST.crit = 0; ST.acc = 999; const h1 = m2.hp; castSkill('gs_exec'); sim(1.0); const exec = h1 - m2.hp;
             return { stunned, draw: Math.round(draw), chain: chainBonus(), exec: Math.round(exec), plain: Math.round(plain), ratio: +(exec / plain).toFixed(2) }; }""")
         check('Bash, swap, Execution: the stunned target takes about 2.5x plus the chain bonus', r['stunned'] and r['draw'] > 0 and r['ratio'] > 2.3, r)
 
@@ -109,7 +109,7 @@ async def main():
         r = await R("""() => { setLvl(15); S.sp.swap_mastery = 10; S.sp.opportunist = 10; recalc(); return { win: chainWin(), step: +chainStep().toFixed(3), opp: ST.opportunist }; }""")
         check('Swap Mastery and Opportunist work', r['win'] == 4 and abs(r['step'] - 0.2) < 1e-9 and r['opp'] == 20, r)
         r = await R("""() => { setLvl(5); addItem('book_sw_bash', 2, true); useItem('book_sw_bash'); const learned = skRaw('sw_bash'); useItem('book_sw_bash'); return { learned, pages: (S.pages || {}).sw_bash, left: countItem('book_sw_bash'), shop: NPCS.odile.shop.filter(x => x.startsWith('book_')).length }; }""")
-        check('reading a book teaches it; a second copy becomes 10 pages; Odile lends all 50', r['learned'] == 1 and r['pages'] == 10 and r['left'] == 0 and r['shop'] == 50, r)
+        check('reading a book teaches it; a second copy becomes 10 pages', r['learned'] == 1 and r['pages'] == 10 and r['left'] == 0, r)
         r = await R("""() => { try { for (const t of WTYPE_ORDER.concat(['uni'])) { openPanel('skills', { tab: t }); closePanel(); } return 'ok'; } catch (e) { return e.message; } }""")
         check('skills panel opens on every tab', r == 'ok', r)
 

@@ -45,8 +45,8 @@ async def main():
         check('daggers kill a monster', r['k1'] > r['k0'], r)
 
         # slot 2 from a weapon master, swap, draw strike, chain
-        r = await R("""() => { const before = S.wslots; openDialog('rue'); const say = UIBODY.innerText.slice(0,80); closePanel(); return {before, after: S.wslots, say}; }""")
-        check('meeting a weapon master gives slot 2', r['before'] == 1 and r['after'] == 2, r)
+        r = await R("""() => { const before = S.wslots; acceptQuest('w_rue'); turnIn('w_rue'); sim(1.5); return {before, after: S.wslots}; }""")
+        check("a weapon master's quest gives slot 2", r['before'] == 1 and r['after'] == 2, r)
         r = await R("""() => { const sw = give('sword_10'); wear(sw.uid); const st = give('staff_10'); wearSpare(st.uid); recalc();
             const m = dummy(1e7); ST.acc = 999; sim(1.2);
             const h0 = m.hp; const ok = swapWeapon(); const w1 = curW(); sim(0.6); const draw = h0 - m.hp;

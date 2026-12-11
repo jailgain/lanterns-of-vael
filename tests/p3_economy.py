@@ -55,7 +55,7 @@ async def main():
             info = await R("""([id, rank]) => { const c = trainCost(id, rank); const mat = c.mats[0][0];
                 const maps = [matHome(mat).map];
                 return { c, mat, map: maps[0] }; }""", [sid, rank])
-            g = await R(GRIND, [info['map'], L, 15 * 60])
+            g = await R(GRIND, [info['map'], L, 15 * 150])
             per = {'glim': g['glim'] / g['kills'] * 15, 'mat': g['mats'].get(info['mat'], 0) / g['kills'] * 15, 'fine': g['mats'].get(info['mat'] + '_fine', 0) / g['kills'] * 15, 'pages': g['pages'] / g['kills'] * 15}
             c = info['c']
             need = {'glim': c['glim'] / per['glim'], 'mat': c['mats'][0][1] / max(per['mat'], 1e-9), 'pages': c['pages'] / max(per['pages'], 1e-9)}

@@ -59,6 +59,7 @@ function skillHit(m, id, mult) {
   if (has && sk.cash === 'burn' && sk.detonate) consumeEffect(m, 'burn');
   if (has && sk.spread) for (const o of mobs) if (!o.dead && o !== m && Math.abs(o.x - m.x) < 70 && !o.burn) applyEffect(o, 'burn', { mult: 0.4 * sk.m(lv) });
   const fx = sk.apply || (lv >= 10 && sk.r10fx) || (lv >= 10 && sk.role === 'movement' ? WEAPON_FX[sk.w] : null);
+  if (fx && !m.dead && sk.apply) { tutFlag('tut_setup'); m.fxBy = sk.w; }
   if (fx && !m.dead) applyEffect(m, fx, { t: fx === 'stun' ? (sk.stunT || 1.75) * sk.efT(lv) : fx === 'mark' ? 20 * sk.efT(lv) : undefined, mult: fx === 'burn' ? (sk.burnMult || 0.5) * sk.m(lv) * ((100 + (ST.burnPct || 0)) / 100) : undefined });
   return true;
 }

@@ -90,7 +90,7 @@ function swapWeapon() {
   burst(P.x, P.y - 12, 10, WTYPES[to].col[1], 40, 0.4, 0);
   // the draw strike: the new weapon's basic attack, harder and free, once a second
   if (P.drawCd <= 0 && P.ko <= 0 && P.stun <= 0 && P.state !== 'climb') {
-    P.drawCd = DRAW_CD; P.atkT = 0; startAtk('basic'); P.atkDraw = true;
+    P.drawCd = DRAW_CD; P.atkT = 0; startAtk('basic'); P.atkDraw = true; P.drawWin = 0.6;
     chainLink(to, false);
   }
   return true;
