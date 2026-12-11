@@ -526,7 +526,8 @@ function killMob(m) {
     toast(d.name.toUpperCase() + ' DEFEATED', '#ffcd75'); shake = 8;
     burst(m.x, m.y - 30, 60, '#ffcd75', 140, 1.2, 100);
   }
-  if (d.rare) { log(d.name + ' bursts into a shower of glim!', '#ff77a8'); if (typeof bookDrop === 'function') bookDrop(m, by); }
+  if (d.rare) log(d.name + ' bursts into a shower of glim!', '#ff77a8');
+  economyOnKill(m, by);
   save();
 }
 function relicDrop(m, by) {
@@ -736,8 +737,8 @@ function updateItems(dt) {
     if (mg && it.t > 0.35 && P.ko <= 0 && Math.hypot(it.x - P.x, it.y - P.y) < mg) { const a = Math.atan2(P.y - 10 - it.y, P.x - it.x); it.x += Math.cos(a) * 160 * dt; it.y += Math.sin(a) * 160 * dt; it.settled = true; }
     if (it.t > 0.35 && P.ko <= 0 && Math.abs(it.x - P.x) < 12 && it.y > P.y - 28 && it.y < P.y + 4) {
       it.gone = true;
-      if (it.id === 'glim') { S.glim += it.val; sfx.coin(); num(it.x, it.y - 10, '+' + it.val, 'coin'); }
-      else { addItem(it.id, 1, false, it.grade); sfx.coin(); }
+      if (it.id === 'glim') { S.glim += it.val; sfx.coin(); num(it.x, it.y - 10, '+' + it.val, 'coin'); (SESSION.glim = SESSION.glim || []).push([SESSION.t, it.val]); }
+      else { addItem(it.id, 1, false, it.grade); sfx.coin(); const t = ITEMS[it.id] && ITEMS[it.id].type; if (t === 'mat' || it.id === 'loose_page') (SESSION.drops = SESSION.drops || []).push([SESSION.t, 1]); }
     }
     if (it.t > 90) it.gone = true;
   }

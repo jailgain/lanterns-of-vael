@@ -192,7 +192,8 @@ function sessionRate() {
 }
 function drawSessionOverlay() {
   const rate = sessionRate(), left = need(S.lvl) - S.xp;
-  const lines = [['SESSION', fmtDur(SESSION.t)], ['EXP/MIN', rate ? fmt(Math.round(rate)) : '-'], ['TO LEVEL', rate ? fmtDur(left / rate * 60) : '-']];
+  const gr = rateOf(SESSION.glim = SESSION.glim || []), dr = rateOf(SESSION.drops = SESSION.drops || []);
+  const lines = [['SESSION', fmtDur(SESSION.t)], ['EXP/MIN', rate ? fmt(Math.round(rate)) : '-'], ['TO LEVEL', rate ? fmtDur(left / rate * 60) : '-'], ['GLIM/MIN', gr ? fmt(Math.round(gr)) : '-'], ['DROPS/MIN', dr ? dr.toFixed(1) : '-']];
   const x = 4, y = 74, w = 92, hgt = lines.length * 9 + 5;
   box(x, y, w, hgt, 'rgba(26,28,44,0.7)', '#566c86');
   lines.forEach(([a, b], i) => { text(ctx, a, x + 4, y + 4 + i * 9, '#94b0c2', 1, 'left', null); text(ctx, b, x + w - 4, y + 4 + i * 9, '#f4f4f4', 1, 'right', null); });

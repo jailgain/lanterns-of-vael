@@ -114,15 +114,17 @@ function bazaarStock() {
     const L = S.lvl, tier = clamp(Math.floor(L / 5), 1, 4), stock = [];
     for (let i = 0; i < 5; i++) {
       const grade = Math.random() < 0.3 ? 'rare' : 'fine';
-      const id = Math.random() < 0.35 && L >= 9 ? pick(['vanguard', 'arcanist', 'ranger', 'shade']) + '_w' + clamp(tier - 2, 0, 2) : pick(['hat', 'top', 'bottom', 'shoes', 'gloves']) + '_' + tier;
+      const id = Math.random() < 0.35 && L >= 5 ? pick(WTYPE_ORDER) + '_' + [20, 15, 10, 5].find(l => l <= L) : pick(['hat', 'top', 'bottom', 'shoes', 'gloves']) + '_' + tier;
       stock.push({ id, grade, item: mkEquip(id, grade) });
     }
     stock.push({ id: 'scroll_steady' }); if (Math.random() < 0.5) stock.push({ id: 'lantern_tonic' });
+    // now and then, a skillbook
+    if (Math.random() < BAZAAR_BOOK_CHANCE) { const c = BOOKS.filter(id => !skRaw(id)); if (c.length) stock.push({ id: 'book_' + pick(c), price: 1500 }); }
     S.bazaar = { hour, stock };
   }
   return S.bazaar.stock;
 }
-const priceOf = (e) => { const d = idef(e.id); return Math.round((d.price || 500) * (e.grade === 'rare' ? 3 : e.grade === 'fine' ? 1.6 : 1) * (NPCS[panelOpts.npc] && NPCS[panelOpts.npc].bazaar && !EQUIP[e.id] ? 1.2 : 1)); };
+const priceOf = (e) => { const d = idef(e.id); if (e.price) return e.price; return Math.round((d.price || 500) * (e.grade === 'rare' ? 3 : e.grade === 'fine' ? 1.6 : 1) * (NPCS[panelOpts.npc] && NPCS[panelOpts.npc].bazaar && !EQUIP[e.id] ? 1.2 : 1)); };
 PANELS.shop = o => {
   const n = NPCS[o.npc];
   let body = tabs([['buy', 'Buy'], ['sell', 'Sell']], o.tab, 'shoptab') + h('div', 'class="money"', fmt(S.glim) + ' glim');
@@ -217,10 +219,10 @@ PANELS.skills = o => {
   body += h('div', 'class="list"', list.map(id => {
     const sk = SKILLS[id], lv = skRaw(id), maxed = lv >= sk.max, has = countItem('book_' + id);
     let cost = '';
-    if (!lv) cost = h('small', 'class="needs"', esc(has ? 'You have its skillbook.' : 'Learned from its skillbook (for now, Odile in Kettle Cross lends every one).'));
+    if (!lv) { const src = bookSources(id); cost = h('small', 'class="needs"', esc(has ? 'You have its skillbook.' : 'From its skillbook: ' + (src.length ? src.join(', ') : 'a boss, or the bazaar') + '. For now Odile in Kettle Cross also lends every book.')); }
     else if (!maxed) {
       const c = trainCost(id, lv + 1);
-      cost = h('small', 'class="needs"', esc('Rank ' + (lv + 1) + ': ' + fmt(c.glim) + 'g') + c.mats.map(([m, n]) => ' · ' + h('span', countItem(m) >= n ? '' : 'class="short"', esc(n + ' ' + idef(m).name + ' (' + countItem(m) + ')'))).join(''));
+      cost = h('small', 'class="needs"', esc('Rank ' + (lv + 1) + ' (about ' + (c.minutes || '?') + ' min of grinding): ' + fmt(c.glim) + 'g') + c.mats.map(([m, n]) => ' · ' + h('span', countItem(m) >= n ? '' : 'class="short"', esc(n + ' ' + idef(m).name + ' (' + countItem(m) + ')'))).join('') + (c.pages ? ' · ' + h('span', pagesHave(id) >= c.pages ? '' : 'class="short"', esc(c.pages + ' page' + (c.pages > 1 ? 's' : '') + ' (' + pagesHave(id) + ')')) : ''));
     }
     const up = lv >= 1 && lv < 5 ? ' Rank 5: ' + RANK5[sk.role] : lv >= 5 && lv < 10 ? ' Rank 10: ' + RANK10[sk.role] : '';
     const tag = sk.role === 'universal' ? 'passive' : ROLES[sk.role].name.toLowerCase() + (sk.bkind ? ' · ' + sk.bkind : '') + (sk.apply ? ' · ' + FX_NAME[sk.apply] : '') + (sk.cash ? ' · vs ' + FX_NAME[sk.cash] : '');

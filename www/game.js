@@ -2024,6 +2024,7 @@ const skillHome = id => SKILLS[id].unlock || 1;
 // where each tier's training ends: castaways by level 7 (a class at 8), first job by level 28 (second job at 30).
 const TRAIN_END = { castaway: 20, first: 28, spec: 58 };   // jobs at 8, 30, 60 (third) and 85 (fourth)
 function rankLevel(id, to) {
+  if (SKILLS[id].tier) return Math.round(rankLvl(to));
   const sk = SKILLS[id], tier = skillTier(id), home = skillHome(id), end = TRAIN_END[tier];
   if (end === undefined || sk.max <= 1) return home + 2 * (to - 1);
   return home + Math.max(0, end - home) * (to - 1) / (sk.max - 1);
@@ -2035,6 +2036,7 @@ function rankMat(id, to) {
   return pool[(seed + to) % pool.length].mat;
 }
 function trainCost(id, to) {
+  if (SKILLS[id].tier) return tierCost(id, to);
   const sk = SKILLS[id], tier = skillTier(id);
   const mat = rankMat(id, to);
   const glim = Math.round(TRAIN_BASE[tier] * Math.pow(TRAIN_GROW, to - 1) / 5) * 5;
@@ -2050,12 +2052,12 @@ function canTrain(id) {
   const sk = SKILLS[id], lv = skRaw(id);
   if (lv >= sk.max || (sk.book && !lv)) return false;
   const c = trainCost(id, lv + 1);
-  return S.glim >= c.glim && c.mats.every(([m, n]) => countItem(m) >= n);
+  return S.glim >= c.glim && c.mats.every(([m, n]) => countItem(m) >= n) && (!c.pages || pagesHave(id) >= c.pages);
 }
 function trainSkill(id) {
   if (!canTrain(id)) return false;
   const lv = skRaw(id), c = trainCost(id, lv + 1);
-  S.glim -= c.glim; for (const [m, n] of c.mats) removeItem(m, n);
+  S.glim -= c.glim; for (const [m, n] of c.mats) removeItem(m, n); if (c.pages) payPages(id, c.pages);
   S.sp[id] = lv + 1;
   if (lv === 0 && SKILLS[id].kind !== 'passive') bindAuto(id);
   recalc(); sfx.buff(); save();
@@ -2476,6 +2478,98 @@ function bindBook(id) {
   if (Object.values(b).includes(v)) return;
   const k = SK_SLOTS.find(k => !b[k]); if (k) b[k] = v;
 }
+
+// =====================================================================
+//  the skill economy (beta phase 3)
+//  Rank costs are written in minutes of grinding at the level the rank is meant for, then turned into glim,
+//  materials and pages from a model of what a player earns there. The model is checked by a scripted grind.
+//    ranks 2-4: 5 minutes, 1 page · ranks 5-7: 10 minutes, 2 pages
+//    ranks 8-10: 15 minutes, 4 pages, a pristine material and a boss material (2 at rank 10)
+//  Books: ordinary monsters carry two each (1 in 1,000), mini-bosses two stronger ones (1 in 50),
+//  bosses any book of the weapon in your hand that you lack (1 in 10), side quests one each, and now and
+//  then one turns up in Vex's bazaar. Every ordinary monster drops loose pages (1 in 60), which pay for any skill;
+//  a copy of a book you know is worth 10 pages of that skill.
+// =====================================================================
+// kills a minute; glim per kill at monster level L; fallback share of kills that are the material's monster;
+// and how much of the material odds a real grind sees (calibrated from the scripted grind in tests/p3_economy.py)
+const INCOME = { kpm: 15, glimPerKill: L => 0.6 * L, matShare: 0.45, matSeen: 0.8 };
+const RANK_MIN = r => r <= 4 ? 5 : r <= 7 ? 10 : 15;
+const RANK_PAGES = r => r <= 4 ? 1 : r <= 7 ? 2 : 4;
+const PAGE_CHANCE = 1 / 60, MON_BOOK_CHANCE = 1 / 1000, RARE_BOOK_CHANCE = 1 / 50, BOSS_BOOK_CHANCE = 1 / 10, BAZAAR_BOOK_CHANCE = 0.25;
+ITEMS.loose_page = { name: 'Loose Page', type: 'mat', icon: 'page', col: '#e8d9b0', price: 20, desc: 'A page from some skillbook. Pays for ranking up any skill (one page each).' };
+
+// where you'd farm a material: the training ground where its monster is the biggest share of the spawns
+const MAT_HOME = {};
+function matHome(mat) {
+  if (MAT_HOME[mat]) return MAT_HOME[mat];
+  let best = { share: INCOME.matShare, lvl: MAT_FROM[mat] ? MAT_FROM[mat].lvl : 1 };
+  for (const id of Object.keys(MAP_TEMPLATES)) {
+    const mobs = MAPS[id].mobs || [], tot = mobs.reduce((a, [, c]) => a + c, 0); if (!tot || MAPS[id].tpl !== 'train') continue;
+    for (const [t, c] of mobs) if (MON[t] && MON[t].drops[0] && MON[t].drops[0][0] === mat && c / tot > (best.map ? best.share : 0)) best = { share: c / tot, lvl: MON[t].lvl, map: id };
+  }
+  return (MAT_HOME[mat] = best);
+}
+function tierCost(id, to) {
+  const min = RANK_MIN(to), mat = rankMat(id, to), home = matHome(mat);
+  // glim at the level of the monsters you farm for the material; materials at their share of that map
+  const glim = Math.round(min * INCOME.kpm * INCOME.glimPerKill(home.lvl) / 5) * 5;
+  const n = Math.max(1, Math.round(min * INCOME.kpm * home.share * RARITY.common * INCOME.matSeen));
+  const mats = [[mat, n]];
+  // a pristine material only once a rank's grind is long enough to expect one (ranks 8-10)
+  if (to >= 8 && ITEMS[mat + '_fine']) mats.push([mat + '_fine', 1]);
+  if (to >= 8) mats.push(['warden_sigil', to === 10 ? 2 : 1]);
+  return { glim, mats, pages: RANK_PAGES(to), minutes: min };
+}
+// pages of this skill first, then loose pages
+const pagesHave = id => ((S.pages || {})[id] || 0) + countItem('loose_page');
+function payPages(id, n) {
+  S.pages = S.pages || {};
+  const own = Math.min(n, S.pages[id] || 0); S.pages[id] = (S.pages[id] || 0) - own;
+  if (n - own > 0) removeItem('loose_page', n - own);
+}
+
+// ---------------------------------------------------------------- who carries which book
+// Ordinary floor 1 monsters, weakest first, each take the next two books from a list that starts with the
+// simple roles (main, opener, movement) and ends with the payoffs, so early monsters carry early skills.
+const BOOK_ROLE_ORDER = ['main', 'opener', 'movement', 'area', 'finisher', 'buff', 'mastery'];
+const MON_BOOKS = {};
+{
+  const placed = new Set(); for (const id of Object.keys(MAP_TEMPLATES)) for (const [t] of (MAPS[id].mobs || [])) placed.add(t);
+  const mons = [...placed].map(t => MON[t]).filter(d => d && !d.boss && !d.rare && d.dmgMult > 0).sort((a, b) => a.lvl - b.lvl || (a.id < b.id ? -1 : 1));
+  const list = []; for (const r of BOOK_ROLE_ORDER) for (const w of WTYPE_ORDER) list.push(BOOKS.find(id => SKILLS[id].w === w && SKILLS[id].role === r));
+  let k = 0; for (const d of mons) { MON_BOOKS[d.id] = [list[k % list.length], list[(k + 1) % list.length]]; k += 2; }
+}
+const RARE_BOOKS = { bertha: ['sw_guard', 'gs_mast'], matron: ['bw_mast', 'dg_mast'], kingcap: ['st_kindle', 'sr_mast'], ironshell: ['sw_slam', 'gs_sweep'], inkwell: ['st_fireball', 'st_meteor'], whiskers: ['dg_assn', 'sr_rico'] };
+const QUEST_BOOKS = { s_marlo: 'recovery', s_netter: 'quick_feet', s_tamsin: 'sw_iron', s_tamsin2: 'gs_blood', s_garran: 'toughness', s_vex: 'swap_mastery', s_holt: 'bw_aim', s_holt2: 'fleet', s_fennick: 'st_ward', s_brakka: 'opportunist', s_quill: 'deep_well', s_quill2: 'sr_partner', s_bry: 'dg_spree', s_bry2: 'shadow_hop', s_fen: 'bw_mast', s_grove: 'gs_mast', s_ashwin: 'sw_guard' };
+for (const q in QUEST_BOOKS) if (QUESTS[q]) { const r = QUESTS[q].reward = QUESTS[q].reward || {}; r.items = (r.items || []).concat([['book_' + QUEST_BOOKS[q], 1]]); }
+// where a book comes from, for the skills panel
+function bookSources(id) {
+  const out = [];
+  for (const m in MON_BOOKS) if (MON_BOOKS[m].includes(id)) out.push(MON[m].name + ' (rare)');
+  for (const m in RARE_BOOKS) if (RARE_BOOKS[m].includes(id)) out.push(MON[m].name + ' (1 in 50)');
+  for (const q in QUEST_BOOKS) if (QUEST_BOOKS[q] === id && QUESTS[q]) out.push('the quest ' + QUESTS[q].name);
+  return out;
+}
+function dropBook(id, m, by, why) {
+  dropItem('book_' + id, m.x, by, 0, 'rare');
+  after(0.6, () => toast('A SKILLBOOK!', '#b26ef0', SKILLS[id].name.toUpperCase()));
+  log((why || 'A skillbook') + ': ' + SKILLS[id].name + '.', '#b26ef0');
+}
+// called from killMob for every kill
+function economyOnKill(m, by) {
+  const d = m.d, T = window.BOOK_TEST || 1;
+  if (d.boss) {
+    if (Math.random() < BOSS_BOOK_CHANCE * T) { const c = BOOKS.filter(id => SKILLS[id].w === curW() && !skRaw(id)); if (c.length) dropBook(pick(c), m, by, d.name + ' dropped a skillbook'); }
+    return;
+  }
+  if (d.rare) { if (RARE_BOOKS[m.type] && Math.random() < RARE_BOOK_CHANCE * T) dropBook(pick(RARE_BOOKS[m.type]), m, by, d.name + ' dropped a skillbook'); return; }
+  if (m.add) return;
+  if (MON_BOOKS[m.type] && Math.random() < MON_BOOK_CHANCE * T * (m.hunt ? 2 : 1)) dropBook(pick(MON_BOOKS[m.type]), m, by);
+  if (Math.random() < PAGE_CHANCE * (window.PAGE_TEST || 1) * (m.hunt ? 2 : 1)) dropItem('loose_page', m.x, by);
+}
+
+// ---------------------------------------------------------------- the session overlay's other rates
+function rateOf(list) { const win = Math.min(300, SESSION.t), from = SESSION.t - 300; while (list.length && list[0][0] < from) list.shift(); const sum = list.reduce((a, e) => a + e[1], 0); return win > 20 ? sum / win * 60 : 0; }
 
 // =====================================================================
 //  persistent state: character, stats, inventory, quests, saving
@@ -3709,7 +3803,8 @@ function killMob(m) {
     toast(d.name.toUpperCase() + ' DEFEATED', '#ffcd75'); shake = 8;
     burst(m.x, m.y - 30, 60, '#ffcd75', 140, 1.2, 100);
   }
-  if (d.rare) { log(d.name + ' bursts into a shower of glim!', '#ff77a8'); if (typeof bookDrop === 'function') bookDrop(m, by); }
+  if (d.rare) log(d.name + ' bursts into a shower of glim!', '#ff77a8');
+  economyOnKill(m, by);
   save();
 }
 function relicDrop(m, by) {
@@ -3919,8 +4014,8 @@ function updateItems(dt) {
     if (mg && it.t > 0.35 && P.ko <= 0 && Math.hypot(it.x - P.x, it.y - P.y) < mg) { const a = Math.atan2(P.y - 10 - it.y, P.x - it.x); it.x += Math.cos(a) * 160 * dt; it.y += Math.sin(a) * 160 * dt; it.settled = true; }
     if (it.t > 0.35 && P.ko <= 0 && Math.abs(it.x - P.x) < 12 && it.y > P.y - 28 && it.y < P.y + 4) {
       it.gone = true;
-      if (it.id === 'glim') { S.glim += it.val; sfx.coin(); num(it.x, it.y - 10, '+' + it.val, 'coin'); }
-      else { addItem(it.id, 1, false, it.grade); sfx.coin(); }
+      if (it.id === 'glim') { S.glim += it.val; sfx.coin(); num(it.x, it.y - 10, '+' + it.val, 'coin'); (SESSION.glim = SESSION.glim || []).push([SESSION.t, it.val]); }
+      else { addItem(it.id, 1, false, it.grade); sfx.coin(); const t = ITEMS[it.id] && ITEMS[it.id].type; if (t === 'mat' || it.id === 'loose_page') (SESSION.drops = SESSION.drops || []).push([SESSION.t, 1]); }
     }
     if (it.t > 90) it.gone = true;
   }
@@ -4923,7 +5018,8 @@ function sessionRate() {
 }
 function drawSessionOverlay() {
   const rate = sessionRate(), left = need(S.lvl) - S.xp;
-  const lines = [['SESSION', fmtDur(SESSION.t)], ['EXP/MIN', rate ? fmt(Math.round(rate)) : '-'], ['TO LEVEL', rate ? fmtDur(left / rate * 60) : '-']];
+  const gr = rateOf(SESSION.glim = SESSION.glim || []), dr = rateOf(SESSION.drops = SESSION.drops || []);
+  const lines = [['SESSION', fmtDur(SESSION.t)], ['EXP/MIN', rate ? fmt(Math.round(rate)) : '-'], ['TO LEVEL', rate ? fmtDur(left / rate * 60) : '-'], ['GLIM/MIN', gr ? fmt(Math.round(gr)) : '-'], ['DROPS/MIN', dr ? dr.toFixed(1) : '-']];
   const x = 4, y = 74, w = 92, hgt = lines.length * 9 + 5;
   box(x, y, w, hgt, 'rgba(26,28,44,0.7)', '#566c86');
   lines.forEach(([a, b], i) => { text(ctx, a, x + 4, y + 4 + i * 9, '#94b0c2', 1, 'left', null); text(ctx, b, x + w - 4, y + 4 + i * 9, '#f4f4f4', 1, 'right', null); });
@@ -5045,15 +5141,17 @@ function bazaarStock() {
     const L = S.lvl, tier = clamp(Math.floor(L / 5), 1, 4), stock = [];
     for (let i = 0; i < 5; i++) {
       const grade = Math.random() < 0.3 ? 'rare' : 'fine';
-      const id = Math.random() < 0.35 && L >= 9 ? pick(['vanguard', 'arcanist', 'ranger', 'shade']) + '_w' + clamp(tier - 2, 0, 2) : pick(['hat', 'top', 'bottom', 'shoes', 'gloves']) + '_' + tier;
+      const id = Math.random() < 0.35 && L >= 5 ? pick(WTYPE_ORDER) + '_' + [20, 15, 10, 5].find(l => l <= L) : pick(['hat', 'top', 'bottom', 'shoes', 'gloves']) + '_' + tier;
       stock.push({ id, grade, item: mkEquip(id, grade) });
     }
     stock.push({ id: 'scroll_steady' }); if (Math.random() < 0.5) stock.push({ id: 'lantern_tonic' });
+    // now and then, a skillbook
+    if (Math.random() < BAZAAR_BOOK_CHANCE) { const c = BOOKS.filter(id => !skRaw(id)); if (c.length) stock.push({ id: 'book_' + pick(c), price: 1500 }); }
     S.bazaar = { hour, stock };
   }
   return S.bazaar.stock;
 }
-const priceOf = (e) => { const d = idef(e.id); return Math.round((d.price || 500) * (e.grade === 'rare' ? 3 : e.grade === 'fine' ? 1.6 : 1) * (NPCS[panelOpts.npc] && NPCS[panelOpts.npc].bazaar && !EQUIP[e.id] ? 1.2 : 1)); };
+const priceOf = (e) => { const d = idef(e.id); if (e.price) return e.price; return Math.round((d.price || 500) * (e.grade === 'rare' ? 3 : e.grade === 'fine' ? 1.6 : 1) * (NPCS[panelOpts.npc] && NPCS[panelOpts.npc].bazaar && !EQUIP[e.id] ? 1.2 : 1)); };
 PANELS.shop = o => {
   const n = NPCS[o.npc];
   let body = tabs([['buy', 'Buy'], ['sell', 'Sell']], o.tab, 'shoptab') + h('div', 'class="money"', fmt(S.glim) + ' glim');
@@ -5148,10 +5246,10 @@ PANELS.skills = o => {
   body += h('div', 'class="list"', list.map(id => {
     const sk = SKILLS[id], lv = skRaw(id), maxed = lv >= sk.max, has = countItem('book_' + id);
     let cost = '';
-    if (!lv) cost = h('small', 'class="needs"', esc(has ? 'You have its skillbook.' : 'Learned from its skillbook (for now, Odile in Kettle Cross lends every one).'));
+    if (!lv) { const src = bookSources(id); cost = h('small', 'class="needs"', esc(has ? 'You have its skillbook.' : 'From its skillbook: ' + (src.length ? src.join(', ') : 'a boss, or the bazaar') + '. For now Odile in Kettle Cross also lends every book.')); }
     else if (!maxed) {
       const c = trainCost(id, lv + 1);
-      cost = h('small', 'class="needs"', esc('Rank ' + (lv + 1) + ': ' + fmt(c.glim) + 'g') + c.mats.map(([m, n]) => ' · ' + h('span', countItem(m) >= n ? '' : 'class="short"', esc(n + ' ' + idef(m).name + ' (' + countItem(m) + ')'))).join(''));
+      cost = h('small', 'class="needs"', esc('Rank ' + (lv + 1) + ' (about ' + (c.minutes || '?') + ' min of grinding): ' + fmt(c.glim) + 'g') + c.mats.map(([m, n]) => ' · ' + h('span', countItem(m) >= n ? '' : 'class="short"', esc(n + ' ' + idef(m).name + ' (' + countItem(m) + ')'))).join('') + (c.pages ? ' · ' + h('span', pagesHave(id) >= c.pages ? '' : 'class="short"', esc(c.pages + ' page' + (c.pages > 1 ? 's' : '') + ' (' + pagesHave(id) + ')')) : ''));
     }
     const up = lv >= 1 && lv < 5 ? ' Rank 5: ' + RANK5[sk.role] : lv >= 5 && lv < 10 ? ' Rank 10: ' + RANK10[sk.role] : '';
     const tag = sk.role === 'universal' ? 'passive' : ROLES[sk.role].name.toLowerCase() + (sk.bkind ? ' · ' + sk.bkind : '') + (sk.apply ? ' · ' + FX_NAME[sk.apply] : '') + (sk.cash ? ' · vs ' + FX_NAME[sk.cash] : '');

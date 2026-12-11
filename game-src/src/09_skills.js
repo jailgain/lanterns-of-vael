@@ -69,6 +69,7 @@ const skillHome = id => SKILLS[id].unlock || 1;
 // where each tier's training ends: castaways by level 7 (a class at 8), first job by level 28 (second job at 30).
 const TRAIN_END = { castaway: 20, first: 28, spec: 58 };   // jobs at 8, 30, 60 (third) and 85 (fourth)
 function rankLevel(id, to) {
+  if (SKILLS[id].tier) return Math.round(rankLvl(to));
   const sk = SKILLS[id], tier = skillTier(id), home = skillHome(id), end = TRAIN_END[tier];
   if (end === undefined || sk.max <= 1) return home + 2 * (to - 1);
   return home + Math.max(0, end - home) * (to - 1) / (sk.max - 1);
@@ -80,6 +81,7 @@ function rankMat(id, to) {
   return pool[(seed + to) % pool.length].mat;
 }
 function trainCost(id, to) {
+  if (SKILLS[id].tier) return tierCost(id, to);
   const sk = SKILLS[id], tier = skillTier(id);
   const mat = rankMat(id, to);
   const glim = Math.round(TRAIN_BASE[tier] * Math.pow(TRAIN_GROW, to - 1) / 5) * 5;
@@ -95,12 +97,12 @@ function canTrain(id) {
   const sk = SKILLS[id], lv = skRaw(id);
   if (lv >= sk.max || (sk.book && !lv)) return false;
   const c = trainCost(id, lv + 1);
-  return S.glim >= c.glim && c.mats.every(([m, n]) => countItem(m) >= n);
+  return S.glim >= c.glim && c.mats.every(([m, n]) => countItem(m) >= n) && (!c.pages || pagesHave(id) >= c.pages);
 }
 function trainSkill(id) {
   if (!canTrain(id)) return false;
   const lv = skRaw(id), c = trainCost(id, lv + 1);
-  S.glim -= c.glim; for (const [m, n] of c.mats) removeItem(m, n);
+  S.glim -= c.glim; for (const [m, n] of c.mats) removeItem(m, n); if (c.pages) payPages(id, c.pages);
   S.sp[id] = lv + 1;
   if (lv === 0 && SKILLS[id].kind !== 'passive') bindAuto(id);
   recalc(); sfx.buff(); save();
